@@ -34,6 +34,7 @@
   <div class="status">
     <span class="pill" id="bridgePill" title="Art-Net/sACN bridge"><i></i><em>Bridge</em></span>
     <span class="fps" id="fps">–</span>
+    <button class="tbtn" id="helpBtn" title="Hjælp">?</button>
     <button class="tbtn" id="fsBtn" title="Fuld skærm">⤢</button>
     <button class="tbtn bo" id="boBtn">Blackout</button>
   </div>
@@ -131,6 +132,22 @@
 </main>
 
 <div class="toast" id="toast" role="status"></div>
+<div class="sheet" id="help" hidden>
+  <div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="helpT">
+    <h2 id="helpT">Sådan spiller du</h2>
+    <ol class="steps">
+      <li><b>Vælg et lag</b> nederst til venstre, og tryk på en effekt til højre. Op til 6 lag ovenpå hinanden.</li>
+      <li><b>Rør scenen.</b> Hver finger er en lyskilde. Slipper du, fader lyset til sort.</li>
+      <li><b>Faders</b> former det hele: Size, Heat, Trails, Flow, Speed, Density. Dobbelttryk = standard.</li>
+      <li><b>Tap</b> tempoet (eller mellemrum). Beat-effekter følger det.</li>
+      <li><b>Farve</b>-siden skifter palette for hele biblioteket på én gang.</li>
+      <li><b>Patch + Output</b> sender lyset til dine fixtures via bridgen (Art-Net/sACN).</li>
+    </ol>
+    <div class="keys"><span><kbd>Mellemrum</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scener</span></div>
+    <p class="note">HOLD på et lag = kun synligt mens du rører. Latch = lyset bliver efter slip. Loop = optag bevægelse og afspil i takt.</p>
+    <button class="btn pri" id="helpClose">Spil</button>
+  </div>
+</div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

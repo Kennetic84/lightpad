@@ -284,6 +284,12 @@ document.addEventListener('keydown', e => {
 let blackout = false;
 function toggleBlackout(){ blackout = !blackout; $('#boBtn').classList.toggle('on', blackout); }
 $('#boBtn').addEventListener('click', toggleBlackout);
+const help = $('#help');
+$('#helpBtn').addEventListener('click', () => { help.hidden = false; $('#helpClose').focus(); });
+$('#helpClose').addEventListener('click', () => { help.hidden = true; try { localStorage.setItem('lightpad.helped', '1'); } catch(_){} });
+help.addEventListener('click', e => { if(e.target === help) $('#helpClose').click(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && !help.hidden) $('#helpClose').click(); });
+try { if(!localStorage.getItem('lightpad.helped')) help.hidden = false; } catch(_){}
 $('#fsBtn').addEventListener('click', () => { const d = document; try { if(!d.fullscreenElement) d.documentElement.requestFullscreen(); else d.exitFullscreen(); } catch(_){ toast('Fuld skærm er blokeret her'); } });
 
 // ───────────────────────── COLOUR page ─────────────────────────

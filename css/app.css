@@ -229,3 +229,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:
 .chip.loop-rec{background:var(--red);color:#fff;border-color:transparent;animation:recblink 1s steps(2) infinite}
 .chip.loop-play{background:var(--ok);color:#03140a;border-color:transparent}
 @keyframes recblink{50%{filter:brightness(.7)}}
+
+/* help sheet */
+.sheet{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:10}
+.sheet[hidden]{display:none}
+.sheet-in{background:var(--case);border:1px solid var(--line2);border-radius:16px;padding:22px;max-width:560px;width:100%;max-height:90vh;overflow:auto;user-select:text}
+.sheet-in h2{font:700 30px/1.05 var(--cond);margin:0 0 12px}
+.steps{margin:0 0 14px;padding-left:22px;display:grid;gap:8px}
+.steps b{font-family:var(--cond);font-size:17px}
+.keys{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;color:var(--dim);font-size:14px}
+kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:3px 6px;color:var(--ink)}
