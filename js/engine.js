@@ -184,6 +184,25 @@ export class Engine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.gridSize = [cols, rows];
     this.gridPixels = new Uint8Array(cols * rows * 4);
+    if(this.fence){ this.gl.deleteSync(this.fence); this.fence = null; }
+  }
+
+  // Non-blocking readback of the LED grid via a pixel buffer + fence (one frame of latency, no GPU stall).
+  readGridAsync(){
+    const gl = this.gl; const [w, h] = this.gridSize; const bytes = w * h * 4;
+    if(!this.pbo || this.pboSize !== bytes){ if(this.pbo) gl.deleteBuffer(this.pbo); this.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.pboSize = bytes; this.fence = null; }
+    if(this.fence){
+      const st = gl.clientWaitSync(this.fence, 0, 0);
+      if(st === gl.TIMEOUT_EXPIRED) return;                 // previous read still in flight: skip this frame
+      gl.deleteSync(this.fence); this.fence = null;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.gridPixels); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      this.gridFrame = (this.gridFrame || 0) + 1;
+    }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
 
   draw(){ this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4); }
@@ -263,7 +282,7 @@ export class Engine {
     if(this.gridT){
       this.target(this.gridT); gl.useProgram(this.gridP.p); this.tex(0, this.finalT.tex);
       gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, this.gridSize[0], this.gridSize[1]); this.draw();
-      if(s.readGrid) gl.readPixels(0, 0, this.gridSize[0], this.gridSize[1], gl.RGBA, gl.UNSIGNED_BYTE, this.gridPixels);
+      if(s.readGrid) this.readGridAsync();
     }
     // to screen: either the smooth frame or solid blocks
     this.target(null);
