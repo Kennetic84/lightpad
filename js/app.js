@@ -6,6 +6,7 @@ import { Tempo, AudioBeat } from './tempo.js';
 import { Touches } from './touch.js';
 import { buildUniverses, universeSummary, PIXEL_ORDERS, LAYOUTS, PROFILES, CONTROL_CHANNELS } from './dmx.js';
 import { BridgeClient } from './bridge.js';
+import { Midi, midiKey, midiLabel } from './midi.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -38,6 +39,8 @@ const DEFAULT = () => ({
   },
   input: { enabled: false, proto: 'artnet', universe: 15, address: 1, priority: 'touch' },
   tempo: { bpm: 124, source: 'intern' },
+  midi: { map: {} },
+  audioMod: { target: 'none', depth: .6 },
   cat: 'all',
 });
 function defaultBridgeUrl(){
@@ -426,6 +429,14 @@ bindForm($('#page-output'), (p, v, type) => {
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000;
 }, { 'out.gap': v => Math.round(v * 100) + '%', 'out.fadeIn': v => v + ' ms', 'out.fadeOut': v => v + ' ms' });
 
+$('#bkCopy').addEventListener('click', async () => { const txt = JSON.stringify(S); $('#bkText').value = txt;
+  try { await navigator.clipboard.writeText(txt); toast('Kopieret'); } catch(_){ $('#bkText').select(); toast('Markeret – kopiér med Ctrl+C'); } });
+$('#bkLoad').addEventListener('click', () => { try { const o = JSON.parse($('#bkText').value); if(!o || !o.layers) throw 0;
+  localStorage.setItem('lightpad.v1', JSON.stringify(deepMerge(DEFAULT(), o))); location.reload(); } catch(_){ toast('Det ligner ikke en Lightpad-backup'); } });
+let resetArmed = 0;
+$('#bkReset').addEventListener('click', e => { if(performance.now() - resetArmed > 3000){ resetArmed = performance.now(); e.target.textContent = 'Tryk igen for at nulstille'; setTimeout(() => e.target.textContent = 'Nulstil alt', 3000); return; }
+  try { localStorage.removeItem('lightpad.v1'); } catch(_){} location.reload(); });
+
 let outWin = null, outCtx = null;
 function openOutputWindow(){
   outWin = window.open('', 'lightpad-output', `width=${Math.min(S.out.w, 1280)},height=${Math.min(S.out.h, 720)}`);
@@ -452,9 +463,49 @@ function renderInput(){
     <p class="note" style="margin-top:10px">Mikrofonen virker når Lightpad kører fra bridgen (localhost) eller https – ikke i alle forhåndsvisninger.</p>`;
   $('#chtable').innerHTML = `<tr><th>Adresse</th><th>Kanal og funktion</th><th>Værdi</th><th></th></tr>` + CONTROL_CHANNELS.map((c, i) =>
     `<tr><td>${S.input.address + i}</td><td>${c.ch}. ${esc(c.name)}</td><td class="n" data-cv="${i}">${deskVals[i]}</td><td><div class="bar"><i data-cb="${i}" style="width:${deskVals[i] / 2.55}%"></i></div></td></tr>`).join('');
+  renderMidi(); renderAudioMod();
   $('#micBtn').onclick = async () => { try { if(audio.ok) audio.stop(); else { await audio.start(); S.tempo.source = 'lyd'; save(); } } catch(err){ toast('Mikrofon ikke tilladt her'); } renderInput(); };
 }
-bindForm($('#page-input'), (p, v, type) => { if(p.startsWith('input.') && type === 'change'){ sendBridgeConfig(); renderInput(); } if(p === 'tempo.source') tempo.source = v; });
+// ── MIDI ──
+const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'],
+  ...Array.from({ length: 8 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Lag ' + (i + 1) + ' til/fra'])];
+let midiLearn = null, midiLast = '';
+const midi = new Midi(m => {
+  const k = midiKey(m); midiLast = `${midiLabel(k)} = ${Math.round(m.val * 127)}`;
+  if(midiLearn){ for(const t in S.midi.map) if(S.midi.map[t] === k) delete S.midi.map[t]; S.midi.map[midiLearn] = k; midiLearn = null; save(); if(page === 'input') renderMidi(); return; }
+  const target = Object.keys(S.midi.map).find(t => S.midi.map[t] === k); if(!target) { const l = $('#midiLast'); if(l) l.textContent = midiLast; return; }
+  if(S.faders[target] !== undefined){ if(m.type !== 'note'){ S.faders[target] = m.val; updateFader(target); save(); } return; }
+  const press = m.type === 'note' ? m.on : m.val > .5; if(!press) return;
+  if(target === 'tap'){ tempo.tap(); S.tempo.bpm = tempo.bpm; }
+  else if(target === 'sync') tempo.sync();
+  else if(target === 'blackout') toggleBlackout();
+  else if(target === 'latch'){ $('#latchBtn').click(); }
+  else if(target === 'loop'){ $('#loopBtn').click(); }
+  else if(target.startsWith('scene')){ const sc = S.scenes[+target.slice(5) - 1]; if(sc) recallScene(sc); }
+  else if(target.startsWith('layer')){ const L = S.layers[+target.slice(5) - 1]; if(L && L.fx){ L.on = !L.on; renderLayers(); } }
+});
+function renderMidi(){
+  const el = $('#midiCard'); if(!el) return;
+  el.innerHTML = `<h3>MIDI-controller <button class="btn ${midi.ok ? '' : 'pri'}" id="midiBtn">${midi.ok ? 'Aktiv' : 'Start MIDI'}</button></h3>
+    <p class="note">${midi.ok ? (midi.inputs.length ? 'Enheder: ' + midi.inputs.map(i => esc(i.name)).join(', ') : 'Ingen MIDI-enheder fundet – tilslut og vent et øjeblik') : 'Tryk <em>Lær</em> ved en funktion og bevæg en knap eller tryk en tast på din controller.'} <span id="midiLast">${esc(midiLast)}</span></p>
+    <table class="chtable midimap">${MIDI_TARGETS.map(([k, n]) => `<tr><td>${esc(n)}</td><td class="mono">${esc(midiLabel(S.midi.map[k]))}</td><td style="text-align:right"><button class="btn small ${midiLearn === k ? 'pri' : ''}" data-learn="${k}">${midiLearn === k ? 'Lytter…' : 'Lær'}</button>${S.midi.map[k] ? ` <button class="btn small" data-unmap="${k}" aria-label="Fjern">×</button>` : ''}</td></tr>`).join('')}</table>`;
+  $('#midiBtn').onclick = async () => { try { await midi.start(); midi.onChange = () => page === 'input' && renderMidi(); } catch(e){ toast(e.message || 'MIDI ikke tilladt her'); } renderMidi(); };
+}
+document.addEventListener('click', e => {
+  const l = e.target.closest('[data-learn]'); if(l){ midiLearn = midiLearn === l.dataset.learn ? null : l.dataset.learn; if(!midi.ok) $('#midiBtn').click(); renderMidi(); }
+  const u = e.target.closest('[data-unmap]'); if(u){ delete S.midi.map[u.dataset.unmap]; save(); renderMidi(); }
+});
+
+// ── audio → fader modulation ──
+function renderAudioMod(){
+  const el = $('#audioCard'); if(!el) return;
+  el.innerHTML = `<h3>Lyd styrer</h3><p class="note">Mikrofonens lydniveau kan skubbe en fader – fx Size eller Master på bassen.</p>
+    <div class="row">${field('Mål', 'audioMod.target', 'select', { options: [['none', 'Intet'], ['master', 'Master'], ['size', 'Size'], ['heat', 'Heat'], ['flow', 'Flow'], ['speed', 'Speed'], ['density', 'Density']] })}
+    ${field('Dybde', 'audioMod.depth', 'range', { min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
+    <p class="note" style="margin-top:8px">${audio.ok ? 'Mikrofon kører' : 'Start mikrofonen under Tempo-kilde først.'}</p>`;
+}
+
+bindForm($('#page-input'), (p, v, type) => { if(p === 'audioMod.target') renderAudioMod(); if(p.startsWith('input.') && type === 'change'){ sendBridgeConfig(); renderInput(); } if(p === 'tempo.source') tempo.source = v; });
 
 function applyDesk(data){
   const a = S.input.address - 1; deskSeen = performance.now();
@@ -534,6 +585,12 @@ function drawDmxMon(){
 }
 
 // ───────────────────────── main loop ─────────────────────────
+let audioEnv = 0;
+function modFaders(){
+  const t = S.audioMod.target; if(t === 'none' || !audio.ok) return S.faders;
+  const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9);
+  const f = { ...S.faders }; f[t] = clamp(f[t] * (1 - S.audioMod.depth) + f[t] * S.audioMod.depth * audioEnv + (t === 'master' ? 0 : S.audioMod.depth * audioEnv * .3)); return f;
+}
 let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
 const t0 = performance.now();
 function frame(now){
@@ -560,7 +617,7 @@ function frame(now){
   const st = {
     time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
     touchArr: touches.arr, velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
-    palette: palNow, faders: S.faders, layers: S.layers, mirror: S.mirror,
+    palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap,
     readGrid: bridgeOn || page === 'output' || page === 'patch',
@@ -571,7 +628,7 @@ function frame(now){
   // send DMX
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
     lastSend = now;
-    const level = st.blackout ? 0 : S.faders.master * envV;
+    const level = st.blackout ? 0 : st.faders.master * envV;
     lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level);
     if(bridgeOn && S.out.remote !== 'send') bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();
@@ -615,4 +672,4 @@ document.addEventListener('pointerdown', askWake, { once: true }); document.addE
 try { if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(_){}
 
 // for testing / automation
-window.lightpad = { S, E, touches, tempo, bridge, showPage, setPalette, recallScene, renderLayers, renderFxGrid };
+window.lightpad = { S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid };

@@ -258,3 +258,8 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
   .fader label{font-size:12px}
   .fxgrid{max-height:140px}
 }
+
+.btn.small{height:34px;padding:0 12px;font-size:14px}
+.midimap td{padding:4px 8px}
+#midiLast{color:var(--ink);font-family:ui-monospace,monospace;font-size:13px}
+.bk{width:100%;margin-top:10px;background:var(--bg);border:1px solid var(--line2);border-radius:9px;color:var(--ink);font:13px/1.4 ui-monospace,monospace;padding:10px;resize:vertical}
