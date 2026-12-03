@@ -1,0 +1,251 @@
+#!/usr/bin/env node
+// Lightpad bridge — zero dependencies. Needs only Node.js 18+.
+//  • serves the Lightpad app on http://localhost:8090
+//  • WebSocket /ws: receives DMX frames from the app and sends them as Art-Net or sACN (E1.31)
+//  • listens for Art-Net / sACN from your console and forwards the control universe to the app
+//
+//   node bridge/bridge.js [--port 8090] [--bind 0.0.0.0] [--iface 2.0.0.10]
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const dgram = require('dgram');
+const os = require('os');
+
+const VERSION = '0.1.0';
+const args = process.argv.slice(2);
+const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const PORT = +arg('port', 8090);
+const BIND = arg('bind', '0.0.0.0');
+const IFACE = arg('iface', null);           // local IP of the lighting network card (optional)
+const ROOT = path.resolve(__dirname, '..');
+const QUIET = args.includes('--quiet');
+const log = (...a) => { if(!QUIET) console.log(new Date().toISOString().slice(11, 19), ...a); };
+
+// ─────────────── Art-Net ───────────────
+const ARTNET_PORT = 6454;
+const ARTNET_ID = Buffer.from('Art-Net\0', 'ascii');
+const artSeq = new Map();
+function artDmx(universe, data){
+  const len = 512; const b = Buffer.alloc(18 + len);
+  ARTNET_ID.copy(b, 0);
+  b.writeUInt16LE(0x5000, 8);         // OpDmx
+  b.writeUInt16BE(14, 10);            // protocol version
+  const s = ((artSeq.get(universe) || 0) % 255) + 1; artSeq.set(universe, s);
+  b[12] = s;                          // sequence 1..255
+  b[13] = 0;                          // physical
+  b[14] = universe & 0xff;            // SubUni (sub-net + universe)
+  b[15] = (universe >> 8) & 0x7f;     // Net
+  b.writeUInt16BE(len, 16);
+  Buffer.from(data.buffer, data.byteOffset, Math.min(512, data.length)).copy(b, 18);
+  return b;
+}
+function parseArtDmx(msg){
+  if(msg.length < 18 || !msg.subarray(0, 8).equals(ARTNET_ID)) return null;
+  if(msg.readUInt16LE(8) !== 0x5000) return null;
+  const universe = msg[14] | (msg[15] << 8); const len = msg.readUInt16BE(16);
+  return { universe, data: msg.subarray(18, 18 + Math.min(len, 512)) };
+}
+// ArtPollReply so consoles (grandMA3, Chamsys …) can see Lightpad as a node
+function artPollReply(ip){
+  const b = Buffer.alloc(239); ARTNET_ID.copy(b, 0); b.writeUInt16LE(0x2100, 8);
+  ip.split('.').forEach((v, i) => b[10 + i] = +v); b.writeUInt16LE(ARTNET_PORT, 14);
+  b.writeUInt16BE(VERSION.split('.').reduce((a, v) => a * 16 + +v, 0) & 0xffff, 16);
+  b.write('Lightpad', 26, 18, 'ascii'); b.write('Lightpad touch light instrument', 44, 64, 'ascii');
+  b.write('#0001 [0000] Lightpad OK', 108, 64, 'ascii'); b.writeUInt16BE(1, 172); b[174] = 0x80; b[200] = 0x00; b[211] = 1;
+  return b;
+}
+
+// ─────────────── sACN / E1.31 ───────────────
+const SACN_PORT = 5568;
+const CID = crypto.randomBytes(16);
+const sacnSeq = new Map();
+function sacnPacket(universe, data, sourceName = 'Lightpad', priority = 100){
+  const slots = 512; const b = Buffer.alloc(126 + slots);
+  // Root layer
+  b.writeUInt16BE(0x0010, 0); b.writeUInt16BE(0x0000, 2);
+  Buffer.from('ASC-E1.17\0\0\0', 'ascii').copy(b, 4);
+  b.writeUInt16BE(0x7000 | (b.length - 16), 16);
+  b.writeUInt32BE(0x00000004, 18);
+  CID.copy(b, 22);
+  // Framing layer
+  b.writeUInt16BE(0x7000 | (b.length - 38), 38);
+  b.writeUInt32BE(0x00000002, 40);
+  b.write(sourceName.slice(0, 63), 44, 64, 'utf8');
+  b[108] = priority;
+  b.writeUInt16BE(0, 109);             // sync address
+  const s = ((sacnSeq.get(universe) || 0) + 1) & 0xff; sacnSeq.set(universe, s); b[111] = s;
+  b[112] = 0;                          // options
+  b.writeUInt16BE(universe, 113);
+  // DMP layer
+  b.writeUInt16BE(0x7000 | (b.length - 115), 115);
+  b[117] = 0x02; b[118] = 0xa1;
+  b.writeUInt16BE(0x0000, 119); b.writeUInt16BE(0x0001, 121);
+  b.writeUInt16BE(slots + 1, 123);
+  b[125] = 0;                          // start code
+  Buffer.from(data.buffer, data.byteOffset, Math.min(512, data.length)).copy(b, 126);
+  return b;
+}
+function parseSacn(msg){
+  if(msg.length < 126 || msg.toString('ascii', 4, 13) !== 'ASC-E1.17') return null;
+  if(msg.readUInt32BE(18) !== 4 || msg.readUInt32BE(40) !== 2 || msg[125] !== 0) return null;
+  const universe = msg.readUInt16BE(113); const count = msg.readUInt16BE(123) - 1;
+  return { universe, data: msg.subarray(126, 126 + Math.min(512, count)), priority: msg[108] };
+}
+const sacnMulticast = u => `239.255.${(u >> 8) & 0xff}.${u & 0xff}`;
+
+// ─────────────── network helpers ───────────────
+function localIPv4(){
+  const out = []; for(const [name, list] of Object.entries(os.networkInterfaces())) for(const a of list || []) if(a.family === 'IPv4' && !a.internal) out.push({ name, address: a.address, netmask: a.netmask });
+  return out;
+}
+function broadcastFor(ip){
+  const i = localIPv4().find(a => a.address === ip); if(!i) return '255.255.255.255';
+  const a = ip.split('.').map(Number), m = i.netmask.split('.').map(Number); return a.map((v, k) => (v & m[k]) | (~m[k] & 255)).join('.');
+}
+
+// ─────────────── UDP sockets ───────────────
+const tx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+tx.bind(0, IFACE || undefined, () => { tx.setBroadcast(true); try { tx.setMulticastTTL(8); if(IFACE) tx.setMulticastInterface(IFACE); } catch(_){} });
+tx.on('error', e => log('UDP send fejl:', e.message));
+
+let artRx = null, sacnRx = null, sacnJoined = null;
+const inputListeners = new Set();
+function startArtRx(){
+  if(artRx) return; artRx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  artRx.on('message', (msg, rinfo) => {
+    if(msg.length >= 10 && msg.subarray(0, 8).equals(ARTNET_ID) && msg.readUInt16LE(8) === 0x2000){
+      const ip = IFACE || (localIPv4()[0] || {}).address; if(ip) tx.send(artPollReply(ip), ARTNET_PORT, rinfo.address); return; }
+    const p = parseArtDmx(msg); if(p) inputListeners.forEach(f => f('artnet', p.universe, p.data, rinfo.address));
+  });
+  artRx.on('error', e => { log('Art-Net modtag fejl:', e.message); artRx = null; });
+  artRx.bind(ARTNET_PORT, () => { try { artRx.setBroadcast(true); } catch(_){} log('Lytter efter Art-Net på port', ARTNET_PORT); });
+}
+function startSacnRx(universe){
+  if(!sacnRx){
+    sacnRx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    sacnRx.on('message', (msg, rinfo) => { const p = parseSacn(msg); if(p) inputListeners.forEach(f => f('sacn', p.universe, p.data, rinfo.address)); });
+    sacnRx.on('error', e => { log('sACN modtag fejl:', e.message); sacnRx = null; });
+    sacnRx.bind(SACN_PORT, () => { joinSacn(universe); log('Lytter efter sACN på port', SACN_PORT); });
+  } else joinSacn(universe);
+}
+function joinSacn(u){
+  if(!sacnRx || sacnJoined === u) return;
+  try { if(sacnJoined != null) sacnRx.dropMembership(sacnMulticast(sacnJoined), IFACE || undefined); } catch(_){}
+  try { sacnRx.addMembership(sacnMulticast(u), IFACE || undefined); sacnJoined = u; log('sACN: lytter på univers', u, sacnMulticast(u)); }
+  catch(e){ log('sACN multicast join fejlede:', e.message); }
+}
+
+// ─────────────── sending ───────────────
+function sendUniverse(cfg, universe, data){
+  if(cfg.proto === 'sacn'){
+    const u = Math.max(1, universe); // sACN universes start at 1
+    const dest = !cfg.dest || cfg.dest === 'multicast' || cfg.dest === '255.255.255.255' ? sacnMulticast(u) : cfg.dest;
+    tx.send(sacnPacket(u, data, cfg.sourceName || 'Lightpad'), SACN_PORT, dest);
+  } else {
+    let dest = cfg.dest || '255.255.255.255';
+    if(dest === 'broadcast') dest = IFACE ? broadcastFor(IFACE) : '255.255.255.255';
+    tx.send(artDmx(universe, data), ARTNET_PORT, dest);
+  }
+}
+
+// ─────────────── HTTP (serves the app) ───────────────
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.gdtf': 'application/octet-stream', '.xml': 'text/xml' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if(p === '/') p = '/index.html';
+  const file = path.normalize(path.join(ROOT, p));
+  if(!file.startsWith(ROOT) || p.includes('..') || /\/(\.|node_modules)/.test(p)){ res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if(err){ res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Ikke fundet'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(buf);
+  });
+});
+
+// ─────────────── minimal WebSocket (RFC 6455) ───────────────
+const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+function wsFrame(payload, opcode){
+  const len = payload.length; let head;
+  if(len < 126){ head = Buffer.alloc(2); head[1] = len; }
+  else if(len < 65536){ head = Buffer.alloc(4); head[1] = 126; head.writeUInt16BE(len, 2); }
+  else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+  head[0] = 0x80 | opcode; return Buffer.concat([head, payload]);
+}
+class WsConn {
+  constructor(sock){ this.sock = sock; this.buf = Buffer.alloc(0); this.frag = []; this.onmessage = null; this.onclose = null; this.open = true;
+    sock.on('data', d => { this.buf = Buffer.concat([this.buf, d]); this.parse(); });
+    sock.on('close', () => { this.open = false; this.onclose && this.onclose(); });
+    sock.on('error', () => {}); }
+  parse(){
+    for(;;){
+      const b = this.buf; if(b.length < 2) return;
+      const fin = b[0] & 0x80, op = b[0] & 0x0f, masked = b[1] & 0x80; let len = b[1] & 0x7f, off = 2;
+      if(len === 126){ if(b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+      else if(len === 127){ if(b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
+      if(len > 16 * 1024 * 1024){ this.sock.destroy(); return; }
+      const mOff = off; if(masked) off += 4; if(b.length < off + len) return;
+      let payload = b.subarray(off, off + len);
+      if(masked){ const m = b.subarray(mOff, mOff + 4); payload = Buffer.from(payload); for(let i = 0; i < payload.length; i++) payload[i] ^= m[i & 3]; }
+      this.buf = b.subarray(off + len);
+      if(op === 0x8){ this.close(); return; }
+      if(op === 0x9){ this.sock.write(wsFrame(payload, 0xA)); continue; }
+      if(op === 0xA) continue;
+      if(op === 0 || op === 1 || op === 2){
+        if(op !== 0) this.fop = op; this.frag.push(payload);
+        if(fin){ const all = Buffer.concat(this.frag); this.frag = []; this.onmessage && this.onmessage(all, this.fop === 1); }
+      }
+    }
+  }
+  send(data){ if(!this.open) return; const isText = typeof data === 'string'; this.sock.write(wsFrame(isText ? Buffer.from(data) : data, isText ? 1 : 2)); }
+  close(){ if(this.open){ try { this.sock.write(wsFrame(Buffer.alloc(0), 0x8)); } catch(_){} this.sock.end(); this.open = false; } }
+}
+
+const clients = new Set();
+server.on('upgrade', (req, sock) => {
+  const key = req.headers['sec-websocket-key'];
+  if(!key || (req.headers.upgrade || '').toLowerCase() !== 'websocket'){ sock.destroy(); return; }
+  const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
+  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  sock.setNoDelay(true);
+  const c = new WsConn(sock); c.cfg = { proto: 'artnet', dest: '255.255.255.255', fps: 40 }; c.frames = 0;
+  clients.add(c); log('App forbundet fra', sock.remoteAddress);
+  c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`) }));
+  c.onclose = () => { clients.delete(c); log('App afbrudt'); };
+  c.onmessage = (buf, isText) => {
+    if(isText){
+      let m; try { m = JSON.parse(buf.toString()); } catch(_){ return; }
+      if(m.t === 'config'){
+        c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| ind: ${m.input.proto} univers ${m.input.universe}` : '');
+        if(m.input){ if(m.input.proto === 'sacn') startSacnRx(Math.max(1, m.input.universe)); else startArtRx(); }
+      }
+      return;
+    }
+    // binary DMX frame: 'L''P' u16 count, then [u16 universe][512 bytes] * count
+    if(buf.length < 4 || buf[0] !== 76 || buf[1] !== 80) return;
+    const n = buf.readUInt16BE(2); let o = 4;
+    for(let i = 0; i < n && o + 514 <= buf.length; i++){ const u = buf.readUInt16BE(o); sendUniverse(c.cfg, u, buf.subarray(o + 2, o + 514)); o += 514; }
+    c.frames++;
+  };
+});
+
+// forward console input to every app that asked for that universe
+inputListeners.add((proto, universe, data) => {
+  for(const c of clients){ const inp = c.cfg && c.cfg.input; if(!inp || inp.proto !== proto) continue;
+    const want = proto === 'sacn' ? Math.max(1, inp.universe) : inp.universe; if(universe !== want) continue;
+    const now = Date.now(); if(c.lastIn && now - c.lastIn < 20) continue; c.lastIn = now;   // max ~50 Hz to the app
+    const out = Buffer.alloc(2 + 512); out.writeUInt16BE(inp.universe, 0); data.copy(out, 2); c.send(out); }
+});
+
+setInterval(() => { for(const c of clients){ if(c.frames){ if(!QUIET) process.stdout.write(`\r${c.frames} frames/5s sendt (${c.cfg.proto})   `); c.frames = 0; } } }, 5000);
+
+server.listen(PORT, BIND, () => {
+  console.log(`\n  Lightpad bridge ${VERSION}`);
+  console.log(`  Åbn:   http://localhost:${PORT}`);
+  for(const i of localIPv4()) console.log(`         http://${i.address}:${PORT}   (${i.name})`);
+  console.log(`  Stop:  Ctrl+C\n`);
+});
+server.on('error', e => { console.error('Kunne ikke starte:', e.message); process.exit(1); });
+
+module.exports = { artDmx, parseArtDmx, sacnPacket, parseSacn, sacnMulticast };

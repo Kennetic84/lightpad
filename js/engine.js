@@ -1,0 +1,268 @@
+// Lightpad render engine — WebGL2.
+import { HEADER, VERT } from './glsl.js';
+import { EFFECTS } from './effects.js';
+import { FluidSim, ParticleSim } from './sims.js';
+
+const FINAL_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uFrame, uFlash; uniform int uMirror; uniform float uMaster, uEnv, uAspect, uBlackout;
+in vec2 vUv; out vec4 o;
+vec2 mirror(vec2 uv){
+  if(uMirror == 1) uv.x = uv.x > .5 ? 1. - uv.x : uv.x;
+  else if(uMirror == 2) uv.y = uv.y > .5 ? 1. - uv.y : uv.y;
+  else if(uMirror == 3){ uv.x = uv.x > .5 ? 1. - uv.x : uv.x; uv.y = uv.y > .5 ? 1. - uv.y : uv.y; }
+  else if(uMirror == 4){
+    vec2 p = (uv - .5) * vec2(uAspect, 1.); float r = length(p); float a = atan(p.y, p.x);
+    float seg = 6.2831853 / 6.; a = mod(a + 3.14159265, seg); a = abs(a - seg * .5) + 3.14159265 - seg * .5;
+    p = vec2(cos(a), sin(a)) * r; uv = p / vec2(uAspect, 1.) + .5; }
+  return uv;
+}
+void main(){ vec2 uv = mirror(vUv);
+  vec3 c = texture(uFrame, uv).rgb + texture(uFlash, uv).rgb;
+  c = c / (1. + max(c - 1., 0.) * .5);     // soft knee so stacked layers don't hard-clip
+  o = vec4(clamp(c, 0., 1.) * uMaster * uEnv * (1. - uBlackout), 1.); }`;
+
+const FEEDBACK_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uCur, uPrev; uniform float uDecay, uDrift; in vec2 vUv; out vec4 o;
+void main(){ vec3 cur = texture(uCur, vUv).rgb; vec3 prev = texture(uPrev, vUv - vec2(0., uDrift)).rgb * uDecay;
+  o = vec4(max(cur, prev), 1.); }`;
+
+const BLIT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex; uniform float uOpacity; in vec2 vUv; out vec4 o;
+void main(){ o = vec4(texture(uTex, vUv).rgb * uOpacity, 1.); }`;
+
+// average a cell of the final frame into one pixel (what each LED samples)
+const GRID_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex; uniform vec2 uGrid; in vec2 vUv; out vec4 o;
+void main(){ vec2 cell = floor(vUv * uGrid); vec3 s = vec3(0);
+  for(int y = 0; y < 4; y++) for(int x = 0; x < 4; x++){ vec2 f = (vec2(x, y) + .5) / 4.; s += texture(uTex, (cell + mix(vec2(.2), vec2(.8), f)) / uGrid).rgb; }
+  o = vec4(s / 16., 1.); }`;
+
+const BLOCKS_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex; uniform vec2 uGrid; uniform float uGap; in vec2 vUv; out vec4 o;
+void main(){ vec2 g = vUv * uGrid; vec2 f = fract(g); vec3 c = texelFetch(uTex, ivec2(floor(g)), 0).rgb;
+  float m = step(uGap, f.x) * step(uGap, f.y) * step(f.x, 1. - uGap) * step(f.y, 1. - uGap); o = vec4(c * m, 1.); }`;
+
+const TEST_FS = `#version 300 es
+precision highp float;
+uniform vec2 uGrid; uniform float uTime; in vec2 vUv; out vec4 o;
+void main(){ vec2 g = floor(vUv * uGrid); float k = mod(g.x + g.y, 2.);
+  vec3 c = vec3(0); float band = floor(vUv.x * 6.);
+  if(vUv.y > .5){ c = band < 1. ? vec3(1,0,0) : band < 2. ? vec3(0,1,0) : band < 3. ? vec3(0,0,1) : band < 4. ? vec3(1,1,0) : band < 5. ? vec3(0,1,1) : vec3(1); }
+  else c = vec3(k);
+  float chase = step(abs(g.x - mod(floor(uTime * 8.), uGrid.x)), .5) * step(vUv.y, .5); c = mix(c, vec3(1, 0, 1), chase);
+  o = vec4(c, 1.); }`;
+
+export class Engine {
+  constructor(canvas){
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: false, premultipliedAlpha: false });
+    if(!gl) throw new Error('WebGL2 er ikke tilgængelig på denne enhed');
+    this.gl = gl;
+    this.floatOK = !!gl.getExtension('EXT_color_buffer_float');
+    gl.getExtension('OES_texture_float_linear');
+    this.linearFloat = !!gl.getExtension('OES_texture_float_linear');
+    this.quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.programs = new Map();
+    this.errors = {};
+    this.final = this.makeProgram(VERT, FINAL_FS);
+    this.feedback = this.makeProgram(VERT, FEEDBACK_FS);
+    this.blit = this.makeProgram(VERT, BLIT_FS);
+    this.gridP = this.makeProgram(VERT, GRID_FS);
+    this.blocksP = this.makeProgram(VERT, BLOCKS_FS);
+    this.testP = this.makeProgram(VERT, TEST_FS);
+    this.sims = {};
+    this.gridSize = [0, 0];
+    this.gridPixels = new Uint8Array(4);
+    this.resize(canvas.width, canvas.height);
+  }
+
+  makeProgram(vs, fs){
+    const gl = this.gl;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ const e = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error(e); } return s; };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); const u = {};
+    for(let i = 0; i < n; i++){ const info = gl.getActiveUniform(p, i); const name = info.name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, info.name); }
+    return { p, u };
+  }
+
+  effectProgram(id){
+    if(this.programs.has(id)) return this.programs.get(id);
+    const fx = EFFECTS.find(e => e.id === id);
+    if(!fx) return null;
+    let prog = null;
+    try { prog = this.makeProgram(VERT, HEADER + fx.src); }
+    catch(err){ this.errors[id] = String(err.message || err); console.warn('Effect', id, err); }
+    this.programs.set(id, prog);
+    return prog;
+  }
+
+  // compile all effects ahead of time (avoids hitches when you first touch one)
+  warmup(ids, onProgress){
+    let i = 0; const step = () => { const t0 = performance.now();
+      while(i < ids.length && performance.now() - t0 < 12){ this.effectProgram(ids[i++]); }
+      onProgress && onProgress(i / ids.length);
+      if(i < ids.length) requestAnimationFrame(step); };
+    step();
+  }
+
+  makeTarget(w, h, float){
+    const gl = this.gl; const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    const useF = float && this.floatOK;
+    gl.texImage2D(gl.TEXTURE_2D, 0, useF ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, useF ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    return { tex, fb, w, h };
+  }
+  freeTarget(t){ if(!t) return; this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fb); }
+
+  resize(w, h){
+    this.canvas.width = w; this.canvas.height = h; this.W = w; this.H = h;
+    ['accum', 'flash', 'fbA', 'fbB', 'finalT'].forEach(k => this.freeTarget(this[k]));
+    this.accum = this.makeTarget(w, h, true);
+    this.flash = this.makeTarget(w, h, true);
+    this.fbA = this.makeTarget(w, h, true);
+    this.fbB = this.makeTarget(w, h, true);
+    this.finalT = this.makeTarget(w, h, false);
+    Object.values(this.sims).forEach(s => s.resize && s.resize(w, h));
+  }
+
+  setGrid(cols, rows){
+    cols = Math.max(1, Math.min(512, cols | 0)); rows = Math.max(1, Math.min(512, rows | 0));
+    if(this.gridSize[0] === cols && this.gridSize[1] === rows) return;
+    this.freeTarget(this.gridT);
+    this.gridT = this.makeTarget(cols, rows, false);
+    const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.gridT.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.gridSize = [cols, rows];
+    this.gridPixels = new Uint8Array(cols * rows * 4);
+  }
+
+  draw(){ this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4); }
+  target(t){ const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : this.W, t ? t.h : this.H); }
+  tex(unit, t){ const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+
+  setBlend(mode){
+    const gl = this.gl; gl.enable(gl.BLEND);
+    if(mode === 'max'){ gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); }
+    else if(mode === 'screen'){ gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE); }
+    else if(mode === 'mask'){ gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.DST_COLOR, gl.ZERO); }
+    else { gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); }
+  }
+
+  sim(id){
+    if(!this.sims[id]){
+      try {
+        this.sims[id] = id === 'fluid' ? new FluidSim(this) : new ParticleSim(this);
+      } catch(err){ this.errors[id] = String(err.message || err); console.warn(err); this.sims[id] = null; }
+    }
+    return this.sims[id];
+  }
+
+  // s = full frame state from app
+  render(s){
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    if(s.testPattern){
+      this.target(this.finalT); gl.disable(gl.BLEND); gl.useProgram(this.testP.p);
+      gl.uniform2f(this.testP.u.uGrid, s.grid[0], s.grid[1]); gl.uniform1f(this.testP.u.uTime, s.time); this.draw();
+      this.toScreenAndGrid(s); return;
+    }
+    // 1) layers → accum / flash
+    this.target(this.accum); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    this.target(this.flash); gl.clear(gl.COLOR_BUFFER_BIT);
+    for(const L of s.layers){
+      if(!L.on || L.opacity <= 0.001) continue;
+      const opacity = L.opacity * (L.hold ? s.anyDown : 1);
+      if(opacity <= 0.001) continue;
+      const dest = L.hold ? this.flash : this.accum;
+      if(L.fx === 'fluid' || L.fx === 'particles'){
+        const sim = this.sim(L.fx); if(!sim) continue;
+        sim.step(s);
+        this.target(dest); this.setBlend(L.blend);
+        sim.drawTo(dest, opacity, s);
+        continue;
+      }
+      const P = this.effectProgram(L.fx); if(!P) continue;
+      this.target(dest); this.setBlend(L.blend);
+      gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity);
+      this.draw();
+    }
+    gl.disable(gl.BLEND);
+    // 2) trails (feedback)
+    const src = this.fbA, dst = this.fbB;
+    this.target(dst); gl.useProgram(this.feedback.p);
+    this.tex(0, this.accum.tex); this.tex(1, src.tex);
+    gl.uniform1i(this.feedback.u.uCur, 0); gl.uniform1i(this.feedback.u.uPrev, 1);
+    const tr = s.faders.trails; gl.uniform1f(this.feedback.u.uDecay, tr <= 0.001 ? 0 : Math.pow(tr, 0.12) * 0.995);
+    gl.uniform1f(this.feedback.u.uDrift, (s.faders.flow - 0.5) * 0.004 * tr);
+    this.draw();
+    this.fbA = dst; this.fbB = src;
+    // 3) final
+    this.target(this.finalT); gl.useProgram(this.final.p);
+    this.tex(0, this.fbA.tex); this.tex(1, this.flash.tex);
+    gl.uniform1i(this.final.u.uFrame, 0); gl.uniform1i(this.final.u.uFlash, 1);
+    gl.uniform1i(this.final.u.uMirror, s.mirror); gl.uniform1f(this.final.u.uMaster, s.faders.master);
+    gl.uniform1f(this.final.u.uEnv, s.env); gl.uniform1f(this.final.u.uAspect, this.W / this.H);
+    gl.uniform1f(this.final.u.uBlackout, s.blackout ? 1 : 0);
+    this.draw();
+    this.toScreenAndGrid(s);
+  }
+
+  toScreenAndGrid(s){
+    const gl = this.gl;
+    // grid sampling
+    if(this.gridT){
+      this.target(this.gridT); gl.useProgram(this.gridP.p); this.tex(0, this.finalT.tex);
+      gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, this.gridSize[0], this.gridSize[1]); this.draw();
+      if(s.readGrid) gl.readPixels(0, 0, this.gridSize[0], this.gridSize[1], gl.RGBA, gl.UNSIGNED_BYTE, this.gridPixels);
+    }
+    // to screen: either the smooth frame or solid blocks
+    this.target(null);
+    if(s.blockView && this.gridT){
+      gl.useProgram(this.blocksP.p); this.tex(0, this.gridT.tex);
+      gl.uniform1i(this.blocksP.u.uTex, 0); gl.uniform2f(this.blocksP.u.uGrid, this.gridSize[0], this.gridSize[1]);
+      gl.uniform1f(this.blocksP.u.uGap, s.blockGap || 0);
+    } else {
+      gl.useProgram(this.blit.p); this.tex(0, this.finalT.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1);
+    }
+    this.draw();
+  }
+
+  setCommon(u, s){
+    const gl = this.gl;
+    gl.uniform2f(u.uRes, this.W, this.H);
+    gl.uniform1f(u.uTime, s.time);
+    gl.uniform1f(u.uBeat, s.beat); gl.uniform1f(u.uBar, s.bar); gl.uniform1f(u.uBpm, s.bpm); gl.uniform1f(u.uBeatCount, s.beatCount);
+    if(u.uT) gl.uniform4fv(u.uT, s.touchArr);
+    if(u.uV) gl.uniform2fv(u.uV, s.velArr);
+    gl.uniform1i(u.uTN, 10);
+    gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
+    const f = s.faders;
+    gl.uniform1f(u.uSize, f.size); gl.uniform1f(u.uHeat, f.heat); gl.uniform1f(u.uFlow, f.flow);
+    gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
+    if(u.uSeed) gl.uniform1f(u.uSeed, 0);
+  }
+}

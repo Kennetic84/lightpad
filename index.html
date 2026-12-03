@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lightpad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Lightpad</div>
+  <nav class="tabs" id="tabs">
+    <button data-page="play" class="on">Spil</button>
+    <button data-page="colour">Farve</button>
+    <button data-page="patch">Patch</button>
+    <button data-page="output">Output</button>
+    <button data-page="input">Input</button>
+  </nav>
+  <div class="tempo" id="tempo">
+    <button class="tbtn small" data-t="nudge-">‹</button>
+    <div class="bpm"><b id="bpm">120.0</b><span>BPM</span><div class="dots" id="dots"><i></i><i></i><i></i><i></i></div></div>
+    <button class="tbtn small" data-t="nudge+">›</button>
+    <button class="tbtn small" data-t="half">½</button>
+    <button class="tbtn small" data-t="double">×2</button>
+    <button class="tbtn" data-t="sync">Sync</button>
+    <button class="tbtn tap" data-t="tap">Tap</button>
+  </div>
+  <div class="status">
+    <span class="pill" id="bridgePill" title="Art-Net/sACN bridge"><i></i><em>Bridge</em></span>
+    <span class="fps" id="fps">–</span>
+    <button class="tbtn" id="fsBtn" title="Fuld skærm">⤢</button>
+    <button class="tbtn bo" id="boBtn">Blackout</button>
+  </div>
+</header>
+
+<main>
+  <!-- PLAY -->
+  <section class="page on" id="page-play">
+    <div class="play">
+      <div class="stagecol">
+        <div class="stagewrap" id="stagewrap">
+          <div class="stage" id="stage">
+            <canvas id="gl" width="1280" height="720"></canvas>
+            <div class="hint" id="hint">Rør skærmen for lys</div>
+            <div class="loading" id="loading"><span>Kompilerer effekter</span><b><i id="loadbar"></i></b></div>
+          </div>
+        </div>
+        <div class="stagebar">
+          <div class="seg" id="mirror">
+            <button data-m="0" class="on">Spejl fra</button><button data-m="1">Sider</button><button data-m="2">Top/bund</button><button data-m="3">Quad</button><button data-m="4">Kaleido</button>
+          </div>
+          <button class="chip" id="latchBtn" title="Hold output tændt uden fingre">Latch</button>
+          <button class="chip" id="blockBtn" title="Vis det pixelgrid der sendes">LED-blokke</button>
+          <div class="scenes" id="scenes"></div>
+        </div>
+      </div>
+      <div class="faders" id="faders"></div>
+    </div>
+    <div class="dock">
+      <div class="layers" id="layers"></div>
+      <div class="browser">
+        <div class="cats" id="cats"></div>
+        <div class="fxgrid" id="fxgrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COLOUR -->
+  <section class="page" id="page-colour">
+    <div class="wrap">
+      <div class="head"><h2>Farver</h2><p>Hele effektbiblioteket farves af tre farver: LOW, MID og HIGH. Skift palette, og alt skifter med.</p></div>
+      <div class="palnow" id="palnow"></div>
+      <div class="card">
+        <h3>Rediger aktuel palette</h3>
+        <div class="paled" id="paled"></div>
+        <div class="row">
+          <label class="fld"><span>Overgangstid</span><input type="range" id="palFade" min="0" max="4000" step="50"><output id="palFadeV"></output></label>
+          <button class="btn" id="palRev">Vend LOW/HIGH</button>
+          <button class="btn" id="palSave">Gem som ny palette</button>
+        </div>
+      </div>
+      <div class="card"><h3>Paletter</h3><div class="palgrid" id="palgrid"></div></div>
+    </div>
+  </section>
+
+  <!-- PATCH -->
+  <section class="page" id="page-patch">
+    <div class="wrap">
+      <div class="head"><h2>Patch</h2><p>Hvor lyset skal hen: LED-pixels fra gridet, og tre farvefixtures der følger paletten.</p></div>
+      <div class="card" id="pxCard"></div>
+      <div class="cards3" id="fixCards"></div>
+      <div class="card"><h3>DMX-monitor</h3><p class="note">Det der sendes lige nu. Vælg univers:</p>
+        <div class="row"><label class="fld"><span>Univers</span><select id="monU"></select></label></div>
+        <div class="dmxmon" id="dmxmon"></div></div>
+    </div>
+  </section>
+
+  <!-- OUTPUT -->
+  <section class="page" id="page-output">
+    <div class="wrap">
+      <div class="head"><h2>Output</h2><p>Opløsning, LED-grid og forbindelse til bridge (Art-Net/sACN).</p></div>
+      <div class="cards2">
+        <div class="card" id="outCard"></div>
+        <div class="card"><h3>LED-preview</h3><p class="note">Hver celle viser præcis den farve, den pixel får.</p><canvas id="ledprev" class="ledprev"></canvas></div>
+      </div>
+      <div class="cards2">
+        <div class="card" id="bridgeCard"></div>
+        <div class="card" id="safeCard"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INPUT -->
+  <section class="page" id="page-input">
+    <div class="wrap">
+      <div class="head"><h2>Input</h2><p>Lad pulten styre Lightpad: en kontrol-fixture på 14 kanaler over Art-Net eller sACN, plus tempo-kilde.</p></div>
+      <div class="cards2">
+        <div class="card" id="inCard"></div>
+        <div class="card" id="tempoCard"></div>
+      </div>
+      <div class="card"><h3>Kontrol-fixture</h3><table class="chtable" id="chtable"></table></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

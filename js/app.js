@@ -1,0 +1,507 @@
+// Lightpad — app state, UI and main loop.
+import { Engine } from './engine.js';
+import { EFFECTS, SIMS, CATS, allEffects } from './effects.js';
+import { PALETTES, hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, mixPal } from './palettes.js';
+import { Tempo, AudioBeat } from './tempo.js';
+import { Touches } from './touch.js';
+import { buildUniverses, universeSummary, PIXEL_ORDERS, LAYOUTS, PROFILES, CONTROL_CHANNELS } from './dmx.js';
+import { BridgeClient } from './bridge.js';
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+// ───────────────────────── state ─────────────────────────
+const FADERS = [
+  { k: 'master', n: 'Master', d: 1 }, { k: 'size', n: 'Size', d: .4 }, { k: 'heat', n: 'Heat', d: .5 },
+  { k: 'trails', n: 'Trails', d: .35 }, { k: 'flow', n: 'Flow', d: .5 }, { k: 'speed', n: 'Speed', d: .45 }, { k: 'density', n: 'Density', d: .5 },
+];
+const emptyLayer = () => ({ fx: null, opacity: 1, blend: 'add', on: true, hold: false });
+const DEFAULT = () => ({
+  v: 1,
+  layers: [{ ...emptyLayer(), fx: 'glow' }, { ...emptyLayer(), fx: 'rings', opacity: .6 }, emptyLayer(), emptyLayer(), emptyLayer(), emptyLayer()],
+  sel: 0,
+  faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
+  mirror: 0, latch: false, blockView: false,
+  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [],
+  scenes: Array(8).fill(null),
+  out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
+    bridgeUrl: defaultBridgeUrl(), bridgeOn: false, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
+  patch: {
+    pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
+    fixtures: {
+      high: { enabled: false, universe: 10, address: 1, profile: 'RGB' },
+      mid: { enabled: false, universe: 10, address: 11, profile: 'RGB' },
+      low: { enabled: false, universe: 10, address: 21, profile: 'RGB' },
+    },
+  },
+  input: { enabled: false, proto: 'artnet', universe: 15, address: 1, priority: 'touch' },
+  tempo: { bpm: 124, source: 'intern' },
+  cat: 'all',
+});
+function defaultBridgeUrl(){
+  const h = location.hostname;
+  if(location.protocol === 'http:' && (h === 'localhost' || h === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(h))) return `ws://${location.host}/ws`;
+  return 'ws://localhost:8090/ws';
+}
+
+let S = DEFAULT();
+try { const raw = localStorage.getItem('lightpad.v1'); if(raw){ const saved = JSON.parse(raw); S = deepMerge(DEFAULT(), saved); } } catch(_){}
+function deepMerge(a, b){
+  if(Array.isArray(a)) return Array.isArray(b) ? b : a;
+  if(a && typeof a === 'object'){ const o = { ...a }; for(const k in b) o[k] = k in a ? deepMerge(a[k], b[k]) : b[k]; return o; }
+  return b === undefined ? a : b;
+}
+let saveT = 0;
+function save(){ clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('lightpad.v1', JSON.stringify(S)); } catch(_){} }, 300); }
+
+// ───────────────────────── engine ─────────────────────────
+const canvas = $('#gl');
+let E;
+try { E = new Engine(canvas); }
+catch(err){ $('#loading').innerHTML = `<span>${esc(err.message)}</span>`; throw err; }
+E.resize(S.out.w, S.out.h); E.setGrid(S.out.cols, S.out.rows);
+const touches = new Touches(canvas);
+const tempo = new Tempo(S.tempo.bpm);
+const bridge = new BridgeClient();
+const audio = new AudioBeat(() => { if(S.tempo.source === 'lyd') tempo.tap(); });
+
+let palNow = S.palette.map(hexToRgb), palFrom = palNow, palTo = palNow, palT = 1;
+function setPalette(hexes, idx){
+  S.palette = hexes.slice(); if(idx !== undefined) S.palIdx = idx;
+  palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = S.palFade > 0 ? 0 : 1;
+  updateAccent(); save(); renderColour();
+}
+function updateAccent(){
+  const [l, m, h] = S.palette; const r = document.documentElement.style;
+  const lum = c => { const [a, b, d] = hexToRgb(c); return .2126 * a + .7152 * b + .0722 * d; };
+  // accent must stay readable on the dark case: pick the brighter of MID/HIGH when MID is very dark
+  const acc = lum(m) < .18 ? h : m;
+  r.setProperty('--acc', acc); r.setProperty('--acc2', lum(h) < .25 ? '#ffffff' : h); r.setProperty('--low', l);
+}
+
+// ───────────────────────── tabs / page switching ─────────────────────────
+let page = 'play';
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; showPage(b.dataset.page); });
+function showPage(p){
+  page = p; $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.page === p));
+  $$('.page').forEach(s => s.classList.toggle('on', s.id === 'page-' + p));
+  if(p === 'play') fitStage();
+  if(p === 'colour') renderColour();
+  if(p === 'patch') renderPatch();
+  if(p === 'output') renderOutput();
+  if(p === 'input') renderInput();
+  if(location.hash.slice(1) !== p) history.replaceState(null, '', p === 'play' ? location.pathname + location.search : '#' + p);
+}
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if(['play', 'colour', 'patch', 'output', 'input'].includes(h)) showPage(h); });
+
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1600); }
+
+// ───────────────────────── stage fit ─────────────────────────
+function fitStage(){
+  const wrap = $('#stagewrap'), st = $('#stage'); const ar = S.out.w / S.out.h;
+  const narrow = matchMedia('(max-width:820px)').matches;
+  if(narrow){ const w = wrap.clientWidth || innerWidth - 20; wrap.style.height = Math.round(w / ar) + 'px'; st.style.width = w + 'px'; st.style.height = Math.round(w / ar) + 'px'; touches.aspect = ar; return; }
+  wrap.style.height = '';
+  const W = wrap.clientWidth - 2, H = wrap.clientHeight - 2;
+  let w = W, h = W / ar; if(h > H){ h = H; w = H * ar; }
+  st.style.width = Math.floor(w) + 'px'; st.style.height = Math.floor(h) + 'px'; touches.aspect = ar;
+}
+new ResizeObserver(() => fitStage()).observe($('#stagewrap'));
+addEventListener('resize', fitStage);
+
+// ───────────────────────── faders ─────────────────────────
+function buildFaders(){
+  $('#faders').innerHTML = FADERS.map(f => `<div class="fader ${f.k === 'master' ? 'master' : ''}" data-k="${f.k}">
+    <span class="val"></span><div class="track" role="slider" aria-label="${f.n}" tabindex="0"><div class="fill"></div><div class="cap"></div></div><label>${f.n}</label></div>`).join('');
+  $$('.fader').forEach(el => {
+    const k = el.dataset.k, tr = el.querySelector('.track'); let last = 0;
+    const set = e => { const r = tr.getBoundingClientRect(); S.faders[k] = clamp(1 - (e.clientY - r.top) / r.height); updateFader(k); save(); };
+    tr.addEventListener('pointerdown', e => { e.preventDefault(); tr.setPointerCapture(e.pointerId);
+      const now = performance.now(); if(now - last < 300){ S.faders[k] = FADERS.find(f => f.k === k).d; updateFader(k); save(); last = 0; return; } last = now; set(e); });
+    tr.addEventListener('pointermove', e => { if(tr.hasPointerCapture(e.pointerId)) set(e); });
+    tr.addEventListener('keydown', e => { const d = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05 }[e.key]; if(d){ e.preventDefault(); S.faders[k] = clamp(S.faders[k] + d); updateFader(k); save(); } });
+    updateFader(k);
+  });
+}
+function updateFader(k){
+  const el = $(`.fader[data-k="${k}"]`); if(!el) return; const v = S.faders[k];
+  el.querySelector('.fill').style.height = v * 100 + '%'; el.querySelector('.cap').style.bottom = v * 100 + '%';
+  el.querySelector('.val').textContent = Math.round(v * 100); el.querySelector('.track').setAttribute('aria-valuenow', Math.round(v * 100));
+}
+
+// ───────────────────────── layers ─────────────────────────
+const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
+const BLENDS = ['add', 'screen', 'max', 'mask'];
+const BLEND_N = { add: 'ADD', screen: 'SCREEN', max: 'MAX', mask: 'MASK' };
+function renderLayers(){
+  $('#layers').innerHTML = S.layers.map((L, i) => `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
+    <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Tomt lag'}<small>${i + 1}</small></button>
+    <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
+    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button></div>
+  </div>`).join('');
+}
+$('#layers').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); const slot = e.target.closest('.slot'); if(!b || !slot) return;
+  const i = +slot.dataset.i, L = S.layers[i], a = b.dataset.a;
+  if(a === 'sel'){ if(S.sel === i && L.fx){ /* tap again on selected: clear */ if(e.detail === 2){ S.layers[i] = emptyLayer(); } } S.sel = i; }
+  else if(a === 'on') L.on = !L.on;
+  else if(a === 'blend') L.blend = BLENDS[(BLENDS.indexOf(L.blend) + 1) % BLENDS.length];
+  else if(a === 'hold') L.hold = !L.hold;
+  else return;
+  renderLayers(); renderFxGrid(); save();
+});
+$('#layers').addEventListener('dblclick', e => { const slot = e.target.closest('.slot'); if(!slot || !e.target.closest('[data-a=sel]')) return; S.layers[+slot.dataset.i] = emptyLayer(); renderLayers(); renderFxGrid(); save(); toast('Lag ryddet'); });
+$('#layers').addEventListener('pointerdown', e => {
+  const op = e.target.closest('.sl-op'); if(!op) return; e.preventDefault(); op.setPointerCapture(e.pointerId);
+  const i = +op.closest('.slot').dataset.i;
+  const set = ev => { const r = op.getBoundingClientRect(); S.layers[i].opacity = clamp((ev.clientX - r.left) / r.width);
+    op.querySelector('i').style.width = S.layers[i].opacity * 100 + '%'; op.querySelector('span').textContent = Math.round(S.layers[i].opacity * 100) + '%'; save(); };
+  set(e); const mv = ev => set(ev); const up = () => { op.removeEventListener('pointermove', mv); op.removeEventListener('pointerup', up); };
+  op.addEventListener('pointermove', mv); op.addEventListener('pointerup', up);
+});
+
+// ───────────────────────── effect browser ─────────────────────────
+function renderCats(){
+  $('#cats').innerHTML = [{ id: 'all', name: 'Alle' }, ...CATS].map(c => `<button data-c="${c.id}" class="${S.cat === c.id ? 'on' : ''}">${c.name}</button>`).join('')
+    + `<button data-c="clear">Ryd lag</button>`;
+}
+$('#cats').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.c === 'clear'){ S.layers[S.sel] = emptyLayer(); renderLayers(); renderFxGrid(); save(); return; }
+  S.cat = b.dataset.c; renderCats(); renderFxGrid(); save(); });
+function renderFxGrid(){
+  const cur = S.layers[S.sel].fx;
+  const list = allEffects().filter(e => S.cat === 'all' || e.cat === S.cat);
+  $('#fxgrid').innerHTML = list.map(e => `<button class="fx ${e.id === cur ? 'on' : ''} ${E.errors[e.id] ? 'err' : ''}" data-id="${e.id}" data-cat="${e.cat}">${esc(e.name)}${e.flash ? '<em>HOLD</em>' : ''}</button>`).join('');
+}
+$('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx'); if(!b) return;
+  const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === b.dataset.id);
+  if(!L.fx) L.on = true;
+  L.fx = fx.id; L.hold = !!fx.flash;
+  if(E.errors[fx.id]) toast('Effekten kan ikke køre på denne enhed');
+  renderLayers(); renderFxGrid(); save(); });
+
+// ───────────────────────── stage bar ─────────────────────────
+function renderStageBar(){
+  $$('#mirror button').forEach(b => b.classList.toggle('on', +b.dataset.m === S.mirror));
+  $('#latchBtn').classList.toggle('on', S.latch); $('#blockBtn').classList.toggle('on', S.blockView);
+}
+$('#mirror').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.mirror = +b.dataset.m; touches.mirror = S.mirror; renderStageBar(); save(); });
+$('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch) releaseLatched(); renderStageBar(); save(); });
+$('#blockBtn').addEventListener('click', () => { S.blockView = !S.blockView; renderStageBar(); save(); });
+function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; } }); }
+touches.listeners.push((type, s) => {
+  if(type === 'up' && S.latch){ s.down = true; s.latched = true; }  // keep the look when you lift your finger
+  if(type === 'down'){ touches.slots.forEach(o => { if(o !== s && o.latched && S.latch){ o.down = false; o.latched = false; } }); }
+});
+
+// scenes
+let saving = false;
+function renderScenes(){
+  $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''}" style="${sc ? `--sc:${sc.palette[1]}` : ''}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Vælg' : 'Gem'}</button>`;
+  $('#scenes').classList.toggle('saving', saving);
+}
+$('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
+  if(b.classList.contains('store')){ saving = !saving; renderScenes(); return; }
+  const i = +b.dataset.i;
+  if(saving){ S.scenes[i] = JSON.parse(JSON.stringify({ layers: S.layers, faders: S.faders, mirror: S.mirror, palette: S.palette, palIdx: S.palIdx })); saving = false; toast(`Scene ${i + 1} gemt`); }
+  else if(S.scenes[i]){ recallScene(S.scenes[i]); toast(`Scene ${i + 1}`); }
+  renderScenes(); save(); });
+function recallScene(sc){
+  S.layers = JSON.parse(JSON.stringify(sc.layers)); const keepMaster = S.faders.master; S.faders = { ...sc.faders, master: keepMaster };
+  S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx);
+  renderLayers(); renderFxGrid(); renderStageBar(); FADERS.forEach(f => updateFader(f.k));
+}
+
+// ───────────────────────── tempo + top bar ─────────────────────────
+$('#tempo').addEventListener('pointerdown', e => { const b = e.target.closest('[data-t]'); if(!b) return; e.preventDefault();
+  const t = b.dataset.t;
+  if(t === 'tap'){ tempo.tap(); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 90); }
+  else if(t === 'sync') tempo.sync();
+  else if(t === 'half') tempo.half();
+  else if(t === 'double') tempo.double();
+  else if(t === 'nudge-') tempo.nudge(15);
+  else if(t === 'nudge+') tempo.nudge(-15);
+  S.tempo.bpm = tempo.bpm; save(); });
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input,select,textarea')) return;
+  if(e.code === 'Space'){ e.preventDefault(); tempo.tap(); S.tempo.bpm = tempo.bpm; }
+  if(e.key === 'b' || e.key === 'B') toggleBlackout();
+  if(/^[1-8]$/.test(e.key) && S.scenes[+e.key - 1]) recallScene(S.scenes[+e.key - 1]);
+});
+let blackout = false;
+function toggleBlackout(){ blackout = !blackout; $('#boBtn').classList.toggle('on', blackout); }
+$('#boBtn').addEventListener('click', toggleBlackout);
+$('#fsBtn').addEventListener('click', () => { const d = document; try { if(!d.fullscreenElement) d.documentElement.requestFullscreen(); else d.exitFullscreen(); } catch(_){ toast('Fuld skærm er blokeret her'); } });
+
+// ───────────────────────── COLOUR page ─────────────────────────
+function allPalettes(){ return [...PALETTES, ...S.customPals]; }
+function renderColour(){
+  $('#palnow').innerHTML = ['LOW', 'MID', 'HIGH'].map((n, i) => `<div style="background:${S.palette[i]}">${n}</div>`).join('');
+  $('#palgrid').innerHTML = allPalettes().map((p, i) => `<button class="palbtn ${i === S.palIdx ? 'on' : ''}" data-i="${i}"><div class="st">${p.c.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(p.name)}</b></button>`).join('');
+  if(!$('#paled').dataset.built) buildPalEditor();
+  syncPalEditor();
+  $('#palFade').value = S.palFade; $('#palFadeV').textContent = (S.palFade / 1000).toFixed(2) + ' s';
+}
+$('#palgrid').addEventListener('click', e => { const b = e.target.closest('.palbtn'); if(!b) return; const i = +b.dataset.i; setPalette(allPalettes()[i].c, i); });
+function buildPalEditor(){
+  $('#paled').dataset.built = 1;
+  $('#paled').innerHTML = ['LOW', 'MID', 'HIGH'].map((n, i) => `<div class="pcol" data-i="${i}"><div class="sw">${n}</div>
+    <input type="range" min="0" max="1" step=".001" data-c="h" aria-label="${n} farvetone">
+    <input type="range" min="0" max="1" step=".001" data-c="s" aria-label="${n} mætning">
+    <input type="range" min="0" max="1" step=".001" data-c="v" aria-label="${n} lysstyrke">
+    <input type="text" data-c="hex" maxlength="7" aria-label="${n} hex"></div>`).join('');
+  $('#paled').addEventListener('input', e => {
+    const col = e.target.closest('.pcol'); if(!col) return; const i = +col.dataset.i;
+    let hex;
+    if(e.target.dataset.c === 'hex'){ if(!/^#?[0-9a-f]{6}$/i.test(e.target.value)) return; hex = '#' + e.target.value.replace('#', ''); }
+    else { const [h, s, v] = ['h', 's', 'v'].map(k => +col.querySelector(`[data-c=${k}]`).value); hex = rgbToHex(hsvToRgb([h, s, v])); }
+    const p = S.palette.slice(); p[i] = hex; S.palette = p; S.palIdx = -1;
+    palNow = p.map(hexToRgb); palTo = palNow; palT = 1; updateAccent(); save();
+    $('#palnow').children[i].style.background = hex; col.querySelector('.sw').style.background = hex;
+    if(e.target.dataset.c !== 'hex') col.querySelector('[data-c=hex]').value = hex; else syncPalEditor(i);
+    $$('.palbtn').forEach(b => b.classList.remove('on'));
+  });
+}
+function syncPalEditor(only){
+  $$('.pcol').forEach(col => { const i = +col.dataset.i; if(only !== undefined && only !== i) return; const hex = S.palette[i]; const [h, s, v] = rgbToHsv(hexToRgb(hex));
+    col.querySelector('.sw').style.background = hex;
+    const H = col.querySelector('[data-c=h]'), Sa = col.querySelector('[data-c=s]'), V = col.querySelector('[data-c=v]');
+    H.value = h; Sa.value = s; V.value = v;
+    H.style.background = 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
+    Sa.style.background = `linear-gradient(90deg,${rgbToHex(hsvToRgb([h, 0, v]))},${rgbToHex(hsvToRgb([h, 1, v]))})`;
+    V.style.background = `linear-gradient(90deg,#000,${rgbToHex(hsvToRgb([h, s, 1]))})`;
+    if(document.activeElement !== col.querySelector('[data-c=hex]')) col.querySelector('[data-c=hex]').value = hex; });
+}
+$('#palFade').addEventListener('input', e => { S.palFade = +e.target.value; $('#palFadeV').textContent = (S.palFade / 1000).toFixed(2) + ' s'; save(); });
+$('#palRev').addEventListener('click', () => setPalette(S.palette.slice().reverse()));
+$('#palSave').addEventListener('click', () => { S.customPals.push({ name: 'Egen ' + (S.customPals.length + 1), c: S.palette.slice() }); S.palIdx = allPalettes().length - 1; save(); renderColour(); toast('Palette gemt'); });
+
+// ───────────────────────── forms helper ─────────────────────────
+// fields: [label, path, type, opts]
+function field(label, path, type = 'number', opts = {}){
+  const v = getPath(path);
+  if(type === 'toggle') return `<label class="tog"><input type="checkbox" data-p="${path}" ${v ? 'checked' : ''}>${label}</label>`;
+  if(type === 'select') return `<label class="fld"><span>${label}</span><select data-p="${path}">${opts.options.map(o => { const [val, name] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(name)}</option>`; }).join('')}</select></label>`;
+  if(type === 'range') return `<label class="fld"><span>${label}</span><input type="range" data-p="${path}" min="${opts.min}" max="${opts.max}" step="${opts.step || 1}" value="${v}"><output>${opts.fmt ? opts.fmt(v) : v}</output></label>`;
+  return `<label class="fld"><span>${label}</span><input type="${type}" data-p="${path}" value="${esc(v)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} inputmode="${type === 'number' ? 'numeric' : 'text'}"></label>`;
+}
+function getPath(p){ return p.split('.').reduce((o, k) => o == null ? o : o[k], S); }
+function setPath(p, v){ const ks = p.split('.'); const last = ks.pop(); const o = ks.reduce((o, k) => o[k], S); o[last] = v; }
+function bindForm(root, onChange, fmts = {}){
+  const h = e => { const el = e.target.closest('[data-p]'); if(!el) return; const p = el.dataset.p; let v;
+    if(el.type === 'checkbox') v = el.checked; else if(el.type === 'number' || el.type === 'range') { v = +el.value; if(isNaN(v)) return; } else v = el.value;
+    if(el.tagName === 'SELECT' && /^-?\d+(\.\d+)?$/.test(el.value) && typeof getPath(p) === 'number') v = +el.value;
+    setPath(p, v); if(el.type === 'range' && el.nextElementSibling) el.nextElementSibling.textContent = fmts[p] ? fmts[p](v) : v;
+    save(); onChange && onChange(p, v, e.type); };
+  root.addEventListener('input', h); root.addEventListener('change', h);
+}
+
+// ───────────────────────── PATCH page ─────────────────────────
+function renderPatch(){
+  const px = 'patch.pixels';
+  $('#pxCard').innerHTML = `<h3>LED-pixels <span>${field('Aktiv', px + '.enabled', 'toggle')}</span></h3>
+    <p class="note">Gridet fra Output (${S.out.cols} × ${S.out.rows}) sendes som pixels. Én pixel deles aldrig over to universer.</p>
+    <div class="row">${field('Start-univers', px + '.universe', 'number', { min: 0, max: 32767 })}${field('Start-adresse', px + '.address', 'number', { min: 1, max: 512 })}
+    ${field('Farverækkefølge', px + '.order', 'select', { options: PIXEL_ORDERS })}${field('Kabelføring', px + '.layout', 'select', { options: LAYOUTS.map(l => [l.id, l.name]) })}</div>
+    <div class="row">${field('Start i bunden', px + '.flipY', 'toggle')}${field('Gamma 2.2 (LED-tape)', px + '.gamma', 'toggle')}
+    ${field('Niveau', px + '.level', 'range', { min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
+    <div class="sum" id="pxSum"></div>`;
+  $('#fixCards').innerHTML = ['high', 'mid', 'low'].map((k, i) => { const p = `patch.fixtures.${k}`; const col = S.palette[2 - i];
+    return `<div class="card"><h3><span style="display:flex;align-items:center;gap:8px"><i style="width:18px;height:18px;border-radius:5px;background:${col};display:inline-block"></i>${k.toUpperCase()}</span>${field('Aktiv', p + '.enabled', 'toggle')}</h3>
+    <div class="grid2">${field('Univers', p + '.universe', 'number', { min: 0 })}${field('Adresse', p + '.address', 'number', { min: 1, max: 512 })}</div>
+    <div class="row" style="margin-top:10px">${field('Profil', p + '.profile', 'select', { options: Object.keys(PROFILES).map(k => [k, `${k} (${PROFILES[k]} ch)`]) })}</div></div>`; }).join('');
+  pxSummary(); fillMonU();
+}
+function pxSummary(){
+  const s = universeSummary(S.patch, [S.out.cols, S.out.rows]); const el = $('#pxSum'); if(!el) return;
+  el.textContent = S.patch.pixels.enabled
+    ? `${s.pixels} pixels · ${s.channels} kanaler · ${s.perUniverse} pixels pr. univers · univers ${s.firstUniverse}–${s.lastUniverse} (${s.universes} stk)`
+    : 'Pixel-output er slået fra';
+}
+function fillMonU(){
+  const us = [...lastUniverses.keys()].sort((a, b) => a - b); const sel = $('#monU'); const cur = +sel.value;
+  sel.innerHTML = us.length ? us.map(u => `<option ${u === cur ? 'selected' : ''}>${u}</option>`).join('') : '<option>–</option>';
+}
+bindForm($('#page-patch'), () => { pxSummary(); fillMonU(); });
+
+// ───────────────────────── OUTPUT page ─────────────────────────
+const RES = [[640, 360], [960, 540], [1280, 720], [1920, 1080], [1024, 1024], [1080, 1920]];
+const GRIDS = [[1, 1, 'Wash (1 pixel)'], [8, 8, '8 × 8'], [16, 9, '16 × 9'], [32, 18, '32 × 18'], [64, 36, '64 × 36'], [96, 54, '96 × 54'], [170, 1, 'Én tape (170)']];
+function renderOutput(){
+  $('#outCard').innerHTML = `<h3>Billede og grid</h3>
+    <div class="row">${field('Opløsning', 'out.res', 'select', { options: RES.map(r => [r.join('x'), `${r[0]} × ${r[1]}`]) })}</div>
+    <div class="row" style="margin-top:10px">${field('Kolonner', 'out.cols', 'number', { min: 1, max: 512 })}${field('Rækker', 'out.rows', 'number', { min: 1, max: 512 })}
+      ${field('Gridpreset', 'out.gridPreset', 'select', { options: [['', 'Vælg…'], ...GRIDS.map(g => [g[0] + 'x' + g[1], g[2]])] })}</div>
+    <div class="row" style="margin-top:10px">${field('Testbillede', 'out.test', 'toggle')}${field('Vis LED-blokke på scenen', 'blockView', 'toggle')}
+      ${field('Mellemrum i blokvisning', 'out.gap', 'range', { min: 0, max: .3, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="outWin">Åbn rent output-vindue</button></div>
+    <p class="note" style="margin-top:10px">NDI: Åbn output-vinduet, fang det i OBS (Window Capture) og send det med OBS' NDI-output til grandMA3 eller en mediaserver.</p>`;
+  S.out.res = S.out.w + 'x' + S.out.h; $('#outCard [data-p="out.res"]').value = S.out.res;
+  $('#bridgeCard').innerHTML = `<h3>Bridge (Art-Net / sACN) <span class="pill ${bridge.status === 'online' ? 'online' : bridge.status === 'forbinder' ? 'wait' : ''}" id="bStat"><i></i><em>${esc(bridge.status)}</em></span></h3>
+    <p class="note">Browseren kan ikke selv sende UDP. Start den lille bridge på computeren – den sender til dine fixtures og tager pulten ind.</p>
+    <div class="row">${field('Forbind', 'out.bridgeOn', 'toggle')}${field('Bridge-adresse', 'out.bridgeUrl', 'text')}</div>
+    <div class="row" style="margin-top:10px">${field('Protokol ud', 'out.proto', 'select', { options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)']] })}
+      ${field('Destination', 'out.dest', 'text')}${field('Billeder/sek', 'out.fps', 'number', { min: 1, max: 44 })}</div>
+    <pre>node bridge/bridge.js</pre>
+    <p class="note">Art-Net: 255.255.255.255 = broadcast, eller IP på node/pult. sACN: skriv <code>multicast</code> eller en IP. Bridge-info: <span id="bInfo">${esc(bridgeInfoText())}</span></p>`;
+  $('#safeCard').innerHTML = `<h3>Sikkerhed</h3>
+    <p class="note">Uden fingre på skærmen fader output til sort. Lightpad sender kun når du spiller – den kæmper ikke med dine cues.</p>
+    ${field('Fade ind', 'out.fadeIn', 'range', { min: 0, max: 2000, step: 10, fmt: v => v + ' ms' })}
+    ${field('Fade ud ved slip', 'out.fadeOut', 'range', { min: 0, max: 5000, step: 10, fmt: v => v + ' ms' })}
+    <div class="row">${field('Latch (bliv tændt efter slip)', 'latch', 'toggle')}</div>
+    <p class="note">Strobe-effekten er begrænset til max 4 blink pr. beat. Brug Blackout (tast B) i en nødsituation.</p>`;
+  $('#outWin').onclick = openOutputWindow;
+}
+function bridgeInfoText(){ const i = bridge.info; return i && i.version ? `v${i.version}, ${i.ifaces ? i.ifaces.join(', ') : ''}` : 'ikke forbundet'; }
+bindForm($('#page-output'), (p, v, type) => {
+  if(p === 'out.res'){ const [w, h] = v.split('x').map(Number); S.out.w = w; S.out.h = h; E.resize(w, h); fitStage(); }
+  if(p === 'out.cols' || p === 'out.rows'){ if(type === 'change'){ S.out.cols = clamp(S.out.cols | 0, 1, 512); S.out.rows = clamp(S.out.rows | 0, 1, 512); E.setGrid(S.out.cols, S.out.rows); } }
+  if(p === 'out.gridPreset' && v){ const [c, r] = v.split('x').map(Number); S.out.cols = c; S.out.rows = r; E.setGrid(c, r); renderOutput(); }
+  if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v) releaseLatched(); renderStageBar(); }
+  if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
+  if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
+  touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000;
+}, { 'out.gap': v => Math.round(v * 100) + '%', 'out.fadeIn': v => v + ' ms', 'out.fadeOut': v => v + ' ms' });
+
+let outWin = null, outCtx = null;
+function openOutputWindow(){
+  outWin = window.open('', 'lightpad-output', `width=${Math.min(S.out.w, 1280)},height=${Math.min(S.out.h, 720)}`);
+  if(!outWin){ toast('Popup blev blokeret'); return; }
+  outWin.document.title = 'Lightpad output';
+  outWin.document.body.style.cssText = 'margin:0;background:#000;overflow:hidden';
+  outWin.document.body.innerHTML = '<canvas style="width:100vw;height:100vh;display:block;object-fit:contain"></canvas>';
+  const c = outWin.document.querySelector('canvas'); c.width = S.out.w; c.height = S.out.h; outCtx = c.getContext('2d');
+}
+
+// ───────────────────────── INPUT page ─────────────────────────
+let deskVals = new Uint8Array(14), deskPrev = new Int16Array(14).fill(-1), deskSeen = 0;
+function renderInput(){
+  $('#inCard').innerHTML = `<h3>Kontrol fra pult ${field('Aktiv', 'input.enabled', 'toggle')}</h3>
+    <p class="note">Patch en 14-kanals fixture på pulten. Kræver at bridgen kører.</p>
+    <div class="row">${field('Protokol ind', 'input.proto', 'select', { options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)']] })}
+    ${field('Univers', 'input.universe', 'number', { min: 0 })}${field('Adresse', 'input.address', 'number', { min: 1, max: 499 })}</div>
+    <div class="row" style="margin-top:10px">${field('Prioritet', 'input.priority', 'select', { options: [['touch', 'Touch først (pult kun ved ændring)'], ['desk', 'Pult først (pulten låser værdier)']] })}</div>
+    <p class="note" style="margin-top:10px" id="deskSeen">${deskSeen ? 'Modtager data fra pult' : 'Ingen data modtaget endnu'}</p>`;
+  $('#tempoCard').innerHTML = `<h3>Tempo-kilde</h3>
+    <div class="row">${field('Kilde', 'tempo.source', 'select', { options: [['intern', 'Intern (Tap)'], ['pult', 'Pult (kanal 11)'], ['lyd', 'Mikrofon (beat-detektion)']] })}</div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="micBtn">${audio.ok ? 'Stop mikrofon' : 'Start mikrofon'}</button></div>
+    <div class="meter"><i id="micLvl"></i></div>
+    <p class="note" style="margin-top:10px">Mikrofonen virker når Lightpad kører fra bridgen (localhost) eller https – ikke i alle forhåndsvisninger.</p>`;
+  $('#chtable').innerHTML = `<tr><th>Kanal</th><th>Funktion</th><th>Værdi</th><th></th></tr>` + CONTROL_CHANNELS.map((c, i) =>
+    `<tr><td>${S.input.address + i}</td><td>${c.ch}. ${esc(c.name)}</td><td class="n" data-cv="${i}">${deskVals[i]}</td><td><div class="bar"><i data-cb="${i}" style="width:${deskVals[i] / 2.55}%"></i></div></td></tr>`).join('');
+  $('#micBtn').onclick = async () => { try { if(audio.ok) audio.stop(); else { await audio.start(); S.tempo.source = 'lyd'; save(); } } catch(err){ toast('Mikrofon ikke tilladt her'); } renderInput(); };
+}
+bindForm($('#page-input'), (p, v, type) => { if(p.startsWith('input.') && type === 'change'){ sendBridgeConfig(); renderInput(); } if(p === 'tempo.source') tempo.source = v; });
+
+function applyDesk(data){
+  const a = S.input.address - 1; deskSeen = performance.now();
+  for(let i = 0; i < 14; i++) deskVals[i] = data[a + i] || 0;
+  const changed = i => deskPrev[i] !== deskVals[i];
+  const force = S.input.priority === 'desk';
+  const take = i => force || changed(i);
+  const keys = ['master', null, null, 'size', 'heat', 'trails', 'flow', 'speed', 'density'];
+  keys.forEach((k, i) => { if(k && take(i)){ S.faders[k] = deskVals[i] / 255; updateFader(k); } });
+  if(take(1) && changed(1)){ const list = allEffects(); const id = list[Math.min(list.length - 1, Math.floor(deskVals[1] / 256 * list.length))].id; S.layers[0].fx = id; S.layers[0].on = true; renderLayers(); renderFxGrid(); }
+  if(take(2) && changed(2)){ const pl = allPalettes(); const i = Math.min(pl.length - 1, Math.floor(deskVals[2] / 256 * pl.length)); if(i !== S.palIdx) setPalette(pl[i].c, i); }
+  if(take(9) && changed(9)){ S.mirror = Math.min(4, Math.floor(deskVals[9] / 256 * 5)); touches.mirror = S.mirror; renderStageBar(); }
+  if(S.tempo.source === 'pult' && changed(10) && deskVals[10] > 0) tempo.setBpm(deskVals[10] + 60);
+  if(changed(11) && deskVals[11] > 127 && deskPrev[11] <= 127) tempo.sync();
+  deskLatch = deskVals[12] > 127; deskBlackout = deskVals[13] > 127;
+  deskPrev.set(deskVals);
+  if(page === 'input'){ for(let i = 0; i < 14; i++){ const c = document.querySelector(`[data-cv="${i}"]`); if(c){ c.textContent = deskVals[i]; document.querySelector(`[data-cb="${i}"]`).style.width = deskVals[i] / 2.55 + '%'; } } const ds = $('#deskSeen'); if(ds) ds.textContent = 'Modtager data fra pult'; }
+}
+let deskLatch = false, deskBlackout = false;
+
+// ───────────────────────── bridge ─────────────────────────
+function bridgeCfg(){ return { proto: S.out.proto, dest: S.out.dest, fps: S.out.fps, sourceName: S.out.sourceName,
+  input: S.input.enabled ? { proto: S.input.proto, universe: S.input.universe } : null }; }
+function sendBridgeConfig(){ bridge.config(bridgeCfg()); }
+function connectBridge(){ if(S.out.bridgeOn) { bridge.cfg = bridgeCfg(); bridge.connect(S.out.bridgeUrl); } else bridge.connect(''); }
+bridge.onStatus = (st) => {
+  const pill = $('#bridgePill'); pill.className = 'pill ' + (st === 'online' ? 'online' : st === 'forbinder' ? 'wait' : '');
+  pill.querySelector('em').textContent = st === 'online' ? 'Bridge' : st === 'off' ? 'Bridge fra' : 'Bridge ' + st;
+  const b = $('#bStat'); if(b){ b.className = pill.className; b.querySelector('em').textContent = st; }
+  const bi = $('#bInfo'); if(bi) bi.textContent = bridgeInfoText();
+};
+bridge.onDmx = (u, data) => { if(S.input.enabled && u === S.input.universe) applyDesk(data); };
+$('#bridgePill').addEventListener('click', () => showPage('output'));
+
+// ───────────────────────── LED preview + DMX monitor ─────────────────────────
+const led = $('#ledprev'); const lctx = led.getContext('2d');
+function drawLedPreview(){
+  const [cols, rows] = E.gridSize; const px = E.gridPixels;
+  const W = led.clientWidth, H = led.clientHeight; if(!W) return;
+  if(led.width !== W * devicePixelRatio){ led.width = W * devicePixelRatio; led.height = H * devicePixelRatio; }
+  const cw = led.width / cols, ch = led.height / rows; const g = Math.min(cw, ch) * .12;
+  lctx.fillStyle = '#000'; lctx.fillRect(0, 0, led.width, led.height);
+  for(let y = 0; y < rows; y++) for(let x = 0; x < cols; x++){
+    const k = ((rows - 1 - y) * cols + x) * 4; lctx.fillStyle = `rgb(${px[k]},${px[k + 1]},${px[k + 2]})`;
+    if(cw > 6) { lctx.beginPath(); lctx.roundRect ? lctx.roundRect(x * cw + g, y * ch + g, cw - 2 * g, ch - 2 * g, g) : lctx.rect(x * cw + g, y * ch + g, cw - 2 * g, ch - 2 * g); lctx.fill(); }
+    else lctx.fillRect(x * cw, y * ch, cw + .5, ch + .5);
+  }
+}
+let lastUniverses = new Map();
+function drawDmxMon(){
+  const u = +$('#monU').value; const d = lastUniverses.get(u); const mon = $('#dmxmon');
+  if(!mon.children.length) mon.innerHTML = Array.from({ length: 512 }, (_, i) => `<i title="${i + 1}"><b></b></i>`).join('');
+  const bars = mon.querySelectorAll('b'); for(let i = 0; i < 512; i++) bars[i].style.height = (d ? d[i] / 2.55 : 0) + '%';
+}
+
+// ───────────────────────── main loop ─────────────────────────
+let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
+const t0 = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
+  const { anyDown, maxAmt } = touches.update(dt);
+  if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
+  // master envelope: follows the touches; latch keeps it up
+  const target = (anyDown || S.latch || (S.input.enabled && deskLatch)) ? 1 : 0;
+  const rate = target > envV ? dt / Math.max(.001, S.out.fadeIn / 1000) : dt / Math.max(.001, S.out.fadeOut / 1000);
+  envV = target > envV ? Math.min(1, envV + rate) : Math.max(0, envV - rate);
+  if(S.input.enabled && deskLatch && !touches.slots.some(s => s.down)){ touches.inject(0, .5, .5, true); touches.slots[0].latched = true; }
+  // palette crossfade
+  if(palT < 1){ palT = Math.min(1, palT + dt * 1000 / Math.max(1, S.palFade)); palNow = mixPal(palFrom, palTo, palT * palT * (3 - 2 * palT)); }
+  audio.poll(); if(audio.ok && page === 'input'){ const m = $('#micLvl'); if(m) m.style.width = Math.min(100, audio.level * 400) + '%'; }
+  const ts = tempo.state();
+  const bridgeOn = bridge.status === 'online';
+  const st = {
+    time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
+    touchArr: touches.arr, velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
+    palette: palNow, faders: S.faders, layers: S.layers, mirror: S.mirror,
+    env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
+    grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap,
+    readGrid: bridgeOn || page === 'output' || page === 'patch',
+  };
+  E.render(st);
+  if(outCtx && outWin && !outWin.closed) outCtx.drawImage(canvas, 0, 0);
+  // send DMX
+  if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
+    lastSend = now;
+    const level = st.blackout ? 0 : S.faders.master * envV;
+    lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level);
+    if(bridgeOn) bridge.send(lastUniverses);
+    if(page === 'output') drawLedPreview();
+    if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
+  }
+  // tempo display
+  if(frames % 3 === 0){ $('#bpm').textContent = ts.bpm.toFixed(1); $$('#dots i').forEach((d, i) => d.classList.toggle('on', i === ts.beatInBar && ts.beat < .5)); }
+  frames++;
+  if(now - fpsT > 1000){ $('#fps').textContent = Math.round(frames * 1000 / (now - fpsT)) + ' fps'; frames = 0; fpsT = now; }
+}
+
+// ───────────────────────── boot ─────────────────────────
+updateAccent(); buildFaders(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
+touches.mirror = S.mirror; tempo.source = S.tempo.source;
+fitStage();
+const wanted = [...new Set([...S.layers.map(l => l.fx).filter(Boolean), ...EFFECTS.map(e => e.id)])].filter(id => EFFECTS.some(e => e.id === id));
+E.warmup(wanted, p => { $('#loadbar').style.width = p * 100 + '%'; if(p >= 1){ $('#loading').classList.add('off'); renderFxGrid(); } });
+if(S.out.bridgeOn) connectBridge(); else bridge.onStatus('off');
+const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input'].includes(h0)) showPage(h0);
+requestAnimationFrame(frame);
+
+// for testing / automation
+window.lightpad = { S, E, touches, tempo, bridge, showPage, setPalette, recallScene, renderLayers, renderFxGrid };
