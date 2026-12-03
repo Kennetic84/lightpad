@@ -5,6 +5,25 @@
 
 const LOOP = (body) => `for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .001) continue; vec2 q = tp(i); float ag = uT[i].w; ${body} }`;
 
+const SHAPE_RIPPLE = (shapeExpr) => `
+float polyR(vec2 p, float n){ float a = atan(p.x, p.y) + PI; float r = TAU / n; return cos(floor(.5 + a / r) * r - a) * length(p); }
+float starR(vec2 p){ float a = atan(p.y, p.x); return length(p) * (1. + .38 * cos(5. * a)) / 1.38; }
+float shapeR(vec2 p, float k){ ${shapeExpr} }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  float N = 2. + floor(uDensity * 6.);            // rings alive at once
+  float gap = .06 + uSize * .35;                    // distance between rings
+  float w = .004 + uSize * .012;                    // line width
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .001) continue; vec2 q = tp(i);
+    for(int k = 0; k < 8; k++){ if(float(k) >= N) break;
+      float age = uBeat + float(k);                 // a new ring is born on every beat
+      float born = uBeatCount - float(k);
+      vec2 d = (p - q) * rot(T * (uFlow - .5) * 1.5 + born * .35 * uFlow);
+      float r = shapeR(d, born) - age * gap;
+      float line = exp(-abs(r) / w) + .35 * exp(-abs(r) / (w * 6.));
+      float fade = (1. - age / N) * (k == 0 ? 1. + 1.5 * kick(6.) : 1.);
+      c += pal(1. - age / N * .8) * line * max(fade, 0.) * am; } }
+  return c; }`;
+
 export const EFFECTS = [
   // ───────────── TOUCH ─────────────
   { id: 'glow', name: 'Glow', cat: 'touch', src: `
@@ -420,6 +439,13 @@ vec3 fx(vec2 uv){
   float m = (yy > 0. && yy < 1.) ? texture(uText, vec2(fract(xx), yy)).r : 0.;
   vec3 n = nearest(p); float lit = mix(1., exp(-n.x * 2.), .5);
   return pal(.35 + .65 * m * lit + uv.x * .15) * m * lit * anyTouch() * 1.2; }` },
+// ───────────── shape ripples (rings of shapes, one born on every beat) ─────────────
+  { id: 'sqripple', name: 'Firkant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return max(abs(p.x), abs(p.y));`) },
+  { id: 'triripple', name: 'Trekant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return polyR(p, 3.);`) },
+  { id: 'hexripple', name: 'Sekskant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return polyR(p, 6.);`) },
+  { id: 'diaripple', name: 'Diamant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return abs(p.x) + abs(p.y);`) },
+  { id: 'starripple', name: 'Stjerne-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
+  { id: 'mixripple', name: 'Form-mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
 ];
 
 export const SIMS = [
