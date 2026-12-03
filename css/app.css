@@ -111,7 +111,7 @@ main{flex:1;position:relative;overflow:hidden}
 .sl-row button.on{color:#120800;background:var(--acc2);border-color:transparent}
 .sl-row button.hold.on{background:var(--acc)}
 .browser{display:flex;flex-direction:column;gap:6px;min-height:0}
-.cats{display:flex;gap:4px;overflow-x:auto;flex:none;scrollbar-width:none}
+.cats{display:flex;gap:4px;flex-wrap:wrap;flex:none}
 .cats button{height:36px;padding:0 14px;border-radius:9px;background:var(--case);border:1px solid var(--line);font:600 14px/1 var(--cond);color:var(--dim);flex:none}
 .cats button.on{color:var(--ink);border-color:var(--line2);background:var(--panel)}
 .fxgrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:5px;align-content:start;padding-right:2px;scrollbar-width:thin}
