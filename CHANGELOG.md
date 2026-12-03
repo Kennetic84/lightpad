@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0 – første version (nat til 3. dec. 2026)
+- WebGL2-motor: 6 lag (ADD/SCREEN/MAX/MASK), trails, spejl (sider, top/bund, quad, kaleido), soft-knee mod clipping
+- 62 effekter i 6 kategorier inkl. rigtig væske-simulering, 65.000 GPU-partikler og billede/video-lag
+- LOW/MID/HIGH-paletter (20 + egne + farver fra billede) med overgangstid
+- Multitouch med fade-envelope, latch, HOLD-lag, bump-pads, Auto (virtuelle fingre), gestus-loop i takt, 8 scener med crossfade
+- Tempo: tap, sync, ½, ×2, nudge, pult (DMX) eller mikrofon-beat
+- LED-grid-sampling (async GPU-readback), pixel-patch (RGB/GRB/RGBW…, slange/kolonner, gamma), 3 farvefixtures med 10 profiler, DMX-monitor
+- Bridge (Node, ingen afhængigheder): webserver, Art-Net + sACN ud, pult-kontrol ind (14 kanaler), ArtPoll-svar, Stream Terminated ved lukning
+- `?output`-visning til OBS Browser Source → NDI; tablet → PC fjernbetjening
+- MIDI-learn, lyd → fader, backup/gendan, offline-cache, wake lock, GPU-reset-genstart
+- Tests: `node tests/run.js` (pakker/patch) + Playwright e2e i `tests/e2e`
