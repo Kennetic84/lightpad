@@ -303,3 +303,4 @@ body.focus .dock{display:none}
 body.focus .play{padding-bottom:10px}
 .grp h3 .gname{flex:1;height:40px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);padding:0 10px;font:700 18px/1 var(--cond);color:var(--ink)}
 .grp .fld{min-width:90px}
+.warnrow{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#ffcf5a}

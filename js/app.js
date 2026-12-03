@@ -510,11 +510,15 @@ document.addEventListener('click', e => {
 function liveGroups(){ return S.patch.groups.filter(g => g.enabled).map(g => ({ x: clamp(g.x / 100), y: clamp(g.y / 100), w: clamp(g.w / 100, .001, 1), h: clamp(g.h / 100, .001, 1), cols: g.cols, rows: g.rows })); }
 function pxSummary(){
   const s = universeSummary(S.patch, [S.out.cols, S.out.rows]); const el = $('#pxSum'); if(!el) return;
-  const warn = S.out.proto === 'sacn' && sacnZeroUsed() ? ' · ⚠ sACN starter ved univers 1 – univers 0 bliver ikke sendt' : '';
+  const warn = S.out.proto === 'sacn' && sacnZeroUsed();
   el.textContent = (S.patch.pixels.enabled
     ? `${s.pixels} pixels · ${s.channels} kanaler · ${s.perUniverse} pixels pr. univers · univers ${s.firstUniverse}–${s.lastUniverse} (${s.universes} stk)`
-    : 'Pixel-output er slået fra') + warn;
+    : 'Pixel-output er slået fra');
+  if(warn){ const w = document.createElement('div'); w.className = 'warnrow'; w.innerHTML = '⚠ sACN starter ved univers 1 – univers 0 bliver ikke sendt. <button class="btn small" id="sacnFix">Flyt alt 1 univers op</button>'; el.appendChild(w); }
 }
+document.addEventListener('click', e => { if(!e.target.closest('#sacnFix')) return;
+  const P = S.patch; P.pixels.universe = +P.pixels.universe + 1; P.groups.forEach(g => g.universe = +g.universe + 1); Object.values(P.fixtures).forEach(f => f.universe = +f.universe + 1);
+  save(); renderPatch(); toast('Alle universer flyttet 1 op'); });
 function sacnZeroUsed(){ const P = S.patch; return (P.pixels.enabled && +P.pixels.universe === 0) || P.groups.some(g => g.enabled && +g.universe === 0)
   || Object.values(P.fixtures).some(f => f.enabled && +f.universe === 0); }
 function fillMonU(){
