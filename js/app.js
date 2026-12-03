@@ -418,7 +418,7 @@ function renderOutput(){
     ${field('Fade ind', 'out.fadeIn', 'range', { min: 0, max: 2000, step: 10, fmt: v => v + ' ms' })}
     ${field('Fade ud ved slip', 'out.fadeOut', 'range', { min: 0, max: 5000, step: 10, fmt: v => v + ' ms' })}
     <div class="row">${field('Latch (bliv tændt efter slip)', 'latch', 'toggle')}${field('Vis fingermarkører', 'markers', 'toggle')}</div>
-    <p class="note">Strobe-effekten er begrænset til max 4 blink pr. beat. Brug Blackout (tast B) i en nødsituation.</p>`;
+    <p class="note">Strobe-effekten er begrænset til max 10 Hz. Brug Blackout (tast B) i en nødsituation.</p>`;
   $('#outWin').onclick = openOutputWindow;
 }
 function bridgeInfoText(){ const i = bridge.info; return i && i.version ? `v${i.version}, ${i.ifaces ? i.ifaces.join(', ') : ''}` : 'ikke forbundet'; }
@@ -602,6 +602,8 @@ function frame(now){
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
   loopTick();
   remoteSend(now);
+  // remote safety: if the tablet goes quiet, let go of its fingers so nothing stays lit
+  if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } });
   const { anyDown, maxAmt } = touches.update(dt);
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up
