@@ -366,6 +366,26 @@ function syncPalEditor(only){
     if(document.activeElement !== col.querySelector('[data-c=hex]')) col.querySelector('[data-c=hex]').value = hex; });
 }
 $('#palFade').addEventListener('input', e => { S.palFade = +e.target.value; $('#palFadeV').textContent = (S.palFade / 1000).toFixed(2) + ' s'; save(); });
+// palette from a photo/logo: dark, mid and bright colours by luminance, weighted towards saturated pixels
+$('#palImg').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  const img = new Image(); const url = URL.createObjectURL(f);
+  img.onload = () => {
+    const c = document.createElement('canvas'); const k = 64 / Math.max(img.width, img.height); c.width = Math.max(1, img.width * k | 0); c.height = Math.max(1, img.height * k | 0);
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height).data; URL.revokeObjectURL(url);
+    const px = []; for(let i = 0; i < d.length; i += 4){ if(d[i + 3] < 128) continue; const rgb = [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255]; const [, sat, val] = rgbToHsv(rgb); px.push({ rgb, l: .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2], w: .15 + sat * val }); }
+    if(px.length < 3){ toast('Kunne ikke læse billedet'); return; }
+    px.sort((a, b) => a.l - b.l);
+    const band = (lo, hi) => { const part = px.slice(Math.floor(px.length * lo), Math.max(Math.floor(px.length * lo) + 1, Math.floor(px.length * hi))); let t = 0; const m = [0, 0, 0];
+      part.forEach(p => { const w = p.w * p.w; t += w; p.rgb.forEach((v, j) => m[j] += v * w); }); return m.map(v => v / Math.max(t, 1e-6)); };
+    let low = band(.02, .3), mid = band(.4, .75), high = band(.85, 1);
+    // stretch so LOW is deep and HIGH is bright – a palette needs range to read as light
+    const scale = (c, to) => { const mx = Math.max(...c, 1e-4); return c.map(v => Math.min(1, v / mx * to)); };
+    low = scale(low, .25); mid = scale(mid, 1); high = high.map(v => Math.min(1, v * .6 + .4 * Math.max(...high)));
+    setPalette([low, mid, high].map(rgbToHex), -1); toast('Palette fra billede');
+  };
+  img.onerror = () => toast('Kunne ikke læse billedet'); img.src = url; e.target.value = '';
+});
 $('#palRev').addEventListener('click', () => setPalette(S.palette.slice().reverse()));
 $('#palSave').addEventListener('click', () => { S.customPals.push({ name: 'Egen ' + (S.customPals.length + 1), c: S.palette.slice() }); S.palIdx = allPalettes().length - 1; save(); renderColour(); toast('Palette gemt'); });
 
