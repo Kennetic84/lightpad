@@ -23,8 +23,6 @@ export class Tempo {
     this.origin = t;          // the tap is a downbeat
   }
   sync(){ this.origin = this.now(); }
-  // re-align so the current beat lands on the next downbeat of the bar
-  syncBar(){ const t = this.now(); const b = this.beats(t); this.origin = t - (b - Math.floor(b / 4) * 4 - (b % 1)) * 60 / this.bpm; this.origin = t; }
   nudge(ms){ this.origin += ms / 1000; }
   double(){ this.setBpm(this.bpm * 2); }
   half(){ this.setBpm(this.bpm / 2); }
