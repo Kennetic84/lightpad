@@ -218,6 +218,18 @@ touches.listeners.push((type, s) => {
   if(type === 'down'){ touches.slots.forEach(o => { if(o !== s && o.latched && S.latch){ o.down = false; o.latched = false; } }); }
 });
 
+// bump pads: hold for a full-frame LOW / MID / HIGH / white flash (keys Q W E R)
+const bumps = [0, 0, 0, 0];
+function setBump(i, on){ bumps[i] = on ? 1 : 0; const b = $(`#bumps [data-b="${i}"]`); if(b) b.classList.toggle('on', !!on); }
+function bumpColor(){
+  let c = [0, 0, 0]; bumps.forEach((on, i) => { if(!on) return; const col = i === 3 ? [1, 1, 1] : palNow[i]; c = c.map((v, k) => Math.max(v, col[k])); }); return c;
+}
+$('#bumps').addEventListener('pointerdown', e => { const b = e.target.closest('[data-b]'); if(!b) return; e.preventDefault(); b.setPointerCapture(e.pointerId); setBump(+b.dataset.b, true); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => $('#bumps').addEventListener(n, e => { const b = e.target.closest('[data-b]'); if(b) setBump(+b.dataset.b, false); }));
+const BUMP_KEYS = { q: 0, w: 1, e: 2, r: 3 };
+document.addEventListener('keydown', e => { if(e.repeat || e.target.matches('input,select,textarea')) return; const i = BUMP_KEYS[e.key.toLowerCase()]; if(i !== undefined) setBump(i, true); });
+document.addEventListener('keyup', e => { const i = BUMP_KEYS[e.key.toLowerCase()]; if(i !== undefined) setBump(i, false); });
+
 // gesture loop: record what your fingers do for N beats, then replay it in time on spare touch slots
 const LOOP_SLOTS = [6, 7, 8, 9];
 const loop = { mode: 'off', beats: 4, start: 0, frames: [] };
@@ -484,7 +496,7 @@ function renderInput(){
   $('#micBtn').onclick = async () => { try { if(audio.ok) audio.stop(); else { await audio.start(); S.tempo.source = 'lyd'; save(); } } catch(err){ toast('Mikrofon ikke tilladt her'); } renderInput(); };
 }
 // ── MIDI ──
-const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'],
+const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'], ['bump0', 'Bump Low'], ['bump1', 'Bump Mid'], ['bump2', 'Bump High'], ['bump3', 'Bump Hvid'],
   ...Array.from({ length: 8 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Lag ' + (i + 1) + ' til/fra'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
@@ -492,7 +504,9 @@ const midi = new Midi(m => {
   if(midiLearn){ for(const t in S.midi.map) if(S.midi.map[t] === k) delete S.midi.map[t]; S.midi.map[midiLearn] = k; midiLearn = null; save(); if(page === 'input') renderMidi(); return; }
   const target = Object.keys(S.midi.map).find(t => S.midi.map[t] === k); if(!target) { const l = $('#midiLast'); if(l) l.textContent = midiLast; return; }
   if(S.faders[target] !== undefined){ if(m.type !== 'note'){ S.faders[target] = m.val; updateFader(target); save(); } return; }
-  const press = m.type === 'note' ? m.on : m.val > .5; if(!press) return;
+  const press = m.type === 'note' ? m.on : m.val > .5;
+  if(target.startsWith('bump')){ setBump(+target.slice(4), press); return; }
+  if(!press) return;
   if(target === 'tap'){ tempo.tap(); S.tempo.bpm = tempo.bpm; }
   else if(target === 'sync') tempo.sync();
   else if(target === 'blackout') toggleBlackout();
@@ -640,7 +654,7 @@ function frame(now){
     touchArr: touches.arr, velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
-    grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap,
+    grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(),
     readGrid: bridgeOn || page === 'output' || page === 'patch',
   };
   E.render(st);
@@ -649,7 +663,7 @@ function frame(now){
   // send DMX
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
     lastSend = now;
-    const level = st.blackout ? 0 : st.faders.master * envV;
+    const level = st.blackout ? 0 : st.faders.master * Math.max(envV, bumps.some(Boolean) ? 1 : 0);
     lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level);
     if(bridgeOn && S.out.remote !== 'send') bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();

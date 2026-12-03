@@ -5,7 +5,7 @@ import { FluidSim, ParticleSim } from './sims.js';
 
 const FINAL_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uFrame, uFlash; uniform int uMirror; uniform float uMaster, uEnv, uAspect, uBlackout;
+uniform sampler2D uFrame, uFlash; uniform int uMirror; uniform float uMaster, uEnv, uAspect, uBlackout; uniform vec3 uBump;
 in vec2 vUv; out vec4 o;
 vec2 mirror(vec2 uv){
   if(uMirror == 1) uv.x = uv.x > .5 ? 1. - uv.x : uv.x;
@@ -20,7 +20,8 @@ vec2 mirror(vec2 uv){
 void main(){ vec2 uv = mirror(vUv);
   vec3 c = texture(uFrame, uv).rgb + texture(uFlash, uv).rgb;
   c = c / (1. + max(c - 1., 0.) * .5);     // soft knee so stacked layers don't hard-clip
-  o = vec4(clamp(c, 0., 1.) * uMaster * uEnv * (1. - uBlackout), 1.); }`;
+  c = clamp(c, 0., 1.) * uEnv;
+  o = vec4(max(c, uBump) * uMaster * (1. - uBlackout), 1.); }`;   // bump pads light the whole frame, ignoring the touch envelope
 
 const FEEDBACK_FS = `#version 300 es
 precision highp float;
@@ -272,6 +273,7 @@ export class Engine {
     gl.uniform1i(this.final.u.uMirror, s.mirror); gl.uniform1f(this.final.u.uMaster, s.faders.master);
     gl.uniform1f(this.final.u.uEnv, s.env); gl.uniform1f(this.final.u.uAspect, this.W / this.H);
     gl.uniform1f(this.final.u.uBlackout, s.blackout ? 1 : 0);
+    gl.uniform3fv(this.final.u.uBump, s.bump || [0, 0, 0]);
     this.draw();
     this.toScreenAndGrid(s);
   }

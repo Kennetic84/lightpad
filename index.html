@@ -60,6 +60,9 @@
           <button class="chip" id="blockBtn" title="Vis det pixelgrid der sendes">LED-blokke</button>
           <button class="chip" id="autoBtn" title="Virtuelle fingre der bevæger sig i takt – til når du har hænderne fulde">Auto</button>
           <div class="loopbox"><button class="chip" id="loopBtn" title="Optag dine bevægelser og loop dem i takt">Loop</button><button class="chip small" id="loopLen" title="Looplængde">4 beats</button></div>
+          <div class="bumps" id="bumps" title="Hold for fuld farve">
+            <button data-b="0">Low</button><button data-b="1">Mid</button><button data-b="2">High</button><button data-b="3">Hvid</button>
+          </div>
           <div class="scenes" id="scenes"></div>
         </div>
       </div>
@@ -153,7 +156,7 @@
       <li><b>Farve</b>-siden skifter palette for hele biblioteket på én gang.</li>
       <li><b>Patch + Output</b> sender lyset til dine fixtures via bridgen (Art-Net/sACN).</li>
     </ol>
-    <div class="keys"><span><kbd>Mellemrum</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scener</span></div>
+    <div class="keys"><span><kbd>Mellemrum</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scener</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> bump</span></div>
     <p class="note">HOLD på et lag = kun synligt mens du rører. Latch = lyset bliver efter slip. Loop = optag bevægelse og afspil i takt.</p>
     <button class="btn pri" id="helpClose">Spil</button>
   </div>
