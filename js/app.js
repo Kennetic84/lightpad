@@ -503,10 +503,13 @@ document.addEventListener('click', e => {
 function liveGroups(){ return S.patch.groups.filter(g => g.enabled).map(g => ({ x: clamp(g.x / 100), y: clamp(g.y / 100), w: clamp(g.w / 100, .001, 1), h: clamp(g.h / 100, .001, 1), cols: g.cols, rows: g.rows })); }
 function pxSummary(){
   const s = universeSummary(S.patch, [S.out.cols, S.out.rows]); const el = $('#pxSum'); if(!el) return;
-  el.textContent = S.patch.pixels.enabled
+  const warn = S.out.proto === 'sacn' && sacnZeroUsed() ? ' · ⚠ sACN starter ved univers 1 – univers 0 bliver ikke sendt' : '';
+  el.textContent = (S.patch.pixels.enabled
     ? `${s.pixels} pixels · ${s.channels} kanaler · ${s.perUniverse} pixels pr. univers · univers ${s.firstUniverse}–${s.lastUniverse} (${s.universes} stk)`
-    : 'Pixel-output er slået fra';
+    : 'Pixel-output er slået fra') + warn;
 }
+function sacnZeroUsed(){ const P = S.patch; return (P.pixels.enabled && +P.pixels.universe === 0) || P.groups.some(g => g.enabled && +g.universe === 0)
+  || Object.values(P.fixtures).some(f => f.enabled && +f.universe === 0); }
 function fillMonU(){
   const us = [...lastUniverses.keys()].sort((a, b) => a - b); const sel = $('#monU'); const cur = +sel.value;
   sel.innerHTML = us.length ? us.map(u => `<option ${u === cur ? 'selected' : ''}>${u}</option>`).join('') : '<option>–</option>';
@@ -554,6 +557,8 @@ bindForm($('#page-output'), (p, v, type) => {
   if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v) releaseLatched(); renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
+  if(p === 'out.proto' && v === 'sacn' && type === 'change'){ if(S.out.dest === '255.255.255.255') { S.out.dest = 'multicast'; renderOutput(); sendBridgeConfig(); }
+    if(sacnZeroUsed()) toast('sACN starter ved univers 1 – ret patch'); }
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000;
 }, { 'out.gap': v => Math.round(v * 100) + '%', 'out.fadeIn': v => v + ' ms', 'out.fadeOut': v => v + ' ms' });
 

@@ -141,12 +141,13 @@ function joinSacn(u){
 }
 
 // ─────────────── sending ───────────────
+const warned = new Set();
 // When the app goes away: tell receivers we're done, so nothing stays lit.
 // sACN: 3 packets with Stream_Terminated (receivers drop us at once). Art-Net: a black frame.
 function terminateOutput(cfg, universes){
   const zero = new Uint8Array(512);
   for(const u of universes){
-    if(cfg.proto === 'sacn'){ const uu = Math.max(1, u); const dest = !cfg.dest || cfg.dest === 'multicast' || cfg.dest === '255.255.255.255' ? sacnMulticast(uu) : cfg.dest;
+    if(cfg.proto === 'sacn'){ if(u < 1) continue; const uu = u; const dest = !cfg.dest || cfg.dest === 'multicast' || cfg.dest === '255.255.255.255' ? sacnMulticast(uu) : cfg.dest;
       for(let i = 0; i < 3; i++) tx.send(sacnPacket(uu, zero, cfg.sourceName || 'Lightpad', 100, true), SACN_PORT, dest); }
     else sendUniverse(cfg, u, zero);
   }
@@ -154,7 +155,8 @@ function terminateOutput(cfg, universes){
 
 function sendUniverse(cfg, universe, data){
   if(cfg.proto === 'sacn'){
-    const u = Math.max(1, universe); // sACN universes start at 1
+    if(universe < 1 || universe > 63999){ if(!warned.has(universe)){ warned.add(universe); log(`sACN: univers ${universe} findes ikke (1–63999) – springes over. Ret patch.`); } return; }
+    const u = universe;
     const dest = !cfg.dest || cfg.dest === 'multicast' || cfg.dest === '255.255.255.255' ? sacnMulticast(u) : cfg.dest;
     tx.send(sacnPacket(u, data, cfg.sourceName || 'Lightpad'), SACN_PORT, dest);
   } else {
