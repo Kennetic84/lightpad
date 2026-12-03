@@ -98,7 +98,9 @@ main{flex:1;position:relative;overflow:hidden}
 .slot{background:var(--case);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;padding:6px;gap:5px;position:relative}
 .slot.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .slot.off .sl-name{color:var(--faint)}
-.slot.empty .sl-name{color:var(--faint);font-weight:500}
+.slot.empty{border-style:dashed;background:transparent}
+.slot.empty .sl-name{color:var(--faint);font-weight:600;font-size:15px;align-items:center}
+.slot.empty.sel .sl-name{color:var(--ink)}
 .sl-name{flex:1;text-align:left;font:700 18px/1.05 var(--cond);padding:2px 4px;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-height:30px}
 .sl-name small{font:600 11px/1 var(--cond);color:var(--dim)}
 .sl-op{height:22px;border-radius:6px;background:var(--bg);border:1px solid var(--line);position:relative;overflow:hidden;touch-action:none;cursor:ew-resize}
@@ -178,14 +180,17 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:
 .meter i{display:block;height:100%;width:0;background:var(--ok)}
 
 /* ── narrow screens ── */
+@media (max-width:1440px){ .fps{display:none} .top{gap:10px} }
+@media (max-width:1360px){ .tempo .small{display:none} }
 @media (max-width:1100px){
-  .tempo .small{display:none}
   .dock{grid-template-columns:1fr;height:auto}
   .layers{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:auto}
   .sl-name{font-size:15px}
   .fxgrid{max-height:156px}
 }
 @media (max-width:820px){
+  .sl-row button{font-size:11px;padding:0 2px}
+  .sl-name{font-size:14px}
   body{overflow:auto;height:auto;min-height:100%}
   .top{gap:8px}
   .brand{font-size:18px}

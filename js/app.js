@@ -136,7 +136,7 @@ const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
 const BLEND_N = { add: 'ADD', screen: 'SCREEN', max: 'MAX', mask: 'MASK' };
 function renderLayers(){
-  $('#layers').innerHTML = S.layers.map((L, i) => `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
+  $('#layers').innerHTML = S.layers.map((L, i) => !L.fx ? `<div class="slot empty ${i === S.sel ? 'sel' : ''}" data-i="${i}"><button class="sl-name" data-a="sel">${i === S.sel ? 'Vælg en effekt →' : '+ Tomt lag'}<small>${i + 1}</small></button></div>` : `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
     <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Tomt lag'}<small>${i + 1}</small></button>
     <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
     <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button></div>
