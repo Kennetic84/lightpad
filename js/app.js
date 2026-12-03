@@ -246,6 +246,11 @@ touches.listeners.push((type, s) => {
   if(type === 'down'){ touches.slots.forEach(o => { if(o !== s && o.latched && S.latch){ o.down = false; o.latched = false; } }); }
 });
 
+// focus mode: hide the dock so the stage gets the whole screen
+function toggleFocus(){ document.body.classList.toggle('focus'); $('#focusBtn').classList.toggle('on', document.body.classList.contains('focus')); requestAnimationFrame(fitStage); }
+$('#focusBtn').addEventListener('click', toggleFocus);
+document.addEventListener('keydown', e => { if(!e.target.matches('input,select,textarea') && (e.key === 'f' || e.key === 'F')) toggleFocus(); });
+
 // bump pads: hold for a full-frame LOW / MID / HIGH / white flash (keys Q W E R)
 const bumps = [0, 0, 0, 0];
 function setBump(i, on){ bumps[i] = on ? 1 : 0; const b = $(`#bumps [data-b="${i}"]`); if(b) b.classList.toggle('on', !!on); }

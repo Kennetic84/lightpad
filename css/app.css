@@ -297,3 +297,7 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
 .outonly .stagewrap{border:0;border-radius:0;background:#000}
 .outonly .stage{box-shadow:none}
 .outonly .stage canvas{cursor:none}
+
+/* focus mode */
+body.focus .dock{display:none}
+body.focus .play{padding-bottom:10px}
