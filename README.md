@@ -65,6 +65,13 @@ Slå til under **Input**, vælg protokol, univers og startadresse. Patch en 14-k
 
 **Prioritet:** *Touch først* = pulten ændrer kun en værdi, når kanalen ændrer sig (LTP). *Pult først* = pulten låser værdierne.
 
+## Tablet + PC (fjernbetjening)
+
+Spil på en iPad/tablet, mens PC'en sender lyset:
+1. Start bridgen på PC'en. Åbn `http://localhost:8090` på PC'en → **Output** → *Forbind* + *Fjernbetjening: Modtag touch*.
+2. Åbn `http://<pc-ens-ip>:8090` på tabletten (samme netværk) → **Output** → *Forbind* + *Spil herfra*.
+Fingre, lag, faders, palette og tempo følger med. Kun PC'en sender DMX.
+
 ## NDI
 
 Browseren kan ikke sende NDI direkte. Brug **Output → Åbn rent output-vindue**, fang vinduet i [OBS](https://obsproject.com) (Window Capture) og send med OBS' NDI-plugin (DistroAV). Slå **Vis LED-blokke** til, hvis pulten pixel-mapper, så hver celle sendes som en ensfarvet blok.

@@ -219,6 +219,8 @@ server.on('upgrade', (req, sock) => {
   c.onmessage = (buf, isText) => {
     if(isText){
       let m; try { m = JSON.parse(buf.toString()); } catch(_){ return; }
+      if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
+        const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'config'){
         c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| ind: ${m.input.proto} univers ${m.input.universe}` : '');
         if(m.input){ if(m.input.proto === 'sacn') startSacnRx(Math.max(1, m.input.universe)); else startArtRx(); }

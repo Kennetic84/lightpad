@@ -27,7 +27,7 @@ const DEFAULT = () => ({
   palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [],
   scenes: Array(8).fill(null),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
-    bridgeUrl: defaultBridgeUrl(), bridgeOn: false, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
+    bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo', proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
     pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
     fixtures: {
@@ -47,6 +47,7 @@ function defaultBridgeUrl(){
 }
 
 let S = DEFAULT();
+if(Math.min(screen.width, screen.height) < 700){ S.out.w = 960; S.out.h = 540; }
 try { const raw = localStorage.getItem('lightpad.v1'); if(raw){ const saved = JSON.parse(raw); S = deepMerge(DEFAULT(), saved); } } catch(_){}
 function deepMerge(a, b){
   if(Array.isArray(a)) return Array.isArray(b) ? b : a;
@@ -272,6 +273,7 @@ $('#tempo').addEventListener('pointerdown', e => { const b = e.target.closest('[
   else if(t === 'double') tempo.double();
   else if(t === 'nudge-') tempo.nudge(15);
   else if(t === 'nudge+') tempo.nudge(-15);
+  if(S.out.remote === 'send' && (t === 'tap' || t === 'sync')) bridge.relay({ sync: true });
   S.tempo.bpm = tempo.bpm; save(); });
 document.addEventListener('keydown', e => {
   if(e.target.matches('input,select,textarea')) return;
@@ -393,6 +395,8 @@ function renderOutput(){
     <div class="row">${field('Forbind', 'out.bridgeOn', 'toggle')}${field('Bridge-adresse', 'out.bridgeUrl', 'text')}</div>
     <div class="row" style="margin-top:10px">${field('Protokol ud', 'out.proto', 'select', { options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)']] })}
       ${field('Destination', 'out.dest', 'text')}${field('Billeder/sek', 'out.fps', 'number', { min: 1, max: 44 })}</div>
+    <div class="row" style="margin-top:10px">${field('Fjernbetjening', 'out.remote', 'select', { options: [['solo', 'Selvstændig'], ['send', 'Spil herfra (send touch til PC)'], ['recv', 'Modtag touch (denne PC sender lyset)']] })}</div>
+    <p class="note" style="margin-top:6px">Tablet + PC: åbn <code>http://pc-ens-ip:8090</code> på tabletten, vælg <em>Spil herfra</em>. På PC'en vælg <em>Modtag touch</em>.</p>
     <pre>node bridge/bridge.js</pre>
     <p class="note">Art-Net: 255.255.255.255 = broadcast, eller IP på node/pult. sACN: skriv <code>multicast</code> eller en IP. Bridge-info: <span id="bInfo">${esc(bridgeInfoText())}</span></p>`;
   $('#safeCard').innerHTML = `<h3>Sikkerhed</h3>
@@ -474,6 +478,29 @@ bridge.onStatus = (st) => {
   const b = $('#bStat'); if(b){ b.className = pill.className; b.querySelector('em').textContent = st; }
   const bi = $('#bInfo'); if(bi) bi.textContent = bridgeInfoText();
 };
+// ── remote: a tablet plays, the PC renders and outputs ──
+const REMOTE_SLOTS = [0, 1, 2, 3, 4, 5];
+let remoteSeen = 0, lastRelay = 0, lastStateJson = '';
+bridge.onRelay = m => {
+  if(S.out.remote !== 'recv') return;
+  remoteSeen = performance.now();
+  if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; }); }
+  if(m.state){ const st = m.state; Object.assign(S.faders, st.faders); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
+    if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx);
+    if(st.bpm && Math.abs(st.bpm - tempo.bpm) > .05) tempo.setBpm(st.bpm);
+    FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } }
+  if(m.sync) tempo.sync();
+};
+function remoteSend(now){
+  if(S.out.remote !== 'send' || bridge.status !== 'online' || now - lastRelay < 16) return;
+  lastRelay = now;
+  const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
+  const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2) };
+  const js = JSON.stringify(state); const msg = { pts };
+  if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
+  bridge.relay(msg);
+}
+
 bridge.onDmx = (u, data) => { if(S.input.enabled && u === S.input.universe) applyDesk(data); };
 $('#bridgePill').addEventListener('click', () => showPage('output'));
 
@@ -506,6 +533,7 @@ function frame(now){
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
   loopTick();
+  remoteSend(now);
   const { anyDown, maxAmt } = touches.update(dt);
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up
@@ -537,7 +565,7 @@ function frame(now){
     lastSend = now;
     const level = st.blackout ? 0 : S.faders.master * envV;
     lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level);
-    if(bridgeOn) bridge.send(lastUniverses);
+    if(bridgeOn && S.out.remote !== 'send') bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();
     if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
   }

@@ -11,7 +11,7 @@ export class BridgeClient {
     ws.onclose = () => { this.ws = null; this.set('offline'); this.retry = setTimeout(() => this.connect(this.url), 2000); };
     ws.onerror = () => {};
     ws.onmessage = ev => {
-      if(typeof ev.data === 'string'){ try { const m = JSON.parse(ev.data); if(m.t === 'info'){ this.info = m; this.onStatus && this.onStatus(this.status, m); } } catch(_){} return; }
+      if(typeof ev.data === 'string'){ try { const m = JSON.parse(ev.data); if(m.t === 'info'){ this.info = m; this.onStatus && this.onStatus(this.status, m); } else if(m.t === 'relay' && this.onRelay) this.onRelay(m); } catch(_){} return; }
       const v = new DataView(ev.data); if(v.byteLength < 3) return;
       const u = v.getUint16(0); const data = new Uint8Array(ev.data, 2);
       this.onDmx && this.onDmx(u, data);
@@ -19,6 +19,7 @@ export class BridgeClient {
   }
   set(s){ this.status = s; this.onStatus && this.onStatus(s, this.info); }
   config(cfg){ this.cfg = cfg; if(this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'config', ...cfg })); }
+  relay(obj){ if(this.ws && this.ws.readyState === 1 && this.ws.bufferedAmount < 1 << 16) this.ws.send(JSON.stringify({ t: 'relay', ...obj })); }
   // universes: Map<number, Uint8Array(512)>
   send(universes){
     if(!this.ws || this.ws.readyState !== 1 || this.ws.bufferedAmount > 1 << 20) return false;
