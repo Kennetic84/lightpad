@@ -61,7 +61,7 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Billede:** Tekst (rullende tekst – fx eventnavn på LED-væggen; tryk på effekten igen for at skrive), Billede/video (logo, foto eller videoloop – Heat skifter fra originale farver til palettens, Size zoomer, Density fliser), Billede-spot (billedet ses gennem dine fingre). Tryk på effekten igen for at skifte fil.
 ![Techno-banken i bredformat](docs/techno.jpg)
 
-- **Techno (kører af sig selv på beatet – ingen fingre nødvendige):** Tunnel, Cirkel-bølger, Blobs, Laser-scan, Glitch-blokke, Puls-gitter, Bølge-barer, Truchet, Speed-linjer, Hex-puls, Prik-bølge. Faderne skifter navn efter effekten (fx *Dybde*, *Kilder*, *Linjer*). Rører du scenen, flytter du midten.
+- **Techno (kører af sig selv på beatet – ingen fingre nødvendige):** Tunnel, Cirkel-bølger, Blobs, Laser-scan, Glitch-blokke, Puls-gitter, Bølge-barer, Truchet, Speed-linjer, Hex-puls, Prik-bølge. Faderne skifter navn efter effekten (fx *Dybde*, *Kilder*, *Linjer*). Fingrene spiller med: de laver egne ringe, blobs og hex-bølger der hvor du rører, sigter laserne, skubber barerne og gør glitch vild – og holder du, bliver det kraftigere.
 - **Two-shot (ét look mens du holder, et andet når du slipper):** Nova (kernen lades op → chokbølge og gnister), Løft (søjler stiger → drop med flash og gnistregn), Tordenslag (knitrende buer → lynnedslag oppefra). Jo længere du holder, jo kraftigere udløsning.
 - **Former:** én form pr. finger (3–8 hjørner), der drejer og pulserer på beatet.
 - **Sim:** Fluid (rigtig væske-simulering), Particles (65.000 GPU-partikler)
