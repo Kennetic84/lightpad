@@ -630,7 +630,8 @@ bridge.onRelay = m => {
   if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; }); }
   if(m.state){ const st = m.state; Object.assign(S.faders, st.faders);
     if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
-    if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout(); if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
+    if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout();
+    if(OUTPUT_ONLY && st.grid){ S.blockView = st.blockView; S.out.gap = st.gap; if(st.grid[0] !== S.out.cols || st.grid[1] !== S.out.rows){ S.out.cols = st.grid[0]; S.out.rows = st.grid[1]; E.setGrid(S.out.cols, S.out.rows); } } if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
     if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx);
     if(st.bpm && Math.abs(st.bpm - tempo.bpm) > .05) tempo.setBpm(st.bpm);
     FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } }
@@ -641,7 +642,7 @@ function remoteSend(now){
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
   const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2),
-    res: [S.out.w, S.out.h], blackout, bumps };
+    res: [S.out.w, S.out.h], blackout, bumps, blockView: S.blockView, grid: [S.out.cols, S.out.rows], gap: S.out.gap };
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
   bridge.relay(msg);
