@@ -24,6 +24,12 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
       c += pal(1. - age / N * .8) * line * max(fade, 0.) * am; } }
   return c; }`;
 
+// Techno bank: runs by itself on the beat (no fingers needed); fingers move the centre if you touch
+const TK = `
+vec2 ctr(){ return anyTouch() > .01 ? tcenter() : vec2(A * .5, .5); }
+float beats(){ return uBeatCount + uBeat; }
+`;
+
 export const EFFECTS = [
   // ───────────── TOUCH ─────────────
   { id: 'glow', name: 'Glow', cat: 'touch', src: `
@@ -446,6 +452,106 @@ vec3 fx(vec2 uv){
   { id: 'diaripple', name: 'Diamant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return abs(p.x) + abs(p.y);`) },
   { id: 'starripple', name: 'Stjerne-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
   { id: 'mixripple', name: 'Form-mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
+// ───────────── TECHNO (self-running) ─────────────
+  { id: 't_tunnel', name: 'Tunnel', cat: 'techno', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Dybde' }, src: TK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); p *= rot((uFlow - .5) * T * .6);
+  float d = max(abs(p.x) / max(A * .5, .5), abs(p.y) / .5);                 // a frame that follows the screen's shape
+  float N = 1.5 + uDensity * 4.; float q = log(max(d, 1e-3)) * N + beats() * .5;
+  float f = fract(q); float w = .03 + uSize * .25;
+  float line = ss(w, 0., f) + ss(1. - w * .3, 1., f);
+  float id = floor(q); float k = kick(4.);
+  return pal(fract(id * .37) * .7 + .3) * line * (.35 + .65 * k * step(mod(id, 2.), .5) + .35 * (1. - step(mod(id, 2.), .5))) * ss(.02, .25, d) * 1.4; }` },
+
+  { id: 't_circles', name: 'Cirkel-bølger', cat: 'techno', selfrun: true, knobs: { size: 'Afstand', flow: 'Drift', density: 'Kilder' }, src: TK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  float E = 1. + floor(uDensity * 5.); float gap = .05 + uSize * .3; float w = .004 + uSize * .01;
+  for(int i = 0; i < 6; i++){ if(float(i) >= E) break; float fi = float(i);
+    vec2 e = anyTouch() > .01 && i == 0 ? tcenter() : vec2((fi + .5) / E * A, .5 + sin(T * .3 * uFlow * 3. + fi * 2.) * .25 * uFlow);
+    for(int k = 0; k < 6; k++){ float age = uBeat + float(k) + mod(fi, 2.) * .5;
+      float r = length(p - e) - age * gap; float l = exp(-abs(r) / w) + .3 * exp(-abs(r) / (w * 5.));
+      c += pal(1. - age / 6.) * l * max(0., 1. - age / 6.) * (k == 0 ? 1. + kick(6.) : 1.); } }
+  return c; }` },
+
+  { id: 't_blobs', name: 'Blobs', cat: 'techno', selfrun: true, knobs: { size: 'Størrelse', flow: 'Vrid', density: 'Antal' }, src: TK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float field = 0.; float N = 3. + floor(uDensity * 9.);
+  for(int i = 0; i < 12; i++){ if(float(i) >= N) break; float fi = float(i);
+    vec2 b = vec2((.5 + .45 * sin(T * (.13 + h11(fi) * .2) + fi * 1.7)) * A, .5 + .4 * sin(T * (.17 + h11(fi + 3.) * .2) + fi * 2.3));
+    if(anyTouch() > .01) b = mix(b, tcenter(), .25);
+    float r = (.05 + uSize * .18) * (1. + .5 * sin(beats() * PI * .5 + fi) + .6 * kick(5.) * step(.5, h11(fi + uBeatCount)));
+    vec2 d = p - b; d += vec2(sin(d.y * 20. + T), cos(d.x * 20. - T)) * .01 * uFlow;
+    field += r * r / max(dot(d, d), 1e-5); }
+  float edge = ss(.7, 1., field) - ss(1., 1.6, field) * .55;
+  return pal(clamp(field * .35, 0., 1.)) * (edge * 1.4 + ss(1., 3., field) * .5); }` },
+
+  { id: 't_laser', name: 'Laser-scan', cat: 'techno', selfrun: true, knobs: { size: 'Glød', flow: 'Vinkler', density: 'Linjer' }, src: TK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 1. + floor(uDensity * 7.); float bar = floor(uBar + uBeatCount / 4.);
+  for(int i = 0; i < 8; i++){ if(float(i) >= M) break; float fi = float(i);
+    float ang = (h11(fi + bar * 7.) - .5) * PI * uFlow + (mod(fi, 2.) < .5 ? 0. : PI * .5) * step(.5, uFlow);
+    vec2 n = vec2(cos(ang), sin(ang)); float span = abs(n.x) * A + abs(n.y);
+    float pos = (fract(uBar * (1. + mod(fi, 3.)) + fi / M) - .5) * span * 1.2;
+    float d = abs(dot(p - vec2(A * .5, .5), n) - pos);
+    c += pal(.5 + .5 * fi / M) * (exp(-d * 350.) * 1.6 + exp(-d * (60. - uSize * 50.)) * .5); }
+  return c * (.75 + .5 * kick(3.)); }` },
+
+  { id: 't_glitch', name: 'Glitch-blokke', cat: 'techno', selfrun: true, knobs: { size: 'Blokke', flow: 'Kaos', density: 'Rækker' }, src: TK + `
+vec3 fx(vec2 uv){ float rows = 4. + floor(uDensity * 28.); float cols = 2. + floor(uSize * 14.);
+  vec2 g = floor(vec2(uv.x * cols * A / 2., uv.y * rows)); float t = uBeatCount + floor(uBeat * 4.) * step(.6, uFlow);
+  float r = h21(g + t * 13.1); float on = step(.55 - uFlow * .35, r);
+  float shift = (h21(vec2(g.y, t)) - .5) * .3 * on;
+  vec2 q = vec2(uv.x + shift, uv.y);
+  float base = .5 + .5 * sin(q.x * 12. * A + T * 2. + floor(q.y * rows) * 1.3);
+  vec3 col = vec3(pal(base).r, pal(fract(base + .1 * on)).g, pal(fract(base + .2 * on)).b);
+  float inv = step(.9, r) * kick(3.);
+  return mix(col * (.25 + .75 * on), pal(1.) - col * .5, inv) * (.6 + .4 * kick(2.)); }` },
+
+  { id: 't_grid', name: 'Puls-gitter', cat: 'techno', selfrun: true, knobs: { size: 'Mellemrum', flow: 'Mønster-skift', density: 'Celler' }, src: TK + `
+vec3 fx(vec2 uv){ float N = 3. + floor(uDensity * 13.); vec2 p = asp(uv); vec2 gi = floor(p * N); vec2 f = fract(p * N);
+  float mode = mod(floor(uBeatCount / (4. - floor(uFlow * 3.))), 4.); float v = 0.; vec2 cc = floor(ctr() * N);
+  if(mode < 1.) v = step(.5, mod(gi.x + gi.y + uBeatCount, 2.));
+  else if(mode < 2.) v = step(.7, fract((gi.x + gi.y) / 8. - beats() * .25));
+  else if(mode < 3.) v = step(.75, h21(gi + uBeatCount * 3.1));
+  else { float d = length(gi - cc); v = exp(-abs(d - uBeat * 8.) * 1.5); }
+  float gap = .05 + uSize * .35; float cell = ss(0., .04, f.x - gap * .5) * ss(0., .04, f.y - gap * .5) * ss(0., .04, 1. - gap * .5 - f.x) * ss(0., .04, 1. - gap * .5 - f.y);
+  return pal(h21(gi) * .5 + .5 * v) * v * cell * (.4 + .6 * kick(3.)) * 1.3; }` },
+
+  { id: 't_bars', name: 'Bølge-barer', cat: 'techno', selfrun: true, knobs: { size: 'Bredde', flow: 'Bølge', density: 'Barer' }, src: TK + `
+vec3 fx(vec2 uv){ float N = 8. + floor(uDensity * 56.); float x = uv.x * N; float i = floor(x);
+  float h = .15 + .35 * (.5 + .5 * sin(i * .35 * (1. + uFlow * 2.) + T * 2.)) + .35 * kick(3. + h11(i) * 4.) * h11(i + uBeatCount);
+  float y = abs(uv.y - .5) * 2.;
+  float bar = ss(.5 - (.1 + uSize * .35), .5 - (.1 + uSize * .35) + .03, .5 - abs(fract(x) - .5));
+  float seg = step(.25, fract(y * 12.)) ;
+  return pal(y / max(h, .01) * .8) * step(y, h) * bar * mix(1., seg, .6) * 1.3; }` },
+
+  { id: 't_truchet', name: 'Truchet', cat: 'techno', selfrun: true, knobs: { size: 'Linjebredde', flow: 'Strøm', density: 'Fliser' }, src: TK + `
+vec3 fx(vec2 uv){ float N = 2. + floor(uDensity * 8.); vec2 p = asp(uv) * N; vec2 g = floor(p); vec2 f = fract(p) - .5;
+  float flip = step(.5, h21(g + floor(beats() / 2.) * 17.)); if(flip > .5) f.x = -f.x;
+  vec2 a = f - vec2(.5, .5) * sign(f.x + f.y + 1e-4); float d = abs(length(a) - .5);
+  float w = .02 + uSize * .12; float line = ss(w, w * .3, d);
+  float ang = atan(a.y, a.x); float dash = .5 + .5 * sin(ang * 8. - T * 6. * uFlow + (g.x + g.y));
+  return pal(h21(g) * .6 + .4 * dash) * line * mix(1., dash, uFlow * .8) * (.5 + .5 * kick(3.)) * 1.4; }` },
+
+  { id: 't_speed', name: 'Speed-linjer', cat: 'techno', selfrun: true, knobs: { size: 'Længde', flow: 'Fart', density: 'Rækker' }, src: TK + `
+vec3 fx(vec2 uv){ float rows = 6. + floor(uDensity * 50.); float r = floor(uv.y * rows); float sp = (.3 + h11(r) * 1.2) * (.5 + uFlow * 2.) * (1. + 2. * kick(4.));
+  float x = uv.x * A * 3. + T * sp * 1.5 + h11(r * 3.7) * 9.; float cell = floor(x); float fx_ = fract(x);
+  float on = step(.4, h11(cell + r * 31.)); float len = .15 + uSize * .8;
+  float streak = ss(len, 0., 1. - fx_) * on; float lane = ss(.5, .2, abs(fract(uv.y * rows) - .5));
+  return pal(.3 + .7 * (1. - fx_)) * streak * lane * 1.5; }` },
+
+  { id: 't_hex', name: 'Hex-puls', cat: 'techno', selfrun: true, knobs: { size: 'Kant', flow: 'Bølgefart', density: 'Celler' }, src: TK + `
+vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 16.); vec2 p = asp(uv) * N; const vec2 s = vec2(1., 1.7320508);
+  vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 h = vec4(p - hc.xy * s, p - (hc.zw + .5) * s);
+  vec4 hx = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, hc.xy) : vec4(h.zw, hc.zw + .5);
+  vec2 c = hx.zw * s / N; float dist = length(c - ctr());
+  float wave = exp(-abs(dist - uBeat * (.6 + uFlow * 1.5)) * 6.) + exp(-abs(dist - (uBeat + 1.) * (.6 + uFlow * 1.5)) * 6.) * .4;
+  vec2 q = abs(hx.xy); float edge = max(dot(q, s * .5), q.x); float rim = ss(.5 - (.02 + uSize * .12), .5, edge);
+  return pal(clamp(wave, 0., 1.)) * (wave * (1. - rim * .6) + rim * .15) * 1.4; }` },
+
+  { id: 't_dots', name: 'Prik-bølge', cat: 'techno', selfrun: true, knobs: { size: 'Prikstørrelse', flow: 'Bølgetype', density: 'Prikker' }, src: TK + `
+vec3 fx(vec2 uv){ float N = 10. + floor(uDensity * 50.); vec2 p = asp(uv) * N; vec2 g = floor(p) + .5; vec2 cp = g / N;
+  float d = length(cp - ctr()); float wv = mix(sin(d * 12. - T * 3.), sin(cp.x * 8. + T * 2.) * cos(cp.y * 6. - T * 1.5), uFlow);
+  float v = .5 + .5 * wv; v = v * (.6 + .4 * kick(3.));
+  float r = length(p - g); float rad = v * (.25 + uSize * .45);
+  return pal(v) * ss(rad, rad - .08, r) * 1.4; }` },
 ];
 
 export const SIMS = [
@@ -459,6 +565,7 @@ export const CATS = [
   { id: 'pixel', name: 'Pixel' },
   { id: 'wash', name: 'Wash' },
   { id: 'media', name: 'Billede' },
+  { id: 'techno', name: 'Techno' },
   { id: 'sim', name: 'Sim' },
 ];
 

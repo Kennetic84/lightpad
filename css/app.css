@@ -120,7 +120,7 @@ main{flex:1;position:relative;overflow:hidden}
 .fx em{position:absolute;right:6px;top:5px;font:600 10px/1 var(--cond);font-style:normal;color:var(--dim)}
 .fx.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .fx.err{opacity:.35}
-.fx[data-cat=touch]{--cc:#ff8a3c}.fx[data-cat=beat]{--cc:#ff3c7a}.fx[data-cat=pixel]{--cc:#3cc8ff}.fx[data-cat=wash]{--cc:#b48cff}.fx[data-cat=sim]{--cc:#3ddc84}.fx[data-cat=media]{--cc:#f5f0e6}
+.fx[data-cat=touch]{--cc:#ff8a3c}.fx[data-cat=beat]{--cc:#ff3c7a}.fx[data-cat=pixel]{--cc:#3cc8ff}.fx[data-cat=wash]{--cc:#b48cff}.fx[data-cat=sim]{--cc:#3ddc84}.fx[data-cat=media]{--cc:#f5f0e6}.fx[data-cat=techno]{--cc:#ff2bd6}
 
 /* ── form pages ── */
 .wrap{flex:1;overflow-y:auto;padding:clamp(14px,3vw,32px);display:flex;flex-direction:column;gap:14px;max-width:1240px;margin:0 auto;width:100%;user-select:text;-webkit-user-select:text}
@@ -322,3 +322,5 @@ body.preview .stage{box-shadow:0 0 0 3px #f5b400}
 /* scene thumbnails */
 .scenes button.th{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;width:64px}
 .scenes button.cur{box-shadow:inset 0 0 0 2px var(--ink)}
+
+.fader label.custom{color:var(--acc2);font-size:12px;white-space:nowrap;max-width:58px;overflow:hidden;text-overflow:ellipsis}

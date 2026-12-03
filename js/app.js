@@ -170,11 +170,18 @@ function updateFader(k){
 }
 
 // ───────────────────────── layers ─────────────────────────
+const SELFRUN = new Set(EFFECTS.filter(e => e.selfrun).map(e => e.id));
+// faders take the selected layer's own names where the effect defines them (fx Techno: "Dybde" instead of Density)
+function updateFaderLabels(){
+  const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
+  FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; el.textContent = kn[f.k] || f.n; el.title = f.n; el.classList.toggle('custom', !!kn[f.k]); });
+}
 const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
 const SRCS = ['all', 'local', 'remote']; const SRC_N = { all: 'BEGGE', local: 'PC', remote: 'IPAD' };
 const BLEND_N = { add: 'ADD', screen: 'SCREEN', max: 'MAX', mask: 'MASK' };
 function renderLayers(){
+  setTimeout(updateFaderLabels, 0);
   $('#layers').innerHTML = S.layers.map((L, i) => !L.fx ? `<div class="slot empty ${i === S.sel ? 'sel' : ''}" data-i="${i}"><button class="sl-name" data-a="sel">${i === S.sel ? 'Vælg en effekt →' : '+ Tomt lag'}<small>${i + 1}</small></button></div>` : `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
     <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Tomt lag'}<small>${i + 1}</small></button>
     <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
@@ -861,7 +868,9 @@ function step(now){
   const { anyDown, maxAmt } = touches.update(dt);
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up
-  const target = (anyDown || S.latch || (S.input.enabled && deskLatch)) ? 1 : 0;
+  // self-running (Techno) layers light the stage without fingers
+  const selfRun = S.layers.some(l => l.on && l.fx && !l.hold && l.opacity > .01 && SELFRUN.has(l.fx));
+  const target = (anyDown || selfRun || S.latch || (S.input.enabled && deskLatch)) ? 1 : 0;
   const rate = target > envV ? dt / Math.max(.001, S.out.fadeIn / 1000) : dt / Math.max(.001, S.out.fadeOut / 1000);
   if(target > envV) envV = Math.min(1, envV + rate); else if(target < envV) envV = Math.max(0, envV - rate);
   if(S.input.enabled && deskLatch && !touches.slots.some(s => s.down)){ touches.inject(0, .5, .5, true); touches.slots[0].latched = true; }
