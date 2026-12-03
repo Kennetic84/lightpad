@@ -263,3 +263,6 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
 .midimap td{padding:4px 8px}
 #midiLast{color:var(--ink);font-family:ui-monospace,monospace;font-size:13px}
 .bk{width:100%;margin-top:10px;background:var(--bg);border:1px solid var(--line2);border-radius:9px;color:var(--ink);font:13px/1.4 ui-monospace,monospace;padding:10px;resize:vertical}
+.palbtn{position:relative}
+.palbtn .del{position:absolute;right:4px;bottom:4px;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--dim);font-size:18px}
+.palbtn .del:hover{background:var(--line);color:var(--ink)}

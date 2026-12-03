@@ -126,8 +126,10 @@ function buildFaders(){
     const k = el.dataset.k, tr = el.querySelector('.track'); let last = 0, y0 = 0, v0 = 0;
     // relative drag: touching a fader never makes the level jump (safe for Master in a live show)
     tr.addEventListener('pointerdown', e => { e.preventDefault(); tr.setPointerCapture(e.pointerId);
-      const now = performance.now(); if(now - last < 300){ S.faders[k] = FADERS.find(f => f.k === k).d; updateFader(k); save(); last = 0; return; }
-      last = now; y0 = e.clientY; v0 = S.faders[k]; });
+      const now = performance.now();
+      if(now - last < 300 && k !== 'master'){ S.faders[k] = FADERS.find(f => f.k === k).d; updateFader(k); save(); last = 0; }   // double-tap = default (never on Master)
+      else last = now;
+      y0 = e.clientY; v0 = S.faders[k]; });
     tr.addEventListener('pointermove', e => { if(!tr.hasPointerCapture(e.pointerId)) return; const h = tr.getBoundingClientRect().height;
       S.faders[k] = clamp(v0 + (y0 - e.clientY) / h); updateFader(k); save(); });
     tr.addEventListener('keydown', e => { const d = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05 }[e.key]; if(d){ e.preventDefault(); S.faders[k] = clamp(S.faders[k] + d); updateFader(k); save(); } });
@@ -154,14 +156,13 @@ function renderLayers(){
 $('#layers').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); const slot = e.target.closest('.slot'); if(!b || !slot) return;
   const i = +slot.dataset.i, L = S.layers[i], a = b.dataset.a;
-  if(a === 'sel'){ if(S.sel === i && L.fx){ /* tap again on selected: clear */ if(e.detail === 2){ S.layers[i] = emptyLayer(); } } S.sel = i; }
+  if(a === 'sel'){ if(S.sel === i && L.fx && e.detail === 2){ S.layers[i] = emptyLayer(); toast('Lag ryddet'); } S.sel = i; }
   else if(a === 'on') L.on = !L.on;
   else if(a === 'blend') L.blend = BLENDS[(BLENDS.indexOf(L.blend) + 1) % BLENDS.length];
   else if(a === 'hold') L.hold = !L.hold;
   else return;
   renderLayers(); renderFxGrid(); save();
 });
-$('#layers').addEventListener('dblclick', e => { const slot = e.target.closest('.slot'); if(!slot || !e.target.closest('[data-a=sel]')) return; S.layers[+slot.dataset.i] = emptyLayer(); renderLayers(); renderFxGrid(); save(); toast('Lag ryddet'); });
 $('#layers').addEventListener('pointerdown', e => {
   const op = e.target.closest('.sl-op'); if(!op) return; e.preventDefault(); op.setPointerCapture(e.pointerId);
   const i = +op.closest('.slot').dataset.i;
@@ -301,12 +302,14 @@ $('#fsBtn').addEventListener('click', () => { const d = document; try { if(!d.fu
 function allPalettes(){ return [...PALETTES, ...S.customPals]; }
 function renderColour(){
   $('#palnow').innerHTML = ['LOW', 'MID', 'HIGH'].map((n, i) => `<div style="background:${S.palette[i]}">${n}</div>`).join('');
-  $('#palgrid').innerHTML = allPalettes().map((p, i) => `<button class="palbtn ${i === S.palIdx ? 'on' : ''}" data-i="${i}"><div class="st">${p.c.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(p.name)}</b></button>`).join('');
+  $('#palgrid').innerHTML = allPalettes().map((p, i) => `<button class="palbtn ${i === S.palIdx ? 'on' : ''}" data-i="${i}"><div class="st">${p.c.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${esc(p.name)}</b>${i >= PALETTES.length ? `<span class="del" data-del="${i - PALETTES.length}" role="button" aria-label="Slet palette">×</span>` : ''}</button>`).join('');
   if(!$('#paled').dataset.built) buildPalEditor();
   syncPalEditor();
   $('#palFade').value = S.palFade; $('#palFadeV').textContent = (S.palFade / 1000).toFixed(2) + ' s';
 }
-$('#palgrid').addEventListener('click', e => { const b = e.target.closest('.palbtn'); if(!b) return; const i = +b.dataset.i; setPalette(allPalettes()[i].c, i); });
+$('#palgrid').addEventListener('click', e => { const d = e.target.closest('[data-del]');
+  if(d){ e.stopPropagation(); S.customPals.splice(+d.dataset.del, 1); if(S.palIdx >= PALETTES.length) S.palIdx = -1; save(); renderColour(); return; }
+  const b = e.target.closest('.palbtn'); if(!b) return; const i = +b.dataset.i; setPalette(allPalettes()[i].c, i); });
 function buildPalEditor(){
   $('#paled').dataset.built = 1;
   $('#paled').innerHTML = ['LOW', 'MID', 'HIGH'].map((n, i) => `<div class="pcol" data-i="${i}"><div class="sw">${n}</div>
