@@ -65,6 +65,20 @@ Slå til under **Input**, vælg protokol, univers og startadresse. Patch en 14-k
 
 **Prioritet:** *Touch først* = pulten ændrer kun en værdi, når kanalen ændrer sig (LTP). *Pult først* = pulten låser værdierne.
 
+## MIDI og lyd
+
+- **MIDI** (Input-siden, Chrome/Edge): tryk *Start MIDI*, så *Lær* ved en funktion og bevæg en knap. Faders, Tap, Sync, Blackout, Latch, Loop, scener 1–8 og lag til/fra kan mappes. Virker med APC, Launchpad, nanoKONTROL osv.
+- **Lyd styrer**: mikrofonens niveau kan skubbe Master, Size, Heat, Flow, Speed eller Density. **Mikrofon som tempo-kilde** finder beatet selv.
+- **Backup** (Output-siden): kopiér alle indstillinger som tekst og indsæt på en anden maskine.
+
+## Sikkerhed
+
+- Uden fingre fader output til sort. Lightpad sender kun lys, når du spiller.
+- Strobe er begrænset til max 10 Hz uanset tempo.
+- Lukker du appen, afslutter bridgen pænt: sACN sender *Stream Terminated*, Art-Net sender et sort billede.
+- Faders hopper aldrig ved berøring (relativ træk). Dobbelttryk = standardværdi.
+- Mister grafikkortet forbindelsen, genstarter appen selv med alle indstillinger.
+
 ## Tablet + PC (fjernbetjening)
 
 Spil på en iPad/tablet, mens PC'en sender lyset:
