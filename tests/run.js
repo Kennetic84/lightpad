@@ -46,5 +46,10 @@ ok('sACN multicast address', () => { assert.equal(sacnMulticast(1), '239.255.0.1
     const d = dmx.buildUniverses(cfg, [1, 1], new Uint8Array(4), [[1, 0, 0], [0, 1, 0], [0, 0, 1]], .5).get(5);
     assert.deepEqual([...d.slice(0, 6)], [0, 0, 128, 128, 0, 0]);
   });
+  ok('bad patch values are clamped, never throw', () => {
+    const cfg = { pixels: { enabled: true, universe: -3, address: 0, order: 'XYZ', layout: 'rows', level: 1 }, fixtures: { high: { enabled: true, universe: '', address: 900, profile: 'RGB' } } };
+    const u = dmx.buildUniverses(cfg, [2, 1], new Uint8Array(8).fill(9), [[0, 0, 0], [0, 0, 0], [1, 1, 1]], 1);
+    assert.equal(u.get(0)[0], 9);
+  });
   console.log(`\n${n} tests ok`);
 })().catch(e => { console.error(e); process.exit(1); });

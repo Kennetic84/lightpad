@@ -42,9 +42,10 @@ function cellIndex(i, cols, rows, layout, flipY){
   return [x, y];
 }
 
+const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0)));
 function writePixels(px, grid, gridPixels, U){
-  const [cols, rows] = grid; const order = px.order; const ch = order.length;
-  let u = px.universe, a = px.address - 1;
+  const [cols, rows] = grid; const order = PIXEL_ORDERS.includes(px.order) ? px.order : 'RGB'; const ch = order.length;
+  let u = int(px.universe, 0, 32767), a = int(px.address, 1, 512) - 1;
   const total = cols * rows;
   for(let i = 0; i < total; i++){
     if(a + ch > 512){ u++; a = 0; }   // a pixel never splits across universes
@@ -70,7 +71,7 @@ export function buildUniverses(cfg, grid, gridPixels, palette, level, groups = [
   ['high', 'mid', 'low'].forEach((name, idx) => {
     const f = cfg.fixtures[name]; if(!f || !f.enabled) return;
     const col = palette[2 - idx].map(v => v * level);
-    writeFixture(U(f.universe), f.address - 1, f.profile, col, level);
+    writeFixture(U(int(f.universe, 0, 32767)), int(f.address, 1, 512) - 1, f.profile, col, level);
   });
   return out;
 }
@@ -101,8 +102,8 @@ export function universeSummary(cfg, grid){
   return groupSummary(cfg.pixels, grid);
 }
 export function groupSummary(px, grid){
-  const ch = px.order.length; const total = grid[0] * grid[1];
-  let u = px.universe, a = px.address - 1;
+  const ch = (PIXEL_ORDERS.includes(px.order) ? px.order : 'RGB').length; const total = grid[0] * grid[1];
+  let u = int(px.universe, 0, 32767), a = int(px.address, 1, 512) - 1;
   for(let i = 0; i < total; i++){ if(a + ch > 512){ u++; a = 0; } a += ch; }
   return { pixels: total, channels: total * ch, perUniverse: Math.floor(512 / ch), universes: px.enabled ? u - px.universe + 1 : 0,
     firstUniverse: px.universe, lastUniverse: u, lastAddress: a };
