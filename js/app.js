@@ -227,7 +227,21 @@ function renderLoop(){
   $('#loopLen').textContent = loop.beats + (loop.beats === 1 ? ' beat' : ' beats');
 }
 function loopStop(){ loop.mode = 'off'; LOOP_SLOTS.forEach(i => { const s = touches.slots[i]; s.down = false; s.reserved = false; }); renderLoop(); }
+// autopilot: 1–3 virtual fingers on smooth tempo-locked paths (shares the loop slots, so the two are exclusive)
+let auto = false;
+$('#autoBtn').addEventListener('click', () => { auto = !auto; if(auto && loop.mode !== 'off') loopStop();
+  LOOP_SLOTS.forEach(i => { touches.slots[i].reserved = auto; if(!auto) touches.slots[i].down = false; }); $('#autoBtn').classList.toggle('on', auto); });
+function autoTick(){
+  if(!auto) return;
+  const b = tempo.beats() / 8, n = 1 + Math.round(S.faders.density * 2);
+  LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
+    const ph = b * Math.PI * 2 + k * 2.1;
+    const x = .5 + .38 * Math.sin(ph * (1 + k * .25) + k), y = .5 + .34 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
+    const sl = touches.slots[si]; const px = sl.rx, py = sl.ry; touches.inject(si, x, y, true);
+    sl.vx = (x - px) * 60; sl.vy = (y - py) * 60; });
+}
 $('#loopBtn').addEventListener('click', () => {
+  if(auto) $('#autoBtn').click();
   if(loop.mode === 'off'){ loop.mode = 'rec'; loop.frames = []; loop.start = tempo.beats(); LOOP_SLOTS.forEach(i => touches.slots[i].reserved = true); }
   else if(loop.mode === 'rec') loopPlay();
   else loopStop();
@@ -470,7 +484,7 @@ function renderInput(){
   $('#micBtn').onclick = async () => { try { if(audio.ok) audio.stop(); else { await audio.start(); S.tempo.source = 'lyd'; save(); } } catch(err){ toast('Mikrofon ikke tilladt her'); } renderInput(); };
 }
 // ── MIDI ──
-const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'],
+const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'],
   ...Array.from({ length: 8 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Lag ' + (i + 1) + ' til/fra'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
@@ -484,6 +498,7 @@ const midi = new Midi(m => {
   else if(target === 'blackout') toggleBlackout();
   else if(target === 'latch'){ $('#latchBtn').click(); }
   else if(target === 'loop'){ $('#loopBtn').click(); }
+  else if(target === 'auto'){ $('#autoBtn').click(); }
   else if(target.startsWith('scene')){ const sc = S.scenes[+target.slice(5) - 1]; if(sc) recallScene(sc); }
   else if(target.startsWith('layer')){ const L = S.layers[+target.slice(5) - 1]; if(L && L.fx){ L.on = !L.on; renderLayers(); } }
 });
@@ -594,13 +609,14 @@ function modFaders(){
   const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9);
   const f = { ...S.faders }; f[t] = clamp(f[t] * (1 - S.audioMod.depth) + f[t] * S.audioMod.depth * audioEnv + (t === 'master' ? 0 : S.audioMod.depth * audioEnv * .3)); return f;
 }
+let slowSecs = 0, slowWarned = false;
 let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
 const t0 = performance.now();
 function frame(now){
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
-  loopTick();
+  loopTick(); autoTick();
   remoteSend(now);
   // remote safety: if the tablet goes quiet, let go of its fingers so nothing stays lit
   if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } });
@@ -642,7 +658,10 @@ function frame(now){
   // tempo display
   if(frames % 3 === 0){ $('#bpm').textContent = ts.bpm.toFixed(1); $$('#dots i').forEach((d, i) => d.classList.toggle('on', i === ts.beatInBar && ts.beat < .5)); }
   frames++;
-  if(now - fpsT > 1000){ $('#fps').textContent = Math.round(frames * 1000 / (now - fpsT)) + ' fps'; frames = 0; fpsT = now; }
+  if(now - fpsT > 1000){ const fps = Math.round(frames * 1000 / (now - fpsT)); $('#fps').textContent = fps + ' fps'; frames = 0; fpsT = now;
+    // gentle hint once if the GPU can't keep up
+    slowSecs = fps < 28 && document.visibilityState === 'visible' ? slowSecs + 1 : 0;
+    if(slowSecs === 6 && !slowWarned && S.out.w > 960){ slowWarned = true; toast('Lav billedrate – prøv en lavere opløsning under Output'); } }
 }
 
 // finger markers on the stage (UI only, never in the output)
