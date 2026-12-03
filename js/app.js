@@ -346,7 +346,8 @@ function renderScenes(){
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
   if(b.classList.contains('store')){ saving = !saving; renderScenes(); return; }
   const i = +b.dataset.i;
-  if(saving){ S.scenes[i] = JSON.parse(JSON.stringify({ layers: S.layers, faders: S.faders, mirror: S.mirror, palette: S.palette, palIdx: S.palIdx })); saving = false; toast(`Scene ${i + 1} gemt`); }
+  if(saving){ const name = S.layers.filter(l => l.fx).slice(0, 2).map(l => fxName(l.fx)).join(' + ') || 'Scene ' + (i + 1);
+    S.scenes[i] = JSON.parse(JSON.stringify({ name, layers: S.layers, faders: S.faders, mirror: S.mirror, palette: S.palette, palIdx: S.palIdx })); saving = false; toast(`${i + 1}: ${name} gemt`); }
   else if(S.scenes[i]){ recallScene(S.scenes[i]); toast(S.scenes[i].name || `Scene ${i + 1}`); }
   renderScenes(); save(); });
 function recallScene(sc){
