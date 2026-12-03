@@ -16,6 +16,10 @@ Kører i browseren (Chrome/Edge anbefales). Ingen build, ingen npm-pakker. Bridg
 3. Gå til **Output** → slå **Forbind** til. Vælg Art-Net eller sACN og destination.
 4. Gå til **Patch** → sæt start-univers/-adresse for LED-pixels og evt. de tre farvefixtures (HIGH/MID/LOW).
 
+Første gang spørger Windows Firewall om Node må bruge netværket – sig ja til *privat* netværk (ellers kan Art-Net/sACN ikke komme ud).
+
+**Lys-netværk (2.x / 10.x):** broadcast `255.255.255.255` går kun ud på computerens standard-netkort. Brug i stedet nodens/pultens IP som destination, eller start bridgen med `--iface <din IP på lysnettet>` og skriv `broadcast` som destination.
+
 macOS/Linux: `./start-lightpad.sh`. Flere netkort: `node bridge/bridge.js --iface 2.0.0.10` (IP på lys-netkortet).
 
 Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den – bridgen skriver adresserne ved start.
