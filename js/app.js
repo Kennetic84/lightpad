@@ -729,13 +729,13 @@ function ndiStatusText(){
   if(bridge.status !== 'online') return 'Venter på bridge…';
   if(ndiState.error) return '⚠ ' + ndiState.error;
   if(!ndiState.ok) return 'Starter NDI…';
-  return `NDI-kilde "${ndiState.name || S.out.ndi.name}" kører · ${ndiState.frames} billeder sendt${ndiState.dropped ? ` · ${ndiState.dropped} droppet` : ''}`;
+  return `NDI-kilde "${ndiState.name || S.out.ndi.name}" kører · ${ndiState.frames} billeder sendt${ndiState.dropped ? ` · ${ndiState.dropped} droppet` : ''}${ndiState.errors ? ` · ${ndiState.errors} fejl (se bridge-vinduet)` : ''}`;
 }
 function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps }); }
 bridge.onOpen = () => sendNdiConfig();
 bridge.onNdi = m => {
   if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
-  else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped });
+  else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped, errors: m.errors || 0 });
   const el = $('#ndiStat'); if(el) el.textContent = ndiStatusText();
 };
 function ndiSize(){ const r = S.out.ndi.res; if(r === 'out') return [S.out.w, S.out.h]; return r.split('x').map(Number); }
@@ -787,8 +787,21 @@ function modFaders(){
 let slowSecs = 0, slowWarned = false;
 let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
 const t0 = performance.now();
+// Keep rendering when the window is hidden or covered (NDI/DMX must not freeze when you click into another program).
+// The browser pauses requestAnimationFrame for hidden windows, so a worker timer takes over until the window is visible again.
+let lastRaf = 0, ticker = null;
+try {
+  ticker = new Worker(URL.createObjectURL(new Blob(['let t=null;onmessage=e=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}'], { type: 'text/javascript' })));
+  ticker.onmessage = () => { const now = performance.now(); if(now - lastRaf > 60) step(now); };
+  ticker.postMessage(Math.round(1000 / 30));
+} catch(_){}
 function frame(now){
   requestAnimationFrame(frame);
+  lastRaf = performance.now();
+  step(lastRaf);
+}
+function step(now){
+  if(now - last < 4) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
   loopTick(); autoTick();
@@ -817,7 +830,7 @@ function frame(now){
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
-    ndi: null,
+    ndi: null, ndiActive: S.out.ndi.on && !OUTPUT_ONLY,
   };
   if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY && now - lastNdi >= 1000 / S.out.ndi.fps - 2){ lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; }
   E.render(st);

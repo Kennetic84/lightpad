@@ -336,7 +336,7 @@ export class Engine {
       gl.uniform1i(this.ndiP.u.uTex, 0); gl.uniform1i(this.ndiP.u.uGridTex, 1); gl.uniform1i(this.ndiP.u.uBlocks, s.blockView && this.gridT ? 1 : 0);
       gl.uniform2f(this.ndiP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform1f(this.ndiP.u.uGap, s.blockGap || 0);
       this.draw(); this.readAsync(this.ndiR);
-    } else if(this.ndiR){ this.freeReader(this.ndiR); this.ndiR = null; }
+    } else if(this.ndiR && !s.ndiActive){ this.freeReader(this.ndiR); this.ndiR = null; }   // keep the reader between NDI frames, free it only when NDI is off
     // to screen: either the smooth frame or solid blocks
     this.target(null);
     if(s.blockView && this.gridT){

@@ -199,11 +199,19 @@ function ndiFrame(c, buf){
   const n = c.ndi; if(!n) return;
   const w = buf.readUInt16BE(2), h = buf.readUInt16BE(4); const data = buf.subarray(6);
   if(data.length !== w * h * 4) return;
-  if(n.busy){ n.dropped++; return; }          // never queue frames: drop if NDI is still busy with the last one
-  n.busy = true;
-  n.sender.video({ xres: w, yres: h, frameRateN: n.fps * 1000, frameRateD: 1000, pictureAspectRatio: w / h,
-    fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data, timecode: grandi.TIMECODE_SYNTHESIZE })
-    .then(() => { n.frames++; }).catch(e => { log('NDI send fejl:', e.message); }).finally(() => { n.busy = false; });
+  // NDI's async send may only "finish" a frame when the NEXT one is sent, so never wait for it:
+  // send at once, allow a few frames in flight, and drop rather than queue when it falls behind.
+  n.pending = n.pending || 0;
+  if(n.pending >= 3){ n.dropped++; return; }
+  const frame = { xres: w, yres: h, frameRateN: n.fps * 1000, frameRateD: 1000, pictureAspectRatio: w / h,
+    fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data: Buffer.from(data), timecode: grandi.TIMECODE_SYNTHESIZE };
+  n.pending++; n.frames++;
+  if(n.frames === 1) log('NDI: første billede sendt (' + w + '×' + h + ')');
+  let settled = false; const done = () => { if(!settled){ settled = true; n.pending--; } };
+  setTimeout(done, 1000);   // a frame that never reports back must not block the stream
+  Promise.resolve().then(() => n.sender.video(frame))
+    .catch(e => { n.errors = (n.errors || 0) + 1; if(n.errors === 1 || n.errors % 100 === 0) log('NDI send fejl:', e && e.message || e); })
+    .finally(done);
 }
 
 // ─────────────── HTTP (serves the app) ───────────────
@@ -286,7 +294,7 @@ server.on('upgrade', (req, sock) => {
       if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'ndi'){ ndiConfig(c, m); return; }
-      if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
+      if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, errors: c.ndi ? c.ndi.errors || 0 : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
       if(m.t === 'config'){
         if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }
         c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| ind: ${m.input.proto} univers ${m.input.universe}` : '');
