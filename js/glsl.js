@@ -22,6 +22,8 @@ vec3 pal(float t){
   t = clamp(t + (uHeat - .5) * .7, 0., 1.);
   return t < .5 ? mix(uLow, uMid, t * 2.) : mix(uMid, uHigh, t * 2. - 1.);
 }
+// smoothstep that is also defined when a > b (the GLSL builtin is undefined then)
+float ss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec2 h22(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }

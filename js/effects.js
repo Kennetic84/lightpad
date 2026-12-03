@@ -16,7 +16,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .04 + uSize * .4
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   float sp = 4. + uDensity * 30.; float w = .02 + uSize * .1;
   ${LOOP(`float d = length(p - q); float ph = fract(d * sp * .25 - T * .6);
-    float ring = smoothstep(w, 0., abs(ph - .5) * 2. * (1. / sp) * sp * .25);
+    float ring = ss(w, 0., abs(ph - .5) * 2. * (1. / sp) * sp * .25);
     c += pal(fract(d * 2. - T * .1)) * ring * am * exp(-d * (2.5 - uSize * 2.));`)}
   return c; }` },
 
@@ -39,7 +39,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = .004 + uSize * .
 
   { id: 'spot', name: 'Spot', cat: 'touch', flash: true, src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .04 + uSize * .4;
-  ${LOOP(`float d = length(p - q); float s = smoothstep(r, r * (.97 - uFlow * .5), d); c += mix(pal(1.), pal(.5), d / r) * s * am;`)}
+  ${LOOP(`float d = length(p - q); float s = ss(r, r * (.97 - uFlow * .5), d); c += mix(pal(1.), pal(.5), d / r) * s * am;`)}
   return c; }` },
 
   { id: 'lightning', name: 'Lightning', cat: 'touch', src: `
@@ -68,7 +68,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 ce = tcenter(); float n = 0., mind = 1e
     for(int j = 0; j < 10; j++){ if(j >= uTN) break; if(j <= i || uT[j].z < .01) continue; mind = min(mind, sdSeg(p, tp(i), tp(j))); } }
   if(tot < 2.) { float d = length(p - ce); return pal(.6) * exp(-d * d / (.02 + uSize * .1)) * anyTouch(); }
   float d = length(p - ce); float R = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(uT[i].z < .01) continue; R = max(R, length(tp(i) - ce)); }
-  float inside = smoothstep(R, R * .6, d);
+  float inside = ss(R, R * .6, d);
   float edge = exp(-mind * (60. - uSize * 50.));
   return (pal(d / max(R, .01)) * inside * (.5 + .5 * uFlow) + pal(1.) * edge) * anyTouch(); }` },
 
@@ -88,7 +88,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float N = floor(4. + uDens
   { id: 'spiral', name: 'Spiral', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float arms = floor(1. + uDensity * 7.);
   ${LOOP(`vec2 d = p - q; float a = atan(d.y, d.x); float r = length(d);
-    float s = sin(a * arms + log(r + .001) * (6. + uFlow * 10.) - T * 3.); float m = smoothstep(.0, .6, s) * exp(-r * (6. - uSize * 5.));
+    float s = sin(a * arms + log(r + .001) * (6. + uFlow * 10.) - T * 3.); float m = ss(.0, .6, s) * exp(-r * (6. - uSize * 5.));
     c += pal(fract(r * 2. - T * .2)) * m * am;`)}
   return c; }` },
 
@@ -96,8 +96,8 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float arms = floor(1. + uD
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); float r = length(p); float a = atan(p.y, p.x);
   float z = 1. / (r + .05); float rings = fract(z * (.2 + uDensity * .6) + T * .8);
   float segs = step(.5, fract(a / TAU * floor(4. + uDensity * 16.) + T * .1 * (uFlow - .5)));
-  float m = smoothstep(.0, .15, rings) * smoothstep(.5, .3, rings);
-  return pal(rings) * mix(m, m * segs, uFlow) * smoothstep(0., .1 + uSize * .3, r) * (1.2 - r) * anyTouch(); }` },
+  float m = ss(.0, .15, rings) * ss(.5, .3, rings);
+  return pal(rings) * mix(m, m * segs, uFlow) * ss(0., .1 + uSize * .3, r) * (1.2 - r) * anyTouch(); }` },
 
   { id: 'magnet', name: 'Magnet', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float pot = 0.;
@@ -111,7 +111,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float pot = 0.;
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   ${LOOP(`vec2 d = p - q; float up = max(d.y, 0.); vec2 w = vec2(d.x + (fbm(vec2(d.y * 3., T * .5) + q * 7.) - .5) * up * 1.5, d.y);
     float col = exp(-w.x * w.x / (.002 + uSize * .02 + up * up * .2 * uFlow + up * .02));
-    float n = fbm(vec2(w.x * 6., d.y * 4. - T * 1.5) + float(i)); float m = col * n * smoothstep(-.05, .05, d.y) * exp(-up * (2.5 - uSize * 1.5));
+    float n = fbm(vec2(w.x * 6., d.y * 4. - T * 1.5) + float(i)); float m = col * n * ss(-.05, .05, d.y) * exp(-up * (2.5 - uSize * 1.5));
     c += pal(1. - up * 1.5) * m * am * 1.8;`)}
   return c; }` },
 
@@ -125,7 +125,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float f = 0.;
   { id: 'aurora', name: 'Aurora', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   ${LOOP(`float x = p.x - q.x; float wave = sin(x * (4. + uDensity * 6.) + T) * .08 + fbm(vec2(x * 2., T * .3)) * .15;
-    float dy = p.y - (q.y + wave); float cur = exp(-max(dy, 0.) * (3. - uSize * 2.)) * smoothstep(-.03, 0., dy);
+    float dy = p.y - (q.y + wave); float cur = exp(-max(dy, 0.) * (3. - uSize * 2.)) * ss(-.03, 0., dy);
     float rays = .5 + .5 * sin(x * 60. * (.3 + uDensity) + fbm(vec2(x * 4., T)) * 6.);
     c += pal(clamp(dy * 2., 0., 1.)) * cur * mix(1., rays, uFlow) * am * exp(-abs(x) * (3. - uSize * 2.));`)}
   return c; }` },
@@ -134,7 +134,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
 vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 12.); vec2 ip = floor(p), fp = fract(p); float d1 = 8., d2 = 8.; vec2 id;
   for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){ vec2 g = vec2(x, y); vec2 o = h22(ip + g); o = .5 + .45 * sin(T + TAU * o);
     float d = length(g + o - fp); if(d < d1){ d2 = d1; d1 = d; id = ip + g; } else if(d < d2) d2 = d; }
-  float edge = smoothstep(.0, .05 + uSize * .2, d2 - d1);
+  float edge = ss(.0, .05 + uSize * .2, d2 - d1);
   vec3 n = nearest(asp(uv)); float lit = exp(-n.x * (6. - uSize * 4.)) * n.y;
   return pal(h21(id)) * mix(1. - edge, edge, uFlow) * lit * 1.4; }` },
 
@@ -142,7 +142,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 12.); vec2 ip = floor(p), 
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float v = 0.; float k = 4. + uDensity * 16.;
   ${LOOP(`v += sin(length(p - q) * k - T * 2.) * am;`)}
   v += sin(p.x * k * .5 + T) * .5;
-  vec3 n = nearest(p); return pal(.5 + .5 * sin(v)) * (.3 + .7 * smoothstep(.0, 1., .5 + .5 * v)) * exp(-n.x * (3. - uSize * 2.5)) * anyTouch(); }` },
+  vec3 n = nearest(p); return pal(.5 + .5 * sin(v)) * (.3 + .7 * ss(.0, 1., .5 + .5 * v)) * exp(-n.x * (3. - uSize * 2.5)) * anyTouch(); }` },
 
   { id: 'trail', name: 'Comet', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .01 + uSize * .08;
@@ -167,7 +167,7 @@ vec3 fx(vec2 uv){ float k = kick(2. + uFlow * 14.); vec3 n = nearest(asp(uv)); f
 
   { id: 'chase', name: 'Chase', cat: 'beat', src: `
 vec3 fx(vec2 uv){ float N = floor(2. + uDensity * 14.); float pos = fract(uBar) * N; float x = uv.x * N;
-  float d = abs(fract(x - pos + .5) - .5); float b = smoothstep(.1 + uSize * .5, 0., d);
+  float d = abs(fract(x - pos + .5) - .5); float b = ss(.1 + uSize * .5, 0., d);
   float tailx = fract((pos - x) / N); float tail = exp(-tailx * 30. * (1. - uFlow * .9));
   vec3 n = nearest(asp(uv)); float vy = mix(1., exp(-abs(asp(uv).y - tcenter().y) * 3.), uFlow * .7);
   return pal(floor(x) / N) * max(b, tail * .6) * vy * anyTouch(); }` },
@@ -181,13 +181,13 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float h = abs(sin(uBeat * 
   { id: 'wipe', name: 'Wipe', cat: 'beat', src: `
 vec3 fx(vec2 uv){ float ph = fract(uBar * (uDensity > .5 ? 2. : 1.)); vec2 c = tcenter() / vec2(A, 1.);
   float a = atan(uv.y - c.y, uv.x - c.x) + PI; float s = mod(a / TAU - ph, 1.);
-  float m = mix(step(s, .5), smoothstep(.5, 0., s), uFlow);
+  float m = mix(step(s, .5), ss(.5, 0., s), uFlow);
   return pal(s) * m * (.4 + uSize * .6) * anyTouch() * 1.4; }` },
 
   { id: 'steps', name: 'Steps', cat: 'beat', src: `
 vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 4.) * 4.; float st = floor(fract(uBar) * N); float col = floor(uv.x * N);
   float on = step(abs(col - st), .5) + step(h21(vec2(col, uBeatCount)), uFlow * .4);
-  float f = fract(uv.x * N); float bar = smoothstep(0., .04, f) * smoothstep(1., .96, f);
+  float f = fract(uv.x * N); float bar = ss(0., .04, f) * ss(1., .96, f);
   vec3 n = nearest(asp(uv)); float k = mix(1., .4 + .6 * kick(2.), uSize);
   return pal(col / N) * min(on, 1.) * bar * k * (.6 + .4 * exp(-n.x * 2.)) * anyTouch() * 1.3; }` },
 
@@ -218,7 +218,7 @@ vec3 fx(vec2 uv){ float N = 8. + uDensity * 56.; vec2 g = floor(asp(uv) * N); fl
   { id: 'rain', name: 'Rain', cat: 'pixel', src: `
 vec3 fx(vec2 uv){ float N = 8. + uDensity * 48.; float col = floor(uv.x * N); float sp = .3 + h11(col) * .8;
   float y = fract(uv.y + T * sp * .5 + h11(col * 3.1)); float len = .1 + uSize * .6;
-  float drop = smoothstep(len, 0., y) * step(0., y); float head = smoothstep(.03, .0, y);
+  float drop = ss(len, 0., y) * step(0., y); float head = ss(.03, .0, y);
   vec3 n = nearest(asp(uv)); float near = mix(1., exp(-abs(asp(uv).x - (n.y > 0. ? tcenter().x : 0.)) * 4.), uFlow);
   return (pal(1. - y / len) * drop + pal(1.) * head) * step(.15, fract(uv.x * N)) * near * anyTouch(); }` },
 
@@ -243,13 +243,13 @@ vec3 fx(vec2 uv){ float N = 1. + floor(uDensity * 6.); float w = .01 + uSize * .
   { id: 'noisegrid', name: 'Noise grid', cat: 'pixel', src: `
 vec3 fx(vec2 uv){ float N = 4. + uDensity * 40.; vec2 g = (floor(asp(uv) * N) + .5) / N; float v = fbm(g * (2. + uSize * 4.) + vec2(T * .3, -T * .2));
   v = mix(v, step(.5, v), uFlow); vec3 n = nearest(asp(uv));
-  return pal(v) * smoothstep(.3, .8, v) * (.5 + .5 * exp(-n.x * 3.)) * anyTouch() * 1.4; }` },
+  return pal(v) * ss(.3, .8, v) * (.5 + .5 * exp(-n.x * 3.)) * anyTouch() * 1.4; }` },
 
   { id: 'stars', name: 'Starfield', cat: 'pixel', src: `
 vec3 fx(vec2 uv){ vec2 c = tcenter(); vec2 p = asp(uv) - c; vec3 col = vec3(0);
   for(int l = 0; l < 4; l++){ float z = fract(float(l) * .25 - T * .15); float sc = mix(20., .5, z) * (.5 + uDensity);
     vec2 q = p * sc; vec2 g = floor(q); vec2 o = h22(g + float(l) * 13.); float d = length(fract(q) - o);
-    float sz = (.02 + uSize * .1) * z * 2.; col += pal(h21(g)) * smoothstep(sz, 0., d) * smoothstep(0., .2, z) * step(.7, h21(g + 5.)); }
+    float sz = (.02 + uSize * .1) * z * 2.; col += pal(h21(g)) * ss(sz, 0., d) * ss(0., .2, z) * step(.7, h21(g + 5.)); }
   return col * anyTouch() * 2.; }` },
 
   { id: 'pixels', name: 'Pixel walk', cat: 'pixel', src: `
@@ -275,22 +275,22 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); vec2 ce = tcenter(); float
 vec3 fx(vec2 uv){ vec2 p = asp(uv) * (1. + uDensity * 3.); vec2 c = tcenter(); p += (c - vec2(A * .5, .5)) * .5;
   vec2 q = vec2(fbm(p + T * .1), fbm(p + 5.2 - T * .1)); vec2 r = vec2(fbm(p + 4. * q + 1.7 + T * .15), fbm(p + 4. * q + 9.2));
   float v = fbm(p + (2. + uFlow * 4.) * r); vec3 n = nearest(asp(uv));
-  return pal(v * 1.3) * smoothstep(.2, .9, v) * mix(1., exp(-n.x * 2.), 1. - uSize) * anyTouch() * 1.5; }` },
+  return pal(v * 1.3) * ss(.2, .9, v) * mix(1., exp(-n.x * 2.), 1. - uSize) * anyTouch() * 1.5; }` },
 
   { id: 'kplasma', name: 'Kaleido plasma', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); float N = 3. + floor(uDensity * 9.); float a = atan(p.y, p.x); float r = length(p);
   a = mod(a, TAU / N); a = abs(a - PI / N); p = vec2(cos(a), sin(a)) * r * (2. + uSize * 6.);
   float v = sin(p.x * 3. + T) + sin(p.y * 4. - T * 1.3) + sin(length(p) * 3. - T * .7);
-  return pal(.5 + .5 * sin(v * (1. + uFlow * 2.))) * smoothstep(-.5, 1.5, v) * anyTouch(); }` },
+  return pal(.5 + .5 * sin(v * (1. + uFlow * 2.))) * ss(-.5, 1.5, v) * anyTouch(); }` },
 
   { id: 'clouds', name: 'Clouds', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) * (1. + uDensity * 4.); float v = fbm(p + vec2(T * .2, 0.) + fbm(p * 2. - T * .1) * uFlow * 2.);
   vec3 n = nearest(asp(uv)); float light = exp(-n.x * (3. - uSize * 2.5)) * n.y;
-  return pal(v + light * .3) * smoothstep(.3, .7, v) * light * 1.6; }` },
+  return pal(v + light * .3) * ss(.3, .7, v) * light * 1.6; }` },
 
   { id: 'prism', name: 'Prism', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); p *= rot(T * .1 * (uFlow * 2. - 1.)); float N = 2. + floor(uDensity * 10.);
-  float b = fract(p.x * N * .5 + p.y * .3); float tri = abs(b * 2. - 1.); float m = smoothstep(.4 - uSize * .3, .5, tri);
+  float b = fract(p.x * N * .5 + p.y * .3); float tri = abs(b * 2. - 1.); float m = ss(.4 - uSize * .3, .5, tri);
   return pal(fract(p.x * .5 + .5)) * m * exp(-length(p) * .8) * anyTouch() * 1.3; }` },
 
   { id: 'solid', name: 'Solid', cat: 'wash', flash: true, src: `
@@ -298,9 +298,95 @@ vec3 fx(vec2 uv){ vec3 n = nearest(asp(uv)); float h = uFlow; return pal(mix(uSi
 
   { id: 'split', name: 'Split', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 c = tcenter() / vec2(A, 1.); float s = .005 + uSize * .1;
-  float l = smoothstep(c.x - s, c.x + s, uv.x); float u = smoothstep(c.y - s, c.y + s, uv.y);
+  float l = ss(c.x - s, c.x + s, uv.x); float u = ss(c.y - s, c.y + s, uv.y);
   vec3 a = mix(pal(0.), pal(.5), l), b = mix(pal(.5), pal(1.), l);
   return mix(mix(a, b, u), pal(.5 + .5 * sin(T)), uFlow * .3) * anyTouch(); }` },
+// ───────────── more (v0.2) ─────────────
+  { id: 'ripple', name: 'Ripple', cat: 'touch', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float h = 0.;
+  ${LOOP(`float d = length(p - q); float r = ag * (.15 + uSpeed * .5); float w = d - r;
+    h += sin(w * (40. + uDensity * 80.)) * exp(-w * w * 60.) * exp(-ag * (.6 - uSize * .4)) * am;
+    h += .4 * sin(d * (30. + uDensity * 60.) - T * 6.) * exp(-d * (8. - uSize * 6.)) * am;`)}
+  float v = clamp(h * .5 + .5, 0., 1.); return pal(v) * ss(.45, 1., v) * 1.8; }` },
+
+  { id: 'laser', name: 'Lasers', cat: 'touch', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float N = 1. + floor(uDensity * 5.); float w = .0015 + uSize * .01;
+  ${LOOP(`for(int k = 0; k < 6; k++){ if(float(k) >= N) break; float fk = (float(k) + .5) / N;
+      vec2 src = vec2(fk * A, 0.) + vec2(sin(T * .7 + float(k)) * .05 * uFlow, 0.);
+      vec2 dir = normalize(q - src); vec2 ext = src + dir * 3.; float d = sdSeg(p, src, ext);
+      c += pal(.6 + .4 * fk) * (w / (d + w)) * .35 * am * ss(-.1, .2, dot(p - src, dir)); }`)}
+  return c; }` },
+
+  { id: 'fan', name: 'Beam fan', cat: 'touch', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float N = 2. + floor(uDensity * 10.); vec2 src = vec2(A * .5, -.05);
+  vec2 pd = p - src; float a = atan(pd.y, pd.x); float fall = exp(-length(pd) * .6);
+  ${LOOP(`vec2 qd = q - src; float a0 = atan(qd.y, qd.x); float spread = .1 + uSize * .9;
+    for(int k = 0; k < 12; k++){ if(float(k) >= N) break; float off = (float(k) / max(N - 1., 1.) - .5) * spread + sin(T + float(k)) * .05 * uFlow;
+      float d = abs(a - a0 - off); float w = .01 + uSize * .02; c += pal(.4 + .6 * float(k) / N) * (1. - ss(0., w, d)) * am * fall; }`)}
+  return c; }` },
+
+  { id: 'halo', name: 'Halo', cat: 'touch', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float R = .05 + uSize * .3;
+  ${LOOP(`float d = length(p - q); float r = R * (1. + .15 * sin(T * 3. + float(i)) * uFlow + .2 * kick(4.) * uDensity);
+    c += pal(.7) * exp(-abs(d - r) * 60.) * am + pal(.3) * exp(-abs(d - r) * 12.) * am * .4;`)}
+  return c * 1.3; }` },
+
+  { id: 'warpgrid', name: 'Warp grid', cat: 'touch', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 w = p;
+  ${LOOP(`vec2 d = p - q; float L = length(d); w += d / (L * L * (20. - uSize * 15.) + .3) * am * (.1 + uFlow * .3) * -1.;`)}
+  float N = 6. + uDensity * 30.; vec2 g = abs(fract(w * N) - .5); float line = ss(.06, .0, min(g.x, g.y) / N * 10.);
+  vec3 n = nearest(p); return pal(1. - n.x) * line * exp(-n.x * 1.5) * anyTouch() * 1.4; }` },
+
+  { id: 'halftone', name: 'Halftone', cat: 'pixel', src: `
+vec3 fx(vec2 uv){ float N = 10. + uDensity * 50.; vec2 p = asp(uv) * N; vec2 c = floor(p) + .5; vec2 cp = c / N;
+  vec3 n = nearest(cp); float v = exp(-n.x * (3. - uSize * 2.5)) * n.y; v *= .7 + .3 * sin(T * 2. + c.x * .3 + c.y * .2) * uFlow + .3 * (1. - uFlow);
+  float r = length(p - c); return pal(.3 + v * .7) * ss(v * .7, v * .7 - .08, r) * 2.; }` },
+
+  { id: 'sweep', name: 'Radar sweep', cat: 'beat', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); float a = atan(p.y, p.x) / TAU + .5; float ph = fract(uBar * (uDensity > .5 ? 2. : 1.));
+  float d = fract(ph - a); float beam = exp(-d * (8. + (1. - uFlow) * 30.)); float r = length(p);
+  return pal(1. - d) * beam * ss(.1 + uSize * 1.4, 0., r) * anyTouch() * 1.5; }` },
+
+  { id: 'quad', name: 'Quad flash', cat: 'beat', src: `
+vec3 fx(vec2 uv){ float N = uDensity > .5 ? 3. : 2.; vec2 g = floor(uv * N); float id = g.y * N + g.x; float cells = N * N;
+  float cur = mod(uBeatCount, cells); float seq = mix(cur, floor(h11(uBeatCount * 1.7) * cells), uFlow);
+  float on = step(abs(id - seq), .5) * kick(1. + uSize * 6.);
+  vec2 f = fract(uv * N); float edge = ss(0., .02, f.x) * ss(0., .02, f.y);
+  return pal(id / cells) * on * edge * anyTouch() * 1.3; }` },
+
+  { id: 'breathe', name: 'Breathe', cat: 'beat', src: `
+vec3 fx(vec2 uv){ float ph = .5 - .5 * cos(uBar * TAU * (uDensity > .5 ? 2. : 1.)); vec3 n = nearest(asp(uv));
+  float sp = mix(1., exp(-n.x * (4. - uSize * 3.5)), uFlow); return mix(pal(.1), pal(.9), ph) * (.25 + .75 * ph) * sp * anyTouch(); }` },
+
+  { id: 'glitch', name: 'Glitch', cat: 'pixel', src: `
+vec3 fx(vec2 uv){ float N = 8. + uDensity * 60.; float row = floor(uv.y * N); float t = floor(T * (4. + uSpeed * 12.)) + uBeatCount;
+  float sh = (h21(vec2(row, t)) - .5) * step(.7 - uFlow * .5, h21(vec2(row, t + 3.))) * .3;
+  vec2 q = vec2(uv.x + sh, uv.y); vec3 n = nearest(asp(q)); float b = exp(-n.x * (5. - uSize * 4.)) * n.y;
+  float split = .01 + uFlow * .03; vec3 n2 = nearest(asp(q + vec2(split, 0)));
+  return vec3(pal(.9).r * b, pal(.6).g * exp(-n2.x * (5. - uSize * 4.)) * n2.y, pal(.3).b * b) * 1.6 + pal(1.) * step(.985, h21(vec2(row, t * 1.3))) * .5 * anyTouch(); }` },
+
+  { id: 'mosaic', name: 'Mosaic', cat: 'pixel', src: `
+vec3 fx(vec2 uv){ float N = 4. + uDensity * 30.; vec2 g = (floor(asp(uv) * N) + .5) / N; vec2 c = tcenter();
+  float v = fbm(g * 2. + (g - c) * sin(T * .5) * uFlow + T * .15); v = floor(v * 5.) / 5.;
+  vec3 n = nearest(g); return pal(v + .2) * (.4 + .6 * exp(-n.x * (2.5 - uSize * 2.))) * anyTouch() * 1.2 * step(.08, fract(asp(uv).x * N)) * step(.08, fract(uv.y * N)); }` },
+
+  { id: 'caustics', name: 'Caustics', cat: 'wash', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 8.) + tcenter(); float t = T * (.4 + uFlow * .6);
+  vec2 w = p + vec2(fbm(p * .5 + t * .2), fbm(p * .5 - t * .2 + 4.)) * 2.;
+  float v = abs(sin(w.x + t) + sin(w.y * 1.3 - t * .7) + sin((w.x + w.y) * .7 + t * .5)) / 3.;
+  v = pow(1. - v, 6. - uSize * 4.); vec3 n = nearest(asp(uv));
+  return pal(v) * v * 1.6 * (.35 + .65 * exp(-n.x * 2.)) * anyTouch(); }` },
+
+  { id: 'moire', name: 'Moiré', cat: 'wash', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float k = 30. + uDensity * 120.; float v = 0.; float cnt = 0.;
+  ${LOOP(`v += sin(length(p - q) * k - T * 2. * uFlow); cnt += 1.;`)}
+  if(cnt < 2.) v += sin(length(p - tcenter() - vec2(.05 + uSize * .2, 0.)) * k);
+  v = ss(.2, 1., v * .5 + .5); vec3 n = nearest(p); return pal(v) * v * exp(-n.x * (1.5 - uSize)) * anyTouch(); }` },
+
+  { id: 'radial', name: 'Sunrise', cat: 'wash', src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 c = tcenter(); float d = length(p - c); float r = .2 + uSize * 1.2;
+  float rays = .5 + .5 * sin(atan(p.y - c.y, p.x - c.x) * floor(6. + uDensity * 24.) + T * (uFlow - .5) * 3.);
+  float v = ss(r, 0., d); return pal(v) * (v * .9 + rays * v * .4 * uFlow + .05) * anyTouch(); }` },
 ];
 
 export const SIMS = [

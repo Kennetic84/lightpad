@@ -112,13 +112,39 @@ export class Engine {
     return prog;
   }
 
-  // compile all effects ahead of time (avoids hitches when you first touch one)
+  // Compile effects in the background. Uses KHR_parallel_shader_compile when available so the
+  // UI never freezes (shader compiles on Windows/ANGLE can take 100 ms+ each).
   warmup(ids, onProgress){
-    let i = 0; const step = () => { const t0 = performance.now();
-      while(i < ids.length && performance.now() - t0 < 12){ this.effectProgram(ids[i++]); }
-      onProgress && onProgress(i / ids.length);
-      if(i < ids.length) requestAnimationFrame(step); };
-    step();
+    const gl = this.gl; const par = gl.getExtension('KHR_parallel_shader_compile');
+    const todo = ids.filter(id => !this.programs.has(id) && EFFECTS.some(e => e.id === id));
+    const total = ids.length; let done = ids.length - todo.length;
+    if(!par){
+      const step = () => { const t0 = performance.now();
+        while(todo.length && performance.now() - t0 < 12){ this.effectProgram(todo.shift()); done++; }
+        onProgress && onProgress(done / total, this);
+        if(todo.length) requestAnimationFrame(step); };
+      step(); return;
+    }
+    const pending = [];
+    const kick = () => { while(todo.length && pending.length < 6){ const id = todo.shift(); const fx = EFFECTS.find(e => e.id === id);
+      const p = gl.createProgram(); const mk = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(p, sh); return sh; };
+      const vs = mk(gl.VERTEX_SHADER, VERT), fs = mk(gl.FRAGMENT_SHADER, HEADER + fx.src); gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+      pending.push({ id, p, vs, fs }); } };
+    const poll = () => {
+      kick();
+      for(let i = pending.length - 1; i >= 0; i--){ const q = pending[i];
+        if(!gl.getProgramParameter(q.p, par.COMPLETION_STATUS_KHR)) continue;
+        pending.splice(i, 1); done++;
+        if(this.programs.has(q.id)) continue;
+        if(!gl.getProgramParameter(q.p, gl.LINK_STATUS)){ this.errors[q.id] = String(gl.getShaderInfoLog(q.fs) || gl.getProgramInfoLog(q.p)); this.programs.set(q.id, null); continue; }
+        const n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); const u = {};
+        for(let k = 0; k < n; k++){ const info = gl.getActiveUniform(q.p, k); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(q.p, info.name); }
+        this.programs.set(q.id, { p: q.p, u });
+      }
+      onProgress && onProgress(done / total, this);
+      if(todo.length || pending.length) requestAnimationFrame(poll);
+    };
+    poll();
   }
 
   makeTarget(w, h, float){

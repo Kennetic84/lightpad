@@ -209,6 +209,39 @@ touches.listeners.push((type, s) => {
   if(type === 'down'){ touches.slots.forEach(o => { if(o !== s && o.latched && S.latch){ o.down = false; o.latched = false; } }); }
 });
 
+// gesture loop: record what your fingers do for N beats, then replay it in time on spare touch slots
+const LOOP_SLOTS = [6, 7, 8, 9];
+const loop = { mode: 'off', beats: 4, start: 0, frames: [] };
+function renderLoop(){
+  const b = $('#loopBtn'); b.className = 'chip loop-' + loop.mode;
+  b.textContent = loop.mode === 'rec' ? 'Optager…' : loop.mode === 'play' ? 'Loop ▶' : 'Loop';
+  $('#loopLen').textContent = loop.beats + (loop.beats === 1 ? ' beat' : ' beats');
+}
+function loopStop(){ loop.mode = 'off'; LOOP_SLOTS.forEach(i => { const s = touches.slots[i]; s.down = false; s.reserved = false; }); renderLoop(); }
+$('#loopBtn').addEventListener('click', () => {
+  if(loop.mode === 'off'){ loop.mode = 'rec'; loop.frames = []; loop.start = tempo.beats(); LOOP_SLOTS.forEach(i => touches.slots[i].reserved = true); }
+  else if(loop.mode === 'rec') loopPlay();
+  else loopStop();
+  renderLoop();
+});
+$('#loopLen').addEventListener('click', () => { const L = [1, 2, 4, 8, 16]; loop.beats = L[(L.indexOf(loop.beats) + 1) % L.length]; renderLoop(); });
+function loopPlay(){ if(!loop.frames.some(f => f.p.length)){ loopStop(); toast('Intet at loope – rør skærmen mens den optager'); return; } loop.mode = 'play'; renderLoop(); }
+function loopTick(){
+  if(loop.mode === 'off') return;
+  const b = tempo.beats();
+  if(loop.mode === 'rec'){
+    const rel = b - loop.start;
+    if(rel >= loop.beats){ loopPlay(); return; }
+    loop.frames.push({ b: rel, p: touches.slots.filter((s, i) => s.down && !LOOP_SLOTS.includes(i) && !s.latched).slice(0, LOOP_SLOTS.length).map(s => [s.rx, s.ry]) });
+    return;
+  }
+  const ph = ((b - loop.start) % loop.beats + loop.beats) % loop.beats;
+  // nearest recorded frame at or before this phase
+  let lo = 0, hi = loop.frames.length - 1; while(lo < hi){ const m = (lo + hi + 1) >> 1; if(loop.frames[m].b <= ph) lo = m; else hi = m - 1; }
+  const f = loop.frames[lo];
+  LOOP_SLOTS.forEach((si, k) => { const pt = f.p[k]; if(pt) touches.inject(si, pt[0], pt[1], true); else touches.slots[si].down = false; });
+}
+
 // scenes
 let saving = false, faderFrom = null, faderTo = null, faderT = 1;
 function renderScenes(){
@@ -470,12 +503,13 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
+  loopTick();
   const { anyDown, maxAmt } = touches.update(dt);
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up
   const target = (anyDown || S.latch || (S.input.enabled && deskLatch)) ? 1 : 0;
   const rate = target > envV ? dt / Math.max(.001, S.out.fadeIn / 1000) : dt / Math.max(.001, S.out.fadeOut / 1000);
-  envV = target > envV ? Math.min(1, envV + rate) : Math.max(0, envV - rate);
+  if(target > envV) envV = Math.min(1, envV + rate); else if(target < envV) envV = Math.max(0, envV - rate);
   if(S.input.enabled && deskLatch && !touches.slots.some(s => s.down)){ touches.inject(0, .5, .5, true); touches.slots[0].latched = true; }
   // scene crossfade of faders (master is never touched by scenes)
   if(faderT < 1 && faderTo){ faderT = Math.min(1, faderT + dt * 1000 / Math.max(1, S.palFade)); const k = faderT * faderT * (3 - 2 * faderT);
@@ -522,11 +556,17 @@ function drawMarkers(){
 }
 
 // ───────────────────────── boot ─────────────────────────
-updateAccent(); buildFaders(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
+updateAccent(); buildFaders(); renderLoop(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
 touches.mirror = S.mirror; tempo.source = S.tempo.source;
 fitStage();
-const wanted = [...new Set([...S.layers.map(l => l.fx).filter(Boolean), ...EFFECTS.map(e => e.id)])].filter(id => EFFECTS.some(e => e.id === id));
-E.warmup(wanted, p => { $('#loadbar').style.width = p * 100 + '%'; if(p >= 1){ $('#loading').classList.add('off'); renderFxGrid(); setTimeout(makeThumbs, 300); } });
+const layerFx = [...new Set(S.layers.map(l => l.fx).filter(id => id && EFFECTS.some(e => e.id === id)))];
+const wanted = [...new Set([...layerFx, ...EFFECTS.map(e => e.id)])];
+let ready = false;
+E.warmup(wanted, (p, eng) => {
+  $('#loadbar').style.width = p * 100 + '%';
+  if(!ready && layerFx.every(id => eng.programs.has(id))){ ready = true; $('#loading').classList.add('off'); }
+  if(p >= 1){ if(!ready){ ready = true; $('#loading').classList.add('off'); } renderFxGrid(); setTimeout(makeThumbs, 300); }
+});
 if(S.out.bridgeOn) connectBridge(); else bridge.onStatus('off');
 const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input'].includes(h0)) showPage(h0);
 requestAnimationFrame(frame);

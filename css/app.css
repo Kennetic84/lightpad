@@ -221,3 +221,11 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:
 .fx.th.on{box-shadow:inset 0 0 0 2px var(--acc)}
 .mk{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:2px solid #ffffffb0;box-shadow:0 0 0 1px #0006,inset 0 0 0 1px #0006;pointer-events:none;opacity:0;transition:opacity .12s}
 .mk.lt{border-style:dashed}
+
+/* gesture loop */
+.loopbox{display:flex;gap:2px}
+.loopbox .chip:first-child{border-radius:11px 4px 4px 11px}
+.loopbox .chip.small{border-radius:4px 11px 11px 4px;padding:0 10px;font-size:13px}
+.chip.loop-rec{background:var(--red);color:#fff;border-color:transparent;animation:recblink 1s steps(2) infinite}
+.chip.loop-play{background:var(--ok);color:#03140a;border-color:transparent}
+@keyframes recblink{50%{filter:brightness(.7)}}

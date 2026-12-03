@@ -25,7 +25,8 @@ export class Touches {
   pos(e){ const r = this.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height]; }
   down(e){
     e.preventDefault(); try { this.el.setPointerCapture(e.pointerId); } catch(_){}
-    let s = this.slots.find(s => s.id === e.pointerId) || this.slots.find(s => !s.down && s.amt < 0.01) || this.slots.find(s => !s.down);
+    const free = s => !s.reserved && !s.down;
+    let s = this.slots.find(s => s.id === e.pointerId) || this.slots.find(s => free(s) && s.amt < 0.01) || this.slots.find(free);
     if(!s) return;
     const [x, y] = this.pos(e); const t = performance.now() / 1000;
     Object.assign(s, { id: e.pointerId, rx: x, ry: y, x, y, vx: 0, vy: 0, down: true, t0: t, lt: t, amt: s.amt });
@@ -46,7 +47,7 @@ export class Touches {
     this.slots.forEach((s, i) => {
       const target = s.down ? 1 : 0;
       const rate = s.down ? dt / Math.max(0.001, this.attack) : dt / Math.max(0.001, this.release);
-      s.amt = target > s.amt ? Math.min(1, s.amt + rate) : Math.max(0, s.amt - rate);
+      if(target > s.amt) s.amt = Math.min(1, s.amt + rate); else if(target < s.amt) s.amt = Math.max(0, s.amt - rate);
       if(!s.down){ s.vx *= 0.9; s.vy *= 0.9; } else if(t - s.lt > 0.05){ s.vx *= 0.8; s.vy *= 0.8; }
       const [fx, fy] = foldPoint(this.mirror, s.rx, s.ry, this.aspect); s.x = fx; s.y = fy;
       this.arr[i * 4] = fx; this.arr[i * 4 + 1] = fy; this.arr[i * 4 + 2] = s.amt; this.arr[i * 4 + 3] = t - s.t0;

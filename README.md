@@ -34,14 +34,15 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Lag:** Op til 6 lag oven på hinanden. Tryk på et lag for at vælge det, og tryk på en effekt for at lægge den i. ADD/SCREEN/MAX/MASK-blending. **HOLD** = laget vises kun mens en finger rører (to-skud-effekter). Dobbelttryk på navnet rydder laget.
 - **Sikkerhed:** Uden fingre fader output til sort (fade-tider under Output). **Latch** holder lyset tændt efter slip. **Blackout** (tast `B`).
 - **Tempo:** Tap (eller mellemrum), Sync, ½, ×2, nudge ‹ ›. Effekter i *Beat*-kategorien er låst til tempoet.
+- **Loop:** Tryk *Loop*, spil i 1–16 beats (tryk på længden for at skifte), og bevægelsen afspilles i takt, mens du spiller ovenpå. Tryk igen for at stoppe.
 - **Scener:** Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
 
-## Effekter (46)
+## Effekter (60)
 
-- **Touch:** Glow, Rings, Beams, Horizon, Cross, Spot, Lightning, Chain, Polygon, Orbit, Starburst, Spiral, Tunnel, Magnet, Smoke, Fire, Aurora, Cells, Touch plasma, Comet
-- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 blink pr. beat), EQ bars, Ping-pong
-- **Pixel:** Sparkle, Rain, Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk
-- **Wash:** Gradient, Waves, Liquid, Kaleido plasma, Clouds, Prism, Solid, Split
+- **Touch:** Glow, Rings, Beams, Horizon, Cross, Spot, Lightning, Chain, Polygon, Orbit, Starburst, Spiral, Tunnel, Magnet, Smoke, Fire, Aurora, Cells, Touch plasma, Comet, Ripple, Lasers, Beam fan, Halo, Warp grid
+- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 blink pr. beat), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe
+- **Pixel:** Sparkle, Rain, Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk, Halftone, Glitch, Mosaic
+- **Wash:** Gradient, Waves, Liquid, Kaleido plasma, Clouds, Prism, Solid, Split, Caustics, Moiré, Sunrise
 - **Sim:** Fluid (rigtig væske-simulering), Particles (65.000 GPU-partikler)
 
 Ny effekt: tilføj et objekt i `js/effects.js` med en GLSL-funktion `vec3 fx(vec2 uv)`. Hjælpere: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `tcenter()`, `kick(k)`, `noise`, `fbm`, `T` (tid), `A` (aspect).
