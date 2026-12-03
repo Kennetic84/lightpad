@@ -482,7 +482,8 @@ function renderOutput(){
     <div class="row" style="margin-top:10px">${field('Fjernbetjening', 'out.remote', 'select', { options: [['solo', 'Selvstændig'], ['send', 'Spil herfra (send touch til PC)'], ['recv', 'Modtag touch (denne PC sender lyset)']] })}</div>
     <p class="note" style="margin-top:6px">Tablet + PC: åbn <code>http://pc-ens-ip:8090</code> på tabletten, vælg <em>Spil herfra</em>. På PC'en vælg <em>Modtag touch</em>.</p>
     <pre>node bridge/bridge.js</pre>
-    <p class="note">Art-Net: 255.255.255.255 = broadcast, eller IP på node/pult. sACN: skriv <code>multicast</code> eller en IP. Bridge-info: <span id="bInfo">${esc(bridgeInfoText())}</span></p>`;
+    <p class="note">Art-Net: broadcast-adresse for lysnettet eller IP på node/pult. sACN: skriv <code>multicast</code> eller en IP. Bridge: <span id="bInfo">${esc(bridgeInfoText())}</span></p>
+    <div class="row" id="netBtns">${netButtons()}</div>`;
   $('#safeCard').innerHTML = `<h3>Sikkerhed</h3>
     <p class="note">Uden fingre på skærmen fader output til sort. Lightpad sender kun når du spiller – den kæmper ikke med dine cues.</p>
     ${field('Fade ind', 'out.fadeIn', 'range', { min: 0, max: 2000, step: 10, fmt: v => v + ' ms' })}
@@ -491,6 +492,8 @@ function renderOutput(){
     <p class="note">Strobe-effekten er begrænset til max 10 Hz. Brug Blackout (tast B) i en nødsituation.</p>`;
   $('#outWin').onclick = openOutputWindow;
 }
+function netButtons(){ const n = (bridge.info && bridge.info.nets) || []; return n.map(i => `<button class="btn small" data-dest="${esc(i.broadcast)}">Broadcast ${esc(i.broadcast)} (${esc(i.name)})</button>`).join(''); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-dest]'); if(!b) return; S.out.dest = b.dataset.dest; save(); sendBridgeConfig(); renderOutput(); toast('Destination: ' + S.out.dest); });
 function bridgeInfoText(){ const i = bridge.info; return i && i.version ? `v${i.version}, ${i.ifaces ? i.ifaces.join(', ') : ''}` : 'ikke forbundet'; }
 bindForm($('#page-output'), (p, v, type) => {
   if(p === 'out.res'){ const [w, h] = v.split('x').map(Number); S.out.w = w; S.out.h = h; E.resize(w, h); fitStage(); }
@@ -612,6 +615,7 @@ bridge.onStatus = (st) => {
   pill.querySelector('em').textContent = st === 'online' ? 'Bridge' : st === 'off' ? 'Bridge fra' : 'Bridge ' + st;
   const b = $('#bStat'); if(b){ b.className = pill.className; b.querySelector('em').textContent = st; }
   const bi = $('#bInfo'); if(bi) bi.textContent = bridgeInfoText();
+  const nb = $('#netBtns'); if(nb) nb.innerHTML = netButtons();
 };
 // ── remote: a tablet plays, the PC renders and outputs ──
 const REMOTE_SLOTS = [0, 1, 2, 3, 4, 5];

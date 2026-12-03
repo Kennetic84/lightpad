@@ -225,7 +225,7 @@ server.on('upgrade', (req, sock) => {
   sock.setNoDelay(true);
   const c = new WsConn(sock); c.cfg = { proto: 'artnet', dest: '255.255.255.255', fps: 40 }; c.frames = 0;
   clients.add(c); log('App forbundet fra', sock.remoteAddress);
-  c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`) }));
+  c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`), nets: localIPv4().map(i => ({ name: i.name, address: i.address, broadcast: broadcastFor(i.address) })) }));
   c.universes = new Set();
   c.onclose = () => { clients.delete(c); log('App afbrudt'); if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output afsluttet for', c.universes.size, 'univers(er)'); } };
   c.onmessage = (buf, isText) => {
