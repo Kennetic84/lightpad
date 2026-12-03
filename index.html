@@ -149,6 +149,14 @@
   </section>
 </main>
 
+<div class="sheet" id="textSheet" hidden>
+  <form class="sheet-in" id="textForm" role="dialog" aria-modal="true" aria-labelledby="textT">
+    <h2 id="textT">Tekst</h2>
+    <label class="fld"><span>Hvad skal der stå?</span><input type="text" id="textIn" maxlength="80" autocomplete="off"></label>
+    <p class="note" style="margin-top:8px">Size = højde, Density = antal linjer, Flow = bølge, Speed = rulle-fart.</p>
+    <div class="row"><button class="btn pri" type="submit">Brug teksten</button><button class="btn" type="button" id="textCancel">Annullér</button></div>
+  </form>
+</div>
 <input type="file" id="mediaFile" accept="image/*,video/*" hidden>
 <div class="toast" id="toast" role="status"></div>
 <div class="sheet" id="help" hidden>

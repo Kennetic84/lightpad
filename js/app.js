@@ -56,6 +56,7 @@ const DEFAULT = () => ({
   tempo: { bpm: 124, source: 'intern' },
   midi: { map: {} },
   audioMod: { target: 'none', depth: .6 },
+  text: 'LIGHTPAD',
   cat: 'all',
 });
 function defaultBridgeUrl(){
@@ -209,6 +210,7 @@ $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx');
   const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === b.dataset.id);
   // media effects: pick a file the first time, or when you tap the effect that is already on the layer
   if(fx.media && (!mediaLoaded || L.fx === fx.id)) $('#mediaFile').click();
+  if(fx.textfx && L.fx === fx.id) openTextSheet();
   if(!L.fx) L.on = true;
   L.fx = fx.id; L.hold = !!fx.flash;
   if(E.errors[fx.id]) toast('Effekten kan ikke køre på denne enhed');
@@ -235,6 +237,15 @@ $('#mediaFile').addEventListener('change', e => {
   e.target.value = '';
 });
 try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){}
+
+// ── text layer ──
+const TEXT_FONT = "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
+function applyText(){ E.setText(S.text || ' ', TEXT_FONT); }
+applyText(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(applyText);
+function openTextSheet(){ $('#textIn').value = S.text; $('#textSheet').hidden = false; setTimeout(() => $('#textIn').select(), 30); }
+$('#textForm').addEventListener('submit', e => { e.preventDefault(); S.text = $('#textIn').value.trim() || ' '; applyText(); save(); $('#textSheet').hidden = true; });
+$('#textCancel').addEventListener('click', () => $('#textSheet').hidden = true);
+$('#textSheet').addEventListener('click', e => { if(e.target.id === 'textSheet') $('#textSheet').hidden = true; });
 
 const thumbs = {};
 function makeThumbs(){

@@ -407,6 +407,19 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .05 + uSize * .4
     vec3 img = uHasMedia > .5 ? texture(uMedia, d * vec2(1., ma) * .5 * (1. + uDensity) + .5).rgb : pal(.7);
     c += mix(img, pal(dot(img, vec3(.33))), clamp(uHeat * 2. - .2, 0., 1.)) * m * am;`)}
   return c; }` },
+{ id: 'text', name: 'Tekst', cat: 'media', textfx: true, src: `
+uniform sampler2D uText; uniform float uTextAspect;
+vec3 fx(vec2 uv){
+  // scrolling text band(s); Size = text height, Density = number of lines, Flow = wave, touches light it up
+  float lines = 1. + floor(uDensity * 4.); float hgt = (.15 + uSize * .7) / lines;
+  vec2 p = asp(uv); float row = floor(uv.y * lines); float ly = fract(uv.y * lines);
+  float yy = (ly - .5) / (hgt * lines) + .5;
+  float dir = mod(row, 2.) < .5 ? 1. : -1.;
+  float xx = p.x / (hgt * lines * uTextAspect) + dir * T * .15 + row * .37;
+  yy += sin(xx * 6.283 + T * 2.) * .15 * uFlow;
+  float m = (yy > 0. && yy < 1.) ? texture(uText, vec2(fract(xx), yy)).r : 0.;
+  vec3 n = nearest(p); float lit = mix(1., exp(-n.x * 2.), .5);
+  return pal(.35 + .65 * m * lit + uv.x * .15) * m * lit * anyTouch() * 1.2; }` },
 ];
 
 export const SIMS = [

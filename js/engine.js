@@ -265,6 +265,7 @@ export class Engine {
       const P = this.effectProgram(L.fx); if(!P) continue;
       this.target(dest); this.setBlend(L.blend);
       gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity);
+      if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
       if(P.u.uMedia){ this.updateMedia(); this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2);
         gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
       this.draw();
@@ -346,6 +347,18 @@ export class Engine {
     const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.mediaTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     this.mediaW = el.videoWidth; this.mediaH = el.videoHeight;
+  }
+  setText(str, font){
+    const c = document.createElement('canvas'); const h = 256; const x = c.getContext('2d');
+    x.font = `800 ${h * .78}px ${font}`; const w = Math.min(8192, Math.max(h, Math.ceil(x.measureText(str + '   ').width)));
+    c.width = w; c.height = h; x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+    x.font = `800 ${h * .78}px ${font}`; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(str + '   ', 0, h * .54);
+    const gl = this.gl; if(!this.textTex) this.textTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.textTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.textAspect = w / h;
   }
   blackTex(){ if(!this._black){ const gl = this.gl; this._black = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._black);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); } return this._black; }
