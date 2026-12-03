@@ -43,7 +43,7 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Bump:** hold *Low / Mid / High / Hvid* (eller tasterne Q W E R) for fuld farve over hele billedet – uden for fade-envelopen, men under Master og Blackout.
 - **Auto:** virtuelle fingre (1–3, styret af Density) der bevæger sig i takt – til når du står med hænderne fulde.
 - **Loop:** Tryk *Loop*, spil i 1–16 beats (tryk på længden for at skifte), og bevægelsen afspilles i takt, mens du spiller ovenpå. Tryk igen for at stoppe.
-- **Scener:** Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
+- **Scener:** 8 færdige scener er med fra start (Varm glød, Is-regn, Neon puls, Lava, Nordlys, Techno, Kaleido, Partikler). Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
 
 ## Effekter (62)
 

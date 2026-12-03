@@ -19,6 +19,20 @@ const FADERS = [
   { k: 'trails', n: 'Trails', d: .35 }, { k: 'flow', n: 'Flow', d: .5 }, { k: 'speed', n: 'Speed', d: .45 }, { k: 'density', n: 'Density', d: .5 },
 ];
 const emptyLayer = () => ({ fx: null, opacity: 1, blend: 'add', on: true, hold: false });
+// factory scenes, so there is something good under every number from the first second
+const L_ = (fx, opacity = 1, blend = 'add', hold = false) => ({ fx, opacity, blend, on: true, hold });
+const pad6 = a => [...a, ...Array(6 - a.length).fill(0).map(emptyLayer)];
+const FF = (o) => ({ master: 1, size: .4, heat: .5, trails: .35, flow: .5, speed: .45, density: .5, ...o });
+const FACTORY_SCENES = [
+  { name: 'Varm glød', layers: pad6([L_('glow'), L_('halo', .7)]), faders: FF({ trails: .5 }), mirror: 0, palette: PALETTES[0].c, palIdx: 0 },
+  { name: 'Is-regn', layers: pad6([L_('rain'), L_('beams', .5, 'screen')]), faders: FF({ density: .7, trails: .2 }), mirror: 0, palette: PALETTES[1].c, palIdx: 1 },
+  { name: 'Neon puls', layers: pad6([L_('shock'), L_('sparkle', .6)]), faders: FF({ size: .6, trails: .3 }), mirror: 0, palette: PALETTES[2].c, palIdx: 2 },
+  { name: 'Lava', layers: pad6([L_('fluid'), L_('fire', .7, 'screen')]), faders: FF({ flow: .6, density: .7, trails: .1 }), mirror: 0, palette: PALETTES[6].c, palIdx: 6 },
+  { name: 'Nordlys', layers: pad6([L_('aurora'), L_('stars', .7)]), faders: FF({ trails: .6, speed: .3 }), mirror: 0, palette: PALETTES[5].c, palIdx: 5 },
+  { name: 'Techno', layers: pad6([L_('chase'), L_('scanner', .7, 'screen'), L_('strobe', 1, 'add', true)]), faders: FF({ density: .45, trails: .15 }), mirror: 1, palette: PALETTES[10].c, palIdx: 10 },
+  { name: 'Kaleido', layers: pad6([L_('kplasma'), L_('spiral', .6, 'screen')]), faders: FF({ trails: .4 }), mirror: 4, palette: PALETTES[7].c, palIdx: 7 },
+  { name: 'Partikler', layers: pad6([L_('particles'), L_('glow', .5)]), faders: FF({ size: .3, flow: .7, trails: .25 }), mirror: 0, palette: PALETTES[17].c, palIdx: 17 },
+];
 const DEFAULT = () => ({
   v: 1,
   layers: [{ ...emptyLayer(), fx: 'glow' }, { ...emptyLayer(), fx: 'rings', opacity: .6 }, emptyLayer(), emptyLayer(), emptyLayer(), emptyLayer()],
@@ -26,7 +40,7 @@ const DEFAULT = () => ({
   faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
   mirror: 0, latch: false, blockView: false, markers: true,
   palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [],
-  scenes: Array(8).fill(null),
+  scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo', proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
@@ -53,6 +67,7 @@ function defaultBridgeUrl(){
 let S = DEFAULT();
 if(Math.min(screen.width, screen.height) < 700){ S.out.w = 960; S.out.h = 540; }
 try { const raw = localStorage.getItem('lightpad.v1'); if(raw){ const saved = JSON.parse(raw); S = deepMerge(DEFAULT(), saved); } } catch(_){}
+if(S.scenes.every(x => !x)) S.scenes = JSON.parse(JSON.stringify(FACTORY_SCENES));
 function deepMerge(a, b){
   if(Array.isArray(a)) return Array.isArray(b) ? b : a;
   if(a && typeof a === 'object'){ const o = { ...a }; for(const k in b) o[k] = k in a ? deepMerge(a[k], b[k]) : b[k]; return o; }
@@ -80,7 +95,7 @@ const audio = new AudioBeat(() => { if(S.tempo.source === 'lyd') tempo.tap(); })
 let palNow = S.palette.map(hexToRgb), palFrom = palNow, palTo = palNow, palT = 1;
 function setPalette(hexes, idx){
   S.palette = hexes.slice(); if(idx !== undefined) S.palIdx = idx;
-  palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = S.palFade > 0 ? 0 : 1;
+  palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = S.palFade > 0 ? 0 : 1; if(palT >= 1) palNow = palTo;
   updateAccent(); save(); renderColour();
   clearTimeout(setPalette.t); setPalette.t = setTimeout(() => { if(thumbs._pal && thumbs._pal !== S.palette.join()) makeThumbs(); }, 1500);
 }
@@ -314,14 +329,14 @@ function loopTick(){
 // scenes
 let saving = false, faderFrom = null, faderTo = null, faderT = 1;
 function renderScenes(){
-  $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''}" style="${sc ? `--sc:${sc.palette[1]}` : ''}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Vælg' : 'Gem'}</button>`;
+  $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''}" style="${sc ? `--sc:${sc.palette[1]}` : ''}" title="${sc ? esc(sc.name || 'Scene ' + (i + 1)) : 'Tom'}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Vælg' : 'Gem'}</button>`;
   $('#scenes').classList.toggle('saving', saving);
 }
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
   if(b.classList.contains('store')){ saving = !saving; renderScenes(); return; }
   const i = +b.dataset.i;
   if(saving){ S.scenes[i] = JSON.parse(JSON.stringify({ layers: S.layers, faders: S.faders, mirror: S.mirror, palette: S.palette, palIdx: S.palIdx })); saving = false; toast(`Scene ${i + 1} gemt`); }
-  else if(S.scenes[i]){ recallScene(S.scenes[i]); toast(`Scene ${i + 1}`); }
+  else if(S.scenes[i]){ recallScene(S.scenes[i]); toast(S.scenes[i].name || `Scene ${i + 1}`); }
   renderScenes(); save(); });
 function recallScene(sc){
   S.layers = JSON.parse(JSON.stringify(sc.layers));
