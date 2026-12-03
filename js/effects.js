@@ -387,6 +387,26 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float k = 30. + uDensity * 120.; float v = 0
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 c = tcenter(); float d = length(p - c); float r = .2 + uSize * 1.2;
   float rays = .5 + .5 * sin(atan(p.y - c.y, p.x - c.x) * floor(6. + uDensity * 24.) + T * (uFlow - .5) * 3.);
   float v = ss(r, 0., d); return pal(v) * (v * .9 + rays * v * .4 * uFlow + .05) * anyTouch(); }` },
+// ───────────── media ─────────────
+  { id: 'media', name: 'Billede / video', cat: 'media', media: true, src: `
+uniform sampler2D uMedia; uniform vec2 uMediaSize; uniform float uHasMedia;
+vec3 fx(vec2 uv){
+  if(uHasMedia < .5){ vec2 g = abs(fract(asp(uv) * 6.) - .5); return pal(.5) * .25 * step(.47, max(g.x, g.y)) * anyTouch(); }
+  float ma = uMediaSize.x / uMediaSize.y; vec2 c = tcenter() / vec2(A, 1.);
+  // fit the media inside the frame, zoom with Size, tile with Density, pan with the touches
+  vec2 p = (uv - .5) * vec2(A / ma, 1.); p *= 1.6 - uSize * 1.3; p *= 1. + floor(max(uDensity - .5, 0.) * 8.);
+  p += (c - .5) * .5 * uFlow; vec2 t = p + .5;
+  vec3 m = texture(uMedia, t).rgb; float l = dot(m, vec3(.2126, .7152, .0722));
+  vec3 col = mix(m, pal(l), clamp(uHeat * 2. - .2, 0., 1.));   // Heat: original colours → palette colours
+  vec3 n = nearest(asp(uv)); float spot = mix(1., exp(-n.x * 2.5), uFlow * .8);
+  return col * spot * anyTouch(); }` },
+  { id: 'mediaspot', name: 'Billede-spot', cat: 'media', media: true, src: `
+uniform sampler2D uMedia; uniform vec2 uMediaSize; uniform float uHasMedia;
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .05 + uSize * .4; float ma = uMediaSize.x / max(uMediaSize.y, 1.);
+  ${LOOP(`vec2 d = (p - q) / r; float m = ss(1., .85 - uFlow * .5, length(d));
+    vec3 img = uHasMedia > .5 ? texture(uMedia, d * vec2(1., ma) * .5 * (1. + uDensity) + .5).rgb : pal(.7);
+    c += mix(img, pal(dot(img, vec3(.33))), clamp(uHeat * 2. - .2, 0., 1.)) * m * am;`)}
+  return c; }` },
 ];
 
 export const SIMS = [
@@ -399,6 +419,7 @@ export const CATS = [
   { id: 'beat', name: 'Beat' },
   { id: 'pixel', name: 'Pixel' },
   { id: 'wash', name: 'Wash' },
+  { id: 'media', name: 'Billede' },
   { id: 'sim', name: 'Sim' },
 ];
 

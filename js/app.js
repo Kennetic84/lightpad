@@ -187,10 +187,34 @@ function renderFxGrid(){
 }
 $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx'); if(!b) return;
   const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === b.dataset.id);
+  // media effects: pick a file the first time, or when you tap the effect that is already on the layer
+  if(fx.media && (!mediaLoaded || L.fx === fx.id)) $('#mediaFile').click();
   if(!L.fx) L.on = true;
   L.fx = fx.id; L.hold = !!fx.flash;
   if(E.errors[fx.id]) toast('Effekten kan ikke køre på denne enhed');
   renderLayers(); renderFxGrid(); save(); });
+
+// ── media (image / video) for the media effects ──
+let mediaLoaded = false;
+function loadMediaFrom(el){ E.setMedia(el); mediaLoaded = true; }
+$('#mediaFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if(!f) return; const url = URL.createObjectURL(f);
+  if(f.type.startsWith('video')){
+    const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.src = url;
+    v.addEventListener('loadeddata', () => { loadMediaFrom(v); v.play().catch(() => {}); toast('Video indlæst (gemmes ikke)'); }, { once: true });
+    v.addEventListener('error', () => toast('Kunne ikke afspille videoen'), { once: true });
+  } else {
+    const img = new Image(); img.onload = () => {
+      // keep a downscaled copy so the image survives a reload
+      const k = Math.min(1, 1024 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); loadMediaFrom(c);
+      try { localStorage.setItem('lightpad.media', c.toDataURL('image/jpeg', .85)); } catch(_){}
+      URL.revokeObjectURL(url); toast('Billede indlæst'); };
+    img.onerror = () => toast('Kunne ikke læse billedet'); img.src = url;
+  }
+  e.target.value = '';
+});
+try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){}
 
 const thumbs = {};
 function makeThumbs(){

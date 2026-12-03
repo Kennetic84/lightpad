@@ -254,6 +254,8 @@ export class Engine {
       const P = this.effectProgram(L.fx); if(!P) continue;
       this.target(dest); this.setBlend(L.blend);
       gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity);
+      if(P.u.uMedia){ this.updateMedia(); this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2);
+        gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
       this.draw();
     }
     gl.disable(gl.BLEND);
@@ -297,6 +299,29 @@ export class Engine {
     }
     this.draw();
   }
+
+  // ── media layer (image or video file) ──
+  setMedia(el){
+    const gl = this.gl; this.mediaEl = el;
+    if(!this.mediaTex) this.mediaTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.mediaTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    this.mediaW = el.videoWidth || el.naturalWidth || el.width; this.mediaH = el.videoHeight || el.naturalHeight || el.height;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); } catch(e){ console.warn(e); }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    this.mediaFrame = -1;
+  }
+  updateMedia(){
+    const el = this.mediaEl; if(!el || !(el instanceof HTMLVideoElement) || el.readyState < 2) return;
+    if(el.currentTime === this.mediaFrame) return; this.mediaFrame = el.currentTime;
+    const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.mediaTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    this.mediaW = el.videoWidth; this.mediaH = el.videoHeight;
+  }
+  blackTex(){ if(!this._black){ const gl = this.gl; this._black = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._black);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); } return this._black; }
 
   // render a single effect into a small image (for the effect browser)
   thumb(id, s, w = 160, h = 90){

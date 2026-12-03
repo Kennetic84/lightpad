@@ -41,7 +41,7 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Loop:** Tryk *Loop*, spil i 1–16 beats (tryk på længden for at skifte), og bevægelsen afspilles i takt, mens du spiller ovenpå. Tryk igen for at stoppe.
 - **Scener:** Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
 
-## Effekter (60)
+## Effekter (62)
 
 ![Alle effekter](docs/effects.jpg)
 
@@ -50,6 +50,7 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 blink pr. beat), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe
 - **Pixel:** Sparkle, Rain, Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk, Halftone, Glitch, Mosaic
 - **Wash:** Gradient, Waves, Liquid, Kaleido plasma, Clouds, Prism, Solid, Split, Caustics, Moiré, Sunrise
+- **Billede:** Billede/video (logo, foto eller videoloop – Heat skifter fra originale farver til palettens, Size zoomer, Density fliser), Billede-spot (billedet ses gennem dine fingre). Tryk på effekten igen for at skifte fil.
 - **Sim:** Fluid (rigtig væske-simulering), Particles (65.000 GPU-partikler)
 
 Ny effekt: tilføj et objekt i `js/effects.js` med en GLSL-funktion `vec3 fx(vec2 uv)`. Hjælpere: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `tcenter()`, `kick(k)`, `noise`, `fbm`, `T` (tid), `A` (aspect).
