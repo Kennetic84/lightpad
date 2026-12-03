@@ -58,6 +58,7 @@ const DEFAULT = () => ({
   midi: { map: {} },
   audioMod: { target: 'none', depth: .6 },
   text: 'LIGHTPAD',
+  autoSpeed: 'rolig',
   cat: 'all',
 });
 function defaultBridgeUrl(){
@@ -311,14 +312,19 @@ function renderLoop(){
 function loopStop(){ loop.mode = 'off'; LOOP_SLOTS.forEach(i => { const s = touches.slots[i]; s.down = false; s.reserved = false; }); renderLoop(); }
 // autopilot: 1–3 virtual fingers on smooth tempo-locked paths (shares the loop slots, so the two are exclusive)
 let auto = false;
+// one full trip around the path takes this many beats: higher = calmer
+const AUTO_SPEEDS = [{ id: 'meget', name: 'Meget rolig', beats: 64, amp: .26 }, { id: 'rolig', name: 'Rolig', beats: 32, amp: .3 }, { id: 'medium', name: 'Medium', beats: 16, amp: .34 }, { id: 'vild', name: 'Vild', beats: 8, amp: .38 }];
+function renderAutoSpd(){ const a = AUTO_SPEEDS.find(x => x.id === S.autoSpeed) || AUTO_SPEEDS[1]; $('#autoSpd').textContent = a.name; }
+$('#autoSpd').addEventListener('click', () => { const i = AUTO_SPEEDS.findIndex(x => x.id === S.autoSpeed); S.autoSpeed = AUTO_SPEEDS[(Math.max(0, i) + 1) % AUTO_SPEEDS.length].id; renderAutoSpd(); save(); });
 $('#autoBtn').addEventListener('click', () => { auto = !auto; if(auto && loop.mode !== 'off') loopStop();
   LOOP_SLOTS.forEach(i => { touches.slots[i].reserved = auto; if(!auto) touches.slots[i].down = false; }); $('#autoBtn').classList.toggle('on', auto); });
 function autoTick(){
   if(!auto) return;
-  const b = tempo.beats() / 8, n = 1 + Math.round(S.faders.density * 2);
+  const spd = AUTO_SPEEDS.find(a => a.id === S.autoSpeed) || AUTO_SPEEDS[1];
+  const b = tempo.beats() / spd.beats, n = 1 + Math.round(S.faders.density * 2), amp = spd.amp;
   LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
     const ph = b * Math.PI * 2 + k * 2.1;
-    const x = .5 + .38 * Math.sin(ph * (1 + k * .25) + k), y = .5 + .34 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
+    const x = .5 + amp * Math.sin(ph * (1 + k * .25) + k), y = .5 + amp * .9 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
     const sl = touches.slots[si]; const px = sl.rx, py = sl.ry; touches.inject(si, x, y, true);
     sl.vx = (x - px) * 60; sl.vy = (y - py) * 60; });
 }
@@ -905,7 +911,7 @@ function drawMarkers(){
 }
 
 // ───────────────────────── boot ─────────────────────────
-updateAccent(); buildFaders(); renderLoop(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
+updateAccent(); buildFaders(); renderLoop(); renderAutoSpd(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
 touches.mirror = S.mirror; tempo.source = S.tempo.source;
 fitStage();
 const layerFx = [...new Set(S.layers.map(l => l.fx).filter(id => id && EFFECTS.some(e => e.id === id)))];
