@@ -250,8 +250,8 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
   #fsBtn{display:none}
   .tbtn.tap{min-width:64px}
   .bpm{min-width:84px}
-  .stagebar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .stagebar>*{flex:none}
+  .stagebar{gap:6px}
+  .stagebar .chip,.bumps button{padding:0 10px}
   .scenes{margin-left:0}
   .faders{gap:4px;padding:8px 6px}
   .fader,.fader .track{width:38px}
@@ -304,3 +304,21 @@ body.focus .play{padding-bottom:10px}
 .grp h3 .gname{flex:1;height:40px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);padding:0 10px;font:700 18px/1 var(--cond);color:var(--ink)}
 .grp .fld{min-width:90px}
 .warnrow{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#ffcf5a}
+
+/* wide formats: stage spans the top, stage bar + faders side by side under it, then layers and effects */
+body.wide .play{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"stage stage" "bar faders";gap:10px;flex:none}
+body.wide .stagecol{display:contents}
+body.wide .stagewrap{grid-area:stage;flex:none}
+body.wide .stagebar{grid-area:bar;align-self:start;align-content:flex-start}
+body.wide .faders{grid-area:faders;height:190px}
+body.wide .fader .track{min-height:0}
+body.wide .dock{flex:1;height:auto;min-height:0}
+body.wide.focus .faders{height:150px}
+
+/* live / preview */
+.tbtn.live.on{background:var(--ok);color:#03140a;border-color:transparent}
+.tbtn.live.prev{background:#f5b400;color:#1a1200;border-color:transparent}
+body.preview .stage{box-shadow:0 0 0 3px #f5b400}
+/* scene thumbnails */
+.scenes button.th{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;width:64px}
+.scenes button.cur{box-shadow:inset 0 0 0 2px var(--ink)}

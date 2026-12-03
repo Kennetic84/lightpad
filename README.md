@@ -42,10 +42,12 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Lag:** Op til 6 lag oven på hinanden. Tryk på et lag for at vælge det, og tryk på en effekt for at lægge den i. ADD/SCREEN/MAX/MASK-blending. **HOLD** = laget vises kun mens en finger rører (to-skud-effekter). Dobbelttryk på navnet rydder laget.
 - **Sikkerhed:** Uden fingre fader output til sort (fade-tider under Output). **Latch** holder lyset tændt efter slip. **Blackout** (tast `B`).
 - **Tempo:** Tap (eller mellemrum), Sync, ½, ×2, nudge ‹ ›. Effekter i *Beat*-kategorien er låst til tempoet.
+- **Live / Preview** (knap øverst, tast O): i Preview kan du spille og justere på skærmen, mens DMX, NDI og output-visningen er sort.
+- **Brede formater:** vælg fx 2880 × 432 eller skriv din egen opløsning under Output – så ligger scenen hen over hele toppen med knapperne under.
 - **Bump:** hold *Low / Mid / High / Hvid* (eller tasterne Q W E R) for fuld farve over hele billedet – uden for fade-envelopen, men under Master og Blackout.
 - **Auto:** virtuelle fingre (1–3, styret af Density) der bevæger sig i takt – til når du står med hænderne fulde.
 - **Loop:** Tryk *Loop*, spil i 1–16 beats (tryk på længden for at skifte), og bevægelsen afspilles i takt, mens du spiller ovenpå. Tryk igen for at stoppe.
-- **Scener:** 8 færdige scener er med fra start (Varm glød, Is-regn, Neon puls, Lava, Nordlys, Techno, Kaleido, Partikler). Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
+- **Scener:** knapperne får et lille billede af scenen. 8 færdige scener er med fra start (Varm glød, Is-regn, Neon puls, Lava, Nordlys, Techno, Kaleido, Partikler). Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
 
 ## Effekter (63)
 

@@ -132,6 +132,10 @@ function fitStage(){
   if(OUTPUT_ONLY){ let w = innerWidth, h = innerWidth / ar; if(h > innerHeight){ h = innerHeight; w = h * ar; } st.style.width = w + 'px'; st.style.height = h + 'px'; touches.aspect = ar; return; }
   const narrow = matchMedia('(max-width:820px)').matches;
   if(narrow){ const w = wrap.clientWidth || innerWidth - 20; wrap.style.height = Math.round(w / ar) + 'px'; st.style.width = w + 'px'; st.style.height = Math.round(w / ar) + 'px'; touches.aspect = ar; return; }
+  // wide formats (LED strips, panoramas): stage across the whole top, controls underneath
+  const wide = ar >= 2.6; document.body.classList.toggle('wide', wide);
+  if(wide){ const W = wrap.clientWidth - 2; const h = Math.min(Math.round(W / ar), Math.round(innerHeight * .45));
+    wrap.style.height = (h + 2) + 'px'; st.style.width = Math.floor(h * ar) + 'px'; st.style.height = h + 'px'; touches.aspect = ar; return; }
   wrap.style.height = '';
   const W = wrap.clientWidth - 2, H = wrap.clientHeight - 2;
   let w = W, h = W / ar; if(h > H){ h = H; w = H * ar; }
@@ -344,19 +348,26 @@ function loopTick(){
 }
 
 // scenes
+let activeScene = -1;
+// small picture of the stage for a scene button (taken when you save, or the first time a factory scene is played)
+function sceneThumb(){ try { const c = document.createElement('canvas'); c.width = 96; c.height = 54; const x = c.getContext('2d');
+  const ar = canvas.width / canvas.height, tw = ar > 96 / 54 ? canvas.height * 96 / 54 : canvas.width, th = ar > 96 / 54 ? canvas.height : canvas.width * 54 / 96;
+  x.drawImage(canvas, (canvas.width - tw) / 2, (canvas.height - th) / 2, tw, th, 0, 0, 96, 54); return c.toDataURL('image/jpeg', .7); } catch(_){ return null; } }
 let saving = false, faderFrom = null, faderTo = null, faderT = 1;
 function renderScenes(){
-  $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''}" style="${sc ? `--sc:${sc.palette[1]}` : ''}" title="${sc ? esc(sc.name || 'Scene ' + (i + 1)) : 'Tom'}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Vælg' : 'Gem'}</button>`;
+  $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''} ${sc && sc.thumb ? 'th' : ''} ${i === activeScene ? 'cur' : ''}" style="${sc ? `--sc:${sc.palette[1]};` : ''}${sc && sc.thumb ? `background-image:url(${sc.thumb})` : ''}" title="${sc ? esc(sc.name || 'Scene ' + (i + 1)) : 'Tom'}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Vælg' : 'Gem'}</button>`;
   $('#scenes').classList.toggle('saving', saving);
 }
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
   if(b.classList.contains('store')){ saving = !saving; renderScenes(); return; }
   const i = +b.dataset.i;
   if(saving){ const name = S.layers.filter(l => l.fx).slice(0, 2).map(l => fxName(l.fx)).join(' + ') || 'Scene ' + (i + 1);
-    S.scenes[i] = JSON.parse(JSON.stringify({ name, layers: S.layers, faders: S.faders, mirror: S.mirror, palette: S.palette, palIdx: S.palIdx })); saving = false; toast(`${i + 1}: ${name} gemt`); }
-  else if(S.scenes[i]){ recallScene(S.scenes[i]); toast(S.scenes[i].name || `Scene ${i + 1}`); }
+    S.scenes[i] = JSON.parse(JSON.stringify({ name, layers: S.layers, faders: S.faders, mirror: S.mirror, palette: S.palette, palIdx: S.palIdx })); saving = false; toast(`${i + 1}: ${name} gemt`);
+    activeScene = i; if(envV > .3) S.scenes[i].thumb = sceneThumb(); }
+  else if(S.scenes[i]){ recallScene(S.scenes[i]); activeScene = i; toast(S.scenes[i].name || `Scene ${i + 1}`); }
   renderScenes(); save(); });
 function recallScene(sc){
+  const idx = S.scenes.indexOf(sc); if(idx >= 0){ activeScene = idx; setTimeout(renderScenes, 0); }
   S.layers = JSON.parse(JSON.stringify(sc.layers));
   faderFrom = { ...S.faders }; faderTo = { ...sc.faders, master: S.faders.master }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
   S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx);
@@ -382,6 +393,12 @@ document.addEventListener('keydown', e => {
   if(/^[1-8]$/.test(e.key) && S.scenes[+e.key - 1]) recallScene(S.scenes[+e.key - 1]);
 });
 let blackout = false;
+// Live / Preview: in preview you play and adjust on the screen, but nothing goes out (DMX, NDI and the ?output view get black)
+let live = true;
+function setLive(v){ live = v; const b = $('#liveBtn'); b.classList.toggle('on', live); b.classList.toggle('prev', !live); b.textContent = live ? 'Live' : 'Preview';
+  document.body.classList.toggle('preview', !live); toast(live ? 'Live – udgangen er tændt' : 'Preview – intet sendes ud'); }
+$('#liveBtn').addEventListener('click', () => setLive(!live));
+document.addEventListener('keydown', e => { if(!e.target.matches('input,select,textarea') && (e.key === 'o' || e.key === 'O')) setLive(!live); });
 function toggleBlackout(){ blackout = !blackout; $('#boBtn').classList.toggle('on', blackout); }
 $('#boBtn').addEventListener('click', toggleBlackout);
 const help = $('#help');
@@ -529,18 +546,21 @@ function fillMonU(){
 bindForm($('#page-patch'), (p, v, type) => { pxSummary(); fillMonU(); if(p.startsWith('patch.groups') && type === 'change' && !p.endsWith('.name')) renderGroups(); });
 
 // ───────────────────────── OUTPUT page ─────────────────────────
-const RES = [[640, 360], [960, 540], [1280, 720], [1920, 1080], [1024, 1024], [1080, 1920]];
+const RES = [[640, 360], [960, 540], [1280, 720], [1920, 1080], [1024, 1024], [1080, 1920], [1440, 216], [2880, 432], [1920, 288], [3840, 576]];
 const GRIDS = [[1, 1, 'Wash (1 pixel)'], [8, 8, '8 × 8'], [16, 9, '16 × 9'], [32, 18, '32 × 18'], [64, 36, '64 × 36'], [96, 54, '96 × 54'], [170, 1, 'Én tape (170)']];
 function renderOutput(){
   $('#outCard').innerHTML = `<h3>Billede og grid</h3>
-    <div class="row">${field('Opløsning', 'out.res', 'select', { options: RES.map(r => [r.join('x'), `${r[0]} × ${r[1]}`]) })}</div>
+    <div class="row">${field('Opløsning', 'out.res', 'select', { options: [...RES.map(r => [r.join('x'), `${r[0]} × ${r[1]}${r[0] / r[1] >= 2.6 ? ' (bred)' : ''}`]), ['custom', 'Egen…']] })}
+      ${field('Bredde px', 'out.cw', 'number', { min: 16, max: 8192 })}${field('Højde px', 'out.ch', 'number', { min: 16, max: 8192 })}</div>
+    <p class="note" style="margin-top:6px">Egen opløsning: skriv bredde og højde (fx 2880 × 432 til en LED-stribe på 1440 × 216 i dobbelt opløsning). Brede formater får automatisk et layout med scenen hen over hele toppen.</p>
     <div class="row" style="margin-top:10px">${field('Kolonner', 'out.cols', 'number', { min: 1, max: 512 })}${field('Rækker', 'out.rows', 'number', { min: 1, max: 512 })}
       ${field('Gridpreset', 'out.gridPreset', 'select', { options: [['', 'Vælg…'], ...GRIDS.map(g => [g[0] + 'x' + g[1], g[2]])] })}</div>
     <div class="row" style="margin-top:10px">${field('Testbillede', 'out.test', 'toggle')}${field('Vis LED-blokke på scenen', 'blockView', 'toggle')}
       ${field('Mellemrum i blokvisning', 'out.gap', 'range', { min: 0, max: .3, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
     <div class="row" style="margin-top:10px"><button class="btn" id="outWin">Åbn rent output-vindue</button></div>
     <p class="note" style="margin-top:10px"><b>NDI via OBS:</b> tilføj en <em>Browser Source</em> med <code>http://localhost:8090/?output</code> (samme opløsning som her) og send den med OBS' NDI-output til grandMA3 eller en mediaserver. Visningen spejler alt du spiller her, via bridgen. Uden bridge: brug output-vinduet og <em>Window Capture</em>.</p>`;
-  S.out.res = S.out.w + 'x' + S.out.h; $('#outCard [data-p="out.res"]').value = S.out.res;
+  S.out.res = RES.some(r => r[0] === S.out.w && r[1] === S.out.h) ? S.out.w + 'x' + S.out.h : 'custom'; $('#outCard [data-p="out.res"]').value = S.out.res;
+  S.out.cw = S.out.w; S.out.ch = S.out.h; $('#outCard [data-p="out.cw"]').value = S.out.w; $('#outCard [data-p="out.ch"]').value = S.out.h;
   $('#bridgeCard').innerHTML = `<h3>Bridge (Art-Net / sACN) <span class="pill ${bridge.status === 'online' ? 'online' : bridge.status === 'forbinder' ? 'wait' : ''}" id="bStat"><i></i><em>${esc(bridge.status)}</em></span></h3>
     <p class="note">Browseren kan ikke selv sende UDP. Start den lille bridge på computeren – den sender til dine fixtures og tager pulten ind.</p>
     <div class="row">${field('Forbind', 'out.bridgeOn', 'toggle')}${field('Bridge-adresse', 'out.bridgeUrl', 'text')}</div>
@@ -568,7 +588,8 @@ function netButtons(){ const n = (bridge.info && bridge.info.nets) || []; return
 document.addEventListener('click', e => { const b = e.target.closest('[data-dest]'); if(!b) return; S.out.dest = b.dataset.dest; save(); sendBridgeConfig(); renderOutput(); toast('Destination: ' + S.out.dest); });
 function bridgeInfoText(){ const i = bridge.info; return i && i.version ? `v${i.version}, ${i.ifaces ? i.ifaces.join(', ') : ''}` : 'ikke forbundet'; }
 bindForm($('#page-output'), (p, v, type) => {
-  if(p === 'out.res'){ const [w, h] = v.split('x').map(Number); S.out.w = w; S.out.h = h; E.resize(w, h); fitStage(); }
+  if(p === 'out.res' && v !== 'custom'){ const [w, h] = v.split('x').map(Number); setResolution(w, h); }
+  if((p === 'out.cw' || p === 'out.ch') && type === 'change'){ setResolution(S.out.cw, S.out.ch); }
   if(p === 'out.cols' || p === 'out.rows'){ if(type === 'change'){ S.out.cols = clamp(S.out.cols | 0, 1, 512); S.out.rows = clamp(S.out.rows | 0, 1, 512); E.setGrid(S.out.cols, S.out.rows); } }
   if(p === 'out.gridPreset' && v){ const [c, r] = v.split('x').map(Number); S.out.cols = c; S.out.rows = r; E.setGrid(c, r); renderOutput(); }
   if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v) releaseLatched(); renderStageBar(); }
@@ -587,6 +608,16 @@ $('#bkLoad').addEventListener('click', () => { try { const o = JSON.parse($('#bk
 let resetArmed = 0;
 $('#bkReset').addEventListener('click', e => { if(performance.now() - resetArmed > 3000){ resetArmed = performance.now(); e.target.textContent = 'Tryk igen for at nulstille'; setTimeout(() => e.target.textContent = 'Nulstil alt', 3000); return; }
   try { localStorage.removeItem('lightpad.v1'); } catch(_){} location.reload(); });
+
+function setResolution(w, h){
+  const max = E.gl.getParameter(E.gl.MAX_TEXTURE_SIZE);
+  w = Math.round(clamp(+w || 1280, 16, Math.min(8192, max))); h = Math.round(clamp(+h || 720, 16, Math.min(8192, max)));
+  S.out.w = w; S.out.h = h; S.out.cw = w; S.out.ch = h; E.resize(w, h); fitStage(); save();
+  // update the fields in place (re-rendering the card would eat what you are typing in the other field)
+  const sel = $('#outCard [data-p="out.res"]'); if(sel) sel.value = RES.some(r => r[0] === w && r[1] === h) ? w + 'x' + h : 'custom';
+  const cw = $('#outCard [data-p="out.cw"]'), chh = $('#outCard [data-p="out.ch"]');
+  if(cw && document.activeElement !== cw) cw.value = w; if(chh && document.activeElement !== chh) chh.value = h;
+}
 
 let outWin = null, outCtx = null;
 function openOutputWindow(){
@@ -716,7 +747,7 @@ function remoteSend(now){
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
   const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2),
-    res: [S.out.w, S.out.h], blackout, bumps, blockView: S.blockView, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text };
+    res: [S.out.w, S.out.h], blackout: blackout || !live, bumps, blockView: S.blockView, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text };
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
   bridge.relay(msg);
@@ -744,7 +775,8 @@ function ndiSend(now){
   const n = R.pixels.length;
   if(!ndiBuf || ndiBuf.length !== n + 6){ ndiBuf = new Uint8Array(n + 6); }
   ndiBuf[0] = 78; ndiBuf[1] = 70; ndiBuf[2] = R.w >> 8; ndiBuf[3] = R.w & 255; ndiBuf[4] = R.h >> 8; ndiBuf[5] = R.h & 255;
-  ndiBuf.set(R.pixels, 6); bridge.sendRaw(ndiBuf);
+  if(live) ndiBuf.set(R.pixels, 6); else { for(let i = 6; i < ndiBuf.length; i += 4){ ndiBuf[i] = 0; ndiBuf[i + 1] = 0; ndiBuf[i + 2] = 0; ndiBuf[i + 3] = 255; } }
+  bridge.sendRaw(ndiBuf);
   if(now - lastNdiStat > 2000){ lastNdiStat = now; bridge.json({ t: 'ndistat' }); }
 }
 
@@ -784,7 +816,7 @@ function modFaders(){
   const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9);
   const f = { ...S.faders }; f[t] = clamp(f[t] * (1 - S.audioMod.depth) + f[t] * S.audioMod.depth * audioEnv + (t === 'master' ? 0 : S.audioMod.depth * audioEnv * .3)); return f;
 }
-let slowSecs = 0, slowWarned = false;
+let slowSecs = 0, slowWarned = false, thumbLit = 0;
 let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
 const t0 = performance.now();
 // Keep rendering when the window is hidden or covered (NDI/DMX must not freeze when you click into another program).
@@ -841,12 +873,14 @@ function step(now){
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
     lastSend = now;
     const level = st.blackout ? 0 : st.faders.master * Math.max(envV, bumps.some(Boolean) ? 1 : 0);
-    const live = S.patch.groups.filter(g => g.enabled).map((g, i) => ({ ...g, pixels: E.groupReaders && E.groupReaders[i] ? E.groupReaders[i].pixels : null }));
-    lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level, live);
+    const grpLive = S.patch.groups.filter(g => g.enabled).map((g, i) => ({ ...g, pixels: live && E.groupReaders && E.groupReaders[i] ? E.groupReaders[i].pixels : new Uint8Array(g.cols * g.rows * 4) }));
+    lastUniverses = buildUniverses(S.patch, E.gridSize, live ? E.gridPixels : new Uint8Array(E.gridPixels.length), palNow, live ? level : 0, grpLive);
     if(bridgeOn && S.out.remote !== 'send' && !OUTPUT_ONLY) bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();
     if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
   }
+  // give the active scene a picture once it has been lit for a moment
+  if(activeScene >= 0 && S.scenes[activeScene] && !S.scenes[activeScene].thumb && envV > .9 && anyDown){ thumbLit = (thumbLit || 0) + dt; if(thumbLit > 1.5){ thumbLit = 0; S.scenes[activeScene].thumb = sceneThumb(); renderScenes(); save(); } } else thumbLit = 0;
   // tempo display
   if(frames % 3 === 0){ $('#bpm').textContent = ts.bpm.toFixed(1); $$('#dots i').forEach((d, i) => d.classList.toggle('on', i === ts.beatInBar && ts.beat < .5)); }
   frames++;
