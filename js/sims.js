@@ -185,7 +185,6 @@ export class ParticleSim {
     gl.uniform1f(u.uSize, 1 + s.faders.size * 10 * (E.H / 720)); gl.uniform1f(u.uCount, Math.round(this.count * (0.15 + s.faders.density * 0.85)));
     gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
     gl.uniform1f(u.uOpacity, opacity); gl.uniform1f(u.uHeat, s.faders.heat);
-    if(gl.getParameter(gl.BLEND) === false){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
     gl.drawArrays(gl.POINTS, 0, this.count);
     gl.bindVertexArray(E.vao);
   }
