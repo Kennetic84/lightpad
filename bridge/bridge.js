@@ -61,7 +61,7 @@ function artPollReply(ip){
 const SACN_PORT = 5568;
 const CID = crypto.randomBytes(16);
 const sacnSeq = new Map();
-function sacnPacket(universe, data, sourceName = 'Lightpad', priority = 100){
+function sacnPacket(universe, data, sourceName = 'Lightpad', priority = 100, terminate = false){
   const slots = 512; const b = Buffer.alloc(126 + slots);
   // Root layer
   b.writeUInt16BE(0x0010, 0); b.writeUInt16BE(0x0000, 2);
@@ -76,7 +76,7 @@ function sacnPacket(universe, data, sourceName = 'Lightpad', priority = 100){
   b[108] = priority;
   b.writeUInt16BE(0, 109);             // sync address
   const s = ((sacnSeq.get(universe) || 0) + 1) & 0xff; sacnSeq.set(universe, s); b[111] = s;
-  b[112] = 0;                          // options
+  b[112] = terminate ? 0x40 : 0;       // options: bit 6 = Stream_Terminated
   b.writeUInt16BE(universe, 113);
   // DMP layer
   b.writeUInt16BE(0x7000 | (b.length - 115), 115);
@@ -141,6 +141,17 @@ function joinSacn(u){
 }
 
 // ─────────────── sending ───────────────
+// When the app goes away: tell receivers we're done, so nothing stays lit.
+// sACN: 3 packets with Stream_Terminated (receivers drop us at once). Art-Net: a black frame.
+function terminateOutput(cfg, universes){
+  const zero = new Uint8Array(512);
+  for(const u of universes){
+    if(cfg.proto === 'sacn'){ const uu = Math.max(1, u); const dest = !cfg.dest || cfg.dest === 'multicast' || cfg.dest === '255.255.255.255' ? sacnMulticast(uu) : cfg.dest;
+      for(let i = 0; i < 3; i++) tx.send(sacnPacket(uu, zero, cfg.sourceName || 'Lightpad', 100, true), SACN_PORT, dest); }
+    else sendUniverse(cfg, u, zero);
+  }
+}
+
 function sendUniverse(cfg, universe, data){
   if(cfg.proto === 'sacn'){
     const u = Math.max(1, universe); // sACN universes start at 1
@@ -215,13 +226,15 @@ server.on('upgrade', (req, sock) => {
   const c = new WsConn(sock); c.cfg = { proto: 'artnet', dest: '255.255.255.255', fps: 40 }; c.frames = 0;
   clients.add(c); log('App forbundet fra', sock.remoteAddress);
   c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`) }));
-  c.onclose = () => { clients.delete(c); log('App afbrudt'); };
+  c.universes = new Set();
+  c.onclose = () => { clients.delete(c); log('App afbrudt'); if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output afsluttet for', c.universes.size, 'univers(er)'); } };
   c.onmessage = (buf, isText) => {
     if(isText){
       let m; try { m = JSON.parse(buf.toString()); } catch(_){ return; }
       if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'config'){
+        if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }
         c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| ind: ${m.input.proto} univers ${m.input.universe}` : '');
         if(m.input){ if(m.input.proto === 'sacn') startSacnRx(Math.max(1, m.input.universe)); else startArtRx(); }
       }
@@ -230,7 +243,7 @@ server.on('upgrade', (req, sock) => {
     // binary DMX frame: 'L''P' u16 count, then [u16 universe][512 bytes] * count
     if(buf.length < 4 || buf[0] !== 76 || buf[1] !== 80) return;
     const n = buf.readUInt16BE(2); let o = 4;
-    for(let i = 0; i < n && o + 514 <= buf.length; i++){ const u = buf.readUInt16BE(o); sendUniverse(c.cfg, u, buf.subarray(o + 2, o + 514)); o += 514; }
+    for(let i = 0; i < n && o + 514 <= buf.length; i++){ const u = buf.readUInt16BE(o); c.universes.add(u); sendUniverse(c.cfg, u, buf.subarray(o + 2, o + 514)); o += 514; }
     c.frames++;
   };
 });

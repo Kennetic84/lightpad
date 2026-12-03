@@ -18,6 +18,7 @@ ok('sACN packet layout (E1.31)', () => {
   assert.equal(b[108], 100); assert.equal(b.readUInt16BE(113), 7); assert.equal(b.readUInt16BE(123), 513);
   const p = parseSacn(b); assert.equal(p.universe, 7); assert.equal(p.data[0], 10); assert.equal(p.data[511], 99);
 });
+ok('sACN stream terminated flag', () => { assert.equal(sacnPacket(1, new Uint8Array(512), 'x', 100, true)[112], 0x40); assert.equal(sacnPacket(1, new Uint8Array(512))[112], 0); });
 ok('sACN multicast address', () => { assert.equal(sacnMulticast(1), '239.255.0.1'); assert.equal(sacnMulticast(300), '239.255.1.44'); });
 
 (async () => {
