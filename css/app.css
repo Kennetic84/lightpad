@@ -289,3 +289,11 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
 .bumps button[data-b="3"]{box-shadow:inset 0 -3px 0 #fff}
 .bumps button.on{background:var(--ink);color:var(--bg)}
 .filebtn{display:inline-flex;align-items:center;cursor:pointer}
+
+/* ?output: render-only view */
+.outonly body{background:#000;overflow:hidden}
+.outonly .top,.outonly .stagebar,.outonly .faders,.outonly .dock,.outonly .hint,.outonly .mk,.outonly .toast{display:none!important}
+.outonly .play{padding:0;height:100vh}
+.outonly .stagewrap{border:0;border-radius:0;background:#000}
+.outonly .stage{box-shadow:none}
+.outonly .stage canvas{cursor:none}

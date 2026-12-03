@@ -98,9 +98,16 @@ Spil på en iPad/tablet, mens PC'en sender lyset:
 2. Åbn `http://<pc-ens-ip>:8090` på tabletten (samme netværk) → **Output** → *Forbind* + *Spil herfra*.
 Fingre, lag, faders, palette og tempo følger med. Kun PC'en sender DMX.
 
-## NDI
+## NDI (grandMA3, mediaservere)
 
-Browseren kan ikke sende NDI direkte. Brug **Output → Åbn rent output-vindue**, fang vinduet i [OBS](https://obsproject.com) (Window Capture) og send med OBS' NDI-plugin (DistroAV). Slå **Vis LED-blokke** til, hvis pulten pixel-mapper, så hver celle sendes som en ensfarvet blok.
+Browseren kan ikke sende NDI selv, men OBS kan:
+1. Kør bridgen og Lightpad som normalt (Forbind slået til).
+2. I [OBS](https://obsproject.com): tilføj en **Browser Source** med `http://localhost:8090/?output` i samme opløsning som Lightpad (fx 1280×720).
+3. Slå NDI-output til i OBS (DistroAV-plugin) og vælg kilden på grandMA3.
+
+`?output` er en ren visning uden knapper, der spejler alt du spiller i hovedvinduet via bridgen (fingre, lag, faders, palette, bump, blackout). Den sender ikke selv DMX. Slå **Vis LED-blokke** til, hvis pulten pixel-mapper, så hver celle er en ensfarvet blok.
+
+Uden bridge: **Output → Åbn rent output-vindue** og brug *Window Capture* i OBS.
 
 ## Filer
 

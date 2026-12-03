@@ -57,8 +57,11 @@ function deepMerge(a, b){
   if(a && typeof a === 'object'){ const o = { ...a }; for(const k in b) o[k] = k in a ? deepMerge(a[k], b[k]) : b[k]; return o; }
   return b === undefined ? a : b;
 }
+// ?output = clean render-only view (for OBS Browser Source → NDI, or a second screen). It mirrors the main window via the bridge.
+const OUTPUT_ONLY = new URLSearchParams(location.search).has('output');
+if(OUTPUT_ONLY){ document.documentElement.classList.add('outonly'); S.out.remote = 'recv'; S.out.bridgeOn = true; S.markers = false; }
 let saveT = 0;
-function save(){ clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('lightpad.v1', JSON.stringify(S)); } catch(_){} }, 300); }
+function save(){ if(OUTPUT_ONLY) return; clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('lightpad.v1', JSON.stringify(S)); } catch(_){} }, 300); }
 
 // ───────────────────────── engine ─────────────────────────
 const canvas = $('#gl');
@@ -108,6 +111,7 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 // ───────────────────────── stage fit ─────────────────────────
 function fitStage(){
   const wrap = $('#stagewrap'), st = $('#stage'); const ar = S.out.w / S.out.h;
+  if(OUTPUT_ONLY){ let w = innerWidth, h = innerWidth / ar; if(h > innerHeight){ h = innerHeight; w = h * ar; } st.style.width = w + 'px'; st.style.height = h + 'px'; touches.aspect = ar; return; }
   const narrow = matchMedia('(max-width:820px)').matches;
   if(narrow){ const w = wrap.clientWidth || innerWidth - 20; wrap.style.height = Math.round(w / ar) + 'px'; st.style.width = w + 'px'; st.style.height = Math.round(w / ar) + 'px'; touches.aspect = ar; return; }
   wrap.style.height = '';
@@ -345,7 +349,7 @@ $('#helpBtn').addEventListener('click', () => { help.hidden = false; $('#helpClo
 $('#helpClose').addEventListener('click', () => { help.hidden = true; try { localStorage.setItem('lightpad.helped', '1'); } catch(_){} });
 help.addEventListener('click', e => { if(e.target === help) $('#helpClose').click(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && !help.hidden) $('#helpClose').click(); });
-try { if(!localStorage.getItem('lightpad.helped')) help.hidden = false; } catch(_){}
+try { if(!localStorage.getItem('lightpad.helped') && !OUTPUT_ONLY) help.hidden = false; } catch(_){}
 $('#fsBtn').addEventListener('click', () => { const d = document; try { if(!d.fullscreenElement) d.documentElement.requestFullscreen(); else d.exitFullscreen(); } catch(_){ toast('Fuld skærm er blokeret her'); } });
 
 // ───────────────────────── COLOUR page ─────────────────────────
@@ -472,7 +476,7 @@ function renderOutput(){
     <div class="row" style="margin-top:10px">${field('Testbillede', 'out.test', 'toggle')}${field('Vis LED-blokke på scenen', 'blockView', 'toggle')}
       ${field('Mellemrum i blokvisning', 'out.gap', 'range', { min: 0, max: .3, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
     <div class="row" style="margin-top:10px"><button class="btn" id="outWin">Åbn rent output-vindue</button></div>
-    <p class="note" style="margin-top:10px">NDI: Åbn output-vinduet, fang det i OBS (Window Capture) og send det med OBS' NDI-output til grandMA3 eller en mediaserver.</p>`;
+    <p class="note" style="margin-top:10px"><b>NDI via OBS:</b> tilføj en <em>Browser Source</em> med <code>http://localhost:8090/?output</code> (samme opløsning som her) og send den med OBS' NDI-output til grandMA3 eller en mediaserver. Visningen spejler alt du spiller her, via bridgen. Uden bridge: brug output-vinduet og <em>Window Capture</em>.</p>`;
   S.out.res = S.out.w + 'x' + S.out.h; $('#outCard [data-p="out.res"]').value = S.out.res;
   $('#bridgeCard').innerHTML = `<h3>Bridge (Art-Net / sACN) <span class="pill ${bridge.status === 'online' ? 'online' : bridge.status === 'forbinder' ? 'wait' : ''}" id="bStat"><i></i><em>${esc(bridge.status)}</em></span></h3>
     <p class="note">Browseren kan ikke selv sende UDP. Start den lille bridge på computeren – den sender til dine fixtures og tager pulten ind.</p>
@@ -618,23 +622,26 @@ bridge.onStatus = (st) => {
   const nb = $('#netBtns'); if(nb) nb.innerHTML = netButtons();
 };
 // ── remote: a tablet plays, the PC renders and outputs ──
-const REMOTE_SLOTS = [0, 1, 2, 3, 4, 5];
+const REMOTE_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 let remoteSeen = 0, lastRelay = 0, lastStateJson = '';
 bridge.onRelay = m => {
   if(S.out.remote !== 'recv') return;
   remoteSeen = performance.now();
   if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; }); }
-  if(m.state){ const st = m.state; Object.assign(S.faders, st.faders); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
+  if(m.state){ const st = m.state; Object.assign(S.faders, st.faders);
+    if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
+    if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout(); if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
     if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx);
     if(st.bpm && Math.abs(st.bpm - tempo.bpm) > .05) tempo.setBpm(st.bpm);
     FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } }
   if(m.sync) tempo.sync();
 };
 function remoteSend(now){
-  if(S.out.remote !== 'send' || bridge.status !== 'online' || now - lastRelay < 16) return;
+  if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
-  const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2) };
+  const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2),
+    res: [S.out.w, S.out.h], blackout, bumps };
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
   bridge.relay(msg);
@@ -703,7 +710,7 @@ function frame(now){
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(),
-    readGrid: bridgeOn || page === 'output' || page === 'patch',
+    readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
   };
   E.render(st);
   drawMarkers();
@@ -713,7 +720,7 @@ function frame(now){
     lastSend = now;
     const level = st.blackout ? 0 : st.faders.master * Math.max(envV, bumps.some(Boolean) ? 1 : 0);
     lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level);
-    if(bridgeOn && S.out.remote !== 'send') bridge.send(lastUniverses);
+    if(bridgeOn && S.out.remote !== 'send' && !OUTPUT_ONLY) bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();
     if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
   }
