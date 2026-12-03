@@ -2,6 +2,8 @@
 
 Et touch-lysinstrument: spil GPU-effekter med fingrene på en touchskærm, og send resultatet som **Art-Net** eller **sACN** direkte til LED-pixels og fixtures – eller som video via OBS/NDI til grandMA3 og mediaservere.
 
+![Lightpad](docs/screenshot.jpg)
+
 Kører i browseren (Chrome/Edge anbefales). Ingen build, ingen npm-pakker. Bridgen kræver kun Node.js.
 
 ## Kom i gang
@@ -40,6 +42,9 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Scener:** Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
 
 ## Effekter (60)
+
+![Alle effekter](docs/effects.jpg)
+
 
 - **Touch:** Glow, Rings, Beams, Horizon, Cross, Spot, Lightning, Chain, Polygon, Orbit, Starburst, Spiral, Tunnel, Magnet, Smoke, Fire, Aurora, Cells, Touch plasma, Comet, Ripple, Lasers, Beam fan, Halo, Warp grid
 - **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 blink pr. beat), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe
