@@ -111,6 +111,8 @@ Browseren kan ikke sende NDI selv, men OBS kan:
 
 Uden bridge: **Output → Åbn rent output-vindue** og brug *Window Capture* i OBS.
 
+Mere: [docs/opsaetning-paa-pult.md](docs/opsaetning-paa-pult.md) – huskeliste til netværk, pixels, merge og pult-kontrol.
+
 ## Filer
 
 ```

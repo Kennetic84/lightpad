@@ -377,6 +377,7 @@ document.addEventListener('keydown', e => {
   if(e.target.matches('input,select,textarea')) return;
   if(e.code === 'Space'){ e.preventDefault(); tempo.tap(); S.tempo.bpm = tempo.bpm; }
   if(e.key === 'b' || e.key === 'B') toggleBlackout();
+  if(e.key === '?'){ help.hidden = false; }
   if(/^[1-8]$/.test(e.key) && S.scenes[+e.key - 1]) recallScene(S.scenes[+e.key - 1]);
 });
 let blackout = false;
