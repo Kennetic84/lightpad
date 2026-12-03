@@ -251,7 +251,7 @@ const thumbs = {};
 function makeThumbs(){
   const pal = S.palette.map(hexToRgb); const arr = new Float32Array(40); const vel = new Float32Array(20);
   [[.28, .4], [.6, .62], [.75, .3]].forEach(([x, y], i) => { arr[i * 4] = x; arr[i * 4 + 1] = y; arr[i * 4 + 2] = 1; arr[i * 4 + 3] = 1; vel[i * 2] = .5; });
-  const st = { time: 3.3, dt: 1 / 60, beat: .12, bar: .3, bpm: 124, beatCount: 7, touchArr: arr, velArr: vel, palette: pal,
+  const st = { time: 3.3, dt: 1 / 60, beat: .03, bar: .3, bpm: 124, beatCount: 7, touchArr: arr, velArr: vel, palette: pal,
     faders: { ...Object.fromEntries(FADERS.map(f => [f.k, f.d])), master: 1 } };
   const ids = EFFECTS.map(e => e.id); let i = 0;
   const step = () => { const t = performance.now(); while(i < ids.length && performance.now() - t < 10){ const id = ids[i++]; try { thumbs[id] = E.thumb(id, st); } catch(_){} }

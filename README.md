@@ -22,6 +22,8 @@ Første gang spørger Windows Firewall om Node må bruge netværket – sig ja t
 
 macOS/Linux: `./start-lightpad.sh`. Flere netkort: `node bridge/bridge.js --iface 2.0.0.10` (IP på lys-netkortet).
 
+**Kiosk (fuld skærm uden browser-ramme):** `chrome --kiosk http://localhost:8090` – eller tryk F11.
+
 Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den – bridgen skriver adresserne ved start.
 
 ## Sider
