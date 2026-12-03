@@ -230,7 +230,7 @@ $('#mediaFile').addEventListener('change', e => {
       // keep a downscaled copy so the image survives a reload
       const k = Math.min(1, 1024 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); loadMediaFrom(c);
-      try { localStorage.setItem('lightpad.media', c.toDataURL('image/jpeg', .85)); } catch(_){}
+      try { localStorage.setItem('lightpad.media', c.toDataURL('image/jpeg', .85)); bridge.relay({ media: 'reload' }); } catch(_){}
       URL.revokeObjectURL(url); toast('Billede indlæst'); };
     img.onerror = () => toast('Kunne ikke læse billedet'); img.src = url;
   }
@@ -679,18 +679,20 @@ bridge.onRelay = m => {
   if(m.state){ const st = m.state; Object.assign(S.faders, st.faders);
     if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
     if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout();
+    if(st.text !== undefined && st.text !== S.text){ S.text = st.text; applyText(); }
     if(OUTPUT_ONLY && st.grid){ S.blockView = st.blockView; S.out.gap = st.gap; if(st.grid[0] !== S.out.cols || st.grid[1] !== S.out.rows){ S.out.cols = st.grid[0]; S.out.rows = st.grid[1]; E.setGrid(S.out.cols, S.out.rows); } } if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
     if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx);
     if(st.bpm && Math.abs(st.bpm - tempo.bpm) > .05) tempo.setBpm(st.bpm);
     FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } }
   if(m.sync) tempo.sync();
+  if(m.media === 'reload'){ try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){} }
 };
 function remoteSend(now){
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
   const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2),
-    res: [S.out.w, S.out.h], blackout, bumps, blockView: S.blockView, grid: [S.out.cols, S.out.rows], gap: S.out.gap };
+    res: [S.out.w, S.out.h], blackout, bumps, blockView: S.blockView, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text };
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
   bridge.relay(msg);
