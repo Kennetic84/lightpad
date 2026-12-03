@@ -120,11 +120,13 @@ function buildFaders(){
   $('#faders').innerHTML = FADERS.map(f => `<div class="fader ${f.k === 'master' ? 'master' : ''}" data-k="${f.k}">
     <span class="val"></span><div class="track" role="slider" aria-label="${f.n}" tabindex="0"><div class="fill"></div><div class="cap"></div></div><label>${f.n}</label></div>`).join('');
   $$('.fader').forEach(el => {
-    const k = el.dataset.k, tr = el.querySelector('.track'); let last = 0;
-    const set = e => { const r = tr.getBoundingClientRect(); S.faders[k] = clamp(1 - (e.clientY - r.top) / r.height); updateFader(k); save(); };
+    const k = el.dataset.k, tr = el.querySelector('.track'); let last = 0, y0 = 0, v0 = 0;
+    // relative drag: touching a fader never makes the level jump (safe for Master in a live show)
     tr.addEventListener('pointerdown', e => { e.preventDefault(); tr.setPointerCapture(e.pointerId);
-      const now = performance.now(); if(now - last < 300){ S.faders[k] = FADERS.find(f => f.k === k).d; updateFader(k); save(); last = 0; return; } last = now; set(e); });
-    tr.addEventListener('pointermove', e => { if(tr.hasPointerCapture(e.pointerId)) set(e); });
+      const now = performance.now(); if(now - last < 300){ S.faders[k] = FADERS.find(f => f.k === k).d; updateFader(k); save(); last = 0; return; }
+      last = now; y0 = e.clientY; v0 = S.faders[k]; });
+    tr.addEventListener('pointermove', e => { if(!tr.hasPointerCapture(e.pointerId)) return; const h = tr.getBoundingClientRect().height;
+      S.faders[k] = clamp(v0 + (y0 - e.clientY) / h); updateFader(k); save(); });
     tr.addEventListener('keydown', e => { const d = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05 }[e.key]; if(d){ e.preventDefault(); S.faders[k] = clamp(S.faders[k] + d); updateFader(k); save(); } });
     updateFader(k);
   });
