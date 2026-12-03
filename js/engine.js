@@ -224,7 +224,7 @@ export class Engine {
   setBlend(mode){
     const gl = this.gl; gl.enable(gl.BLEND);
     if(mode === 'max'){ gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); }
-    else if(mode === 'screen'){ gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE); }
+    else if(mode === 'screen'){ gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); }   // src + dst·(1−src): safe even when the float buffer is above 1
     else if(mode === 'mask'){ gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.DST_COLOR, gl.ZERO); }
     else { gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); }
   }
@@ -264,7 +264,7 @@ export class Engine {
       }
       const P = this.effectProgram(L.fx); if(!P) continue;
       this.target(dest); this.setBlend(L.blend);
-      gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity);
+      gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity); gl.uniform1f(P.u.uClamp, L.blend === 'screen' || L.blend === 'mask' ? 1 : 0);
       if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
       if(P.u.uMedia){ this.updateMedia(); this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2);
         gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }

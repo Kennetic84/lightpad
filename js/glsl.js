@@ -9,7 +9,7 @@ uniform vec2 uV[10];      // velocity per touch (uv/s)
 uniform int uTN;          // number of slots in use
 uniform vec3 uLow, uMid, uHigh;
 uniform float uSize, uHeat, uFlow, uSpeed, uDensity;
-uniform float uOpacity, uSeed;
+uniform float uOpacity, uSeed, uClamp;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -59,7 +59,7 @@ vec3 fx(vec2 uv);
 void main(){
   A = uRes.x / uRes.y;
   T = uTime * (.25 + uSpeed * 1.75);
-  vec3 c = max(fx(vUv), 0.);
+  vec3 c = max(fx(vUv), 0.); if(uClamp > .5) c = min(c, 1.);   // screen/mask need 0..1
   outColor = vec4(c * uOpacity, 1.);
 }
 `;
