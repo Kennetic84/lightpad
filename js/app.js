@@ -58,6 +58,8 @@ function save(){ clearTimeout(saveT); saveT = setTimeout(() => { try { localStor
 
 // ───────────────────────── engine ─────────────────────────
 const canvas = $('#gl');
+// GPU reset (driver crash, sleep): state is saved, so simply reload
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('#loading').classList.remove('off'); $('#loading').innerHTML = '<span>Grafikkortet blev nulstillet – genstarter…</span>'; setTimeout(() => location.reload(), 1200); });
 let E;
 try { E = new Engine(canvas); }
 catch(err){ $('#loading').innerHTML = `<span>${esc(err.message)}</span>`; throw err; }
@@ -436,7 +438,7 @@ function renderInput(){
     <div class="row" style="margin-top:10px"><button class="btn" id="micBtn">${audio.ok ? 'Stop mikrofon' : 'Start mikrofon'}</button></div>
     <div class="meter"><i id="micLvl"></i></div>
     <p class="note" style="margin-top:10px">Mikrofonen virker når Lightpad kører fra bridgen (localhost) eller https – ikke i alle forhåndsvisninger.</p>`;
-  $('#chtable').innerHTML = `<tr><th>Kanal</th><th>Funktion</th><th>Værdi</th><th></th></tr>` + CONTROL_CHANNELS.map((c, i) =>
+  $('#chtable').innerHTML = `<tr><th>Adresse</th><th>Kanal og funktion</th><th>Værdi</th><th></th></tr>` + CONTROL_CHANNELS.map((c, i) =>
     `<tr><td>${S.input.address + i}</td><td>${c.ch}. ${esc(c.name)}</td><td class="n" data-cv="${i}">${deskVals[i]}</td><td><div class="bar"><i data-cb="${i}" style="width:${deskVals[i] / 2.55}%"></i></div></td></tr>`).join('');
   $('#micBtn').onclick = async () => { try { if(audio.ok) audio.stop(); else { await audio.start(); S.tempo.source = 'lyd'; save(); } } catch(err){ toast('Mikrofon ikke tilladt her'); } renderInput(); };
 }
@@ -570,6 +572,9 @@ E.warmup(wanted, (p, eng) => {
 if(S.out.bridgeOn) connectBridge(); else bridge.onStatus('off');
 const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input'].includes(h0)) showPage(h0);
 requestAnimationFrame(frame);
+// keep the screen awake while playing (where allowed)
+let wake = null; const askWake = async () => { try { if('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(_){} };
+document.addEventListener('pointerdown', askWake, { once: true }); document.addEventListener('visibilitychange', askWake);
 // offline cache when served from GitHub Pages or the bridge (not inside sandboxed previews)
 try { if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(_){}
 
