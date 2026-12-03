@@ -413,6 +413,7 @@ export class Engine {
     gl.uniform1f(u.uBeat, s.beat); gl.uniform1f(u.uBar, s.bar); gl.uniform1f(u.uBpm, s.bpm); gl.uniform1f(u.uBeatCount, s.beatCount);
     if(u.uT) gl.uniform4fv(u.uT, s._ta || s.touchArr);
     if(u.uV) gl.uniform2fv(u.uV, s.velArr);
+    if(u.uR && s.relArr) gl.uniform2fv(u.uR, s.relArr);
     gl.uniform1i(u.uTN, 10);
     gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
     const f = s.faders;

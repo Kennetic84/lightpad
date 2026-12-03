@@ -30,6 +30,12 @@ vec2 ctr(){ return anyTouch() > .01 ? tcenter() : vec2(A * .5, .5); }
 float beats(){ return uBeatCount + uBeat; }
 `;
 
+// Two-shot: one look while you hold, another that fires when you let go
+const TS = `
+bool tsActive(int i){ return (uR[i].x < 0. && uT[i].z > .01) || (uR[i].x >= 0. && uR[i].x < 1.8); }
+float polyD(vec2 p, float n){ float a = atan(p.x, p.y) + PI; float r = TAU / n; return cos(floor(.5 + a / r) * r - a) * length(p); }
+`;
+
 export const EFFECTS = [
   // ───────────── TOUCH ─────────────
   { id: 'glow', name: 'Glow', cat: 'touch', src: `
@@ -552,6 +558,75 @@ vec3 fx(vec2 uv){ float N = 10. + floor(uDensity * 50.); vec2 p = asp(uv) * N; v
   float v = .5 + .5 * wv; v = v * (.6 + .4 * kick(3.));
   float r = length(p - g); float rad = v * (.25 + uSize * .45);
   return pal(v) * ss(rad, rad - .08, r) * 1.4; }` },
+// ───────────── TWO-SHOT (hold builds, release fires) ─────────────
+  { id: 'nova', name: 'Nova', cat: 'twoshot', twoshot: true, knobs: { size: 'Størrelse', flow: 'Stråler', density: 'Gnister' }, src: TS + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(!tsActive(i)) continue; vec2 q = tp(i); vec2 d = p - q; float r = length(d); float a = atan(d.y, d.x);
+    float charge = clamp(uR[i].y / 2., 0., 1.);                       // builds over 2 s of holding
+    float R = .05 + uSize * .5;
+    if(uR[i].x < 0.){                                                  // HOLD: a core that tightens and burns hotter, rays pulled inward
+      float core = exp(-r * r / pow(.02 + (1. - charge) * .06, 2.));
+      float rays = pow(abs(cos(a * (6. + floor(uFlow * 14.)) + uTime * 2.)), 30.) * exp(-r * (6. - charge * 3.)) * charge;
+      float ring = exp(-abs(r - R * (1. - charge * .8)) * 60.) * .6;
+      c += pal(.5 + .5 * charge) * (core * (1. + charge * 2.) + rays + ring); }
+    else {                                                             // RELEASE: shock shell flies out, sparks scatter, then fades
+      float t = uR[i].x; float pw = .4 + .6 * charge; float shell = R * 2. * pw * (1. - exp(-t * 3.)) * 2.;
+      float fade = exp(-t * 2.2);
+      float sh = exp(-abs(r - shell) * (40. - uSize * 25.)) * fade * pw * 2.;
+      float N = 20. + floor(uDensity * 80.); float sec = floor((a + PI) / TAU * N);
+      float sp = step(.5, h11(sec + float(i) * 7.)) * exp(-abs(r - shell * (.6 + .5 * h11(sec))) * 90.) * fade;
+      float flash = exp(-t * 10.) * exp(-r * 3.) * pw;
+      c += pal(1. - t * .4) * (sh + sp * 1.5) + pal(1.) * flash * 2.; } }
+  return c; }` },
+
+  { id: 'riser', name: 'Løft', cat: 'twoshot', twoshot: true, knobs: { size: 'Bredde', flow: 'Flimmer', density: 'Søjler' }, src: TS + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float N = 4. + floor(uDensity * 28.);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(!tsActive(i)) continue; vec2 q = tp(i);
+    float charge = clamp(uR[i].y / 3., 0., 1.); float w = .1 + uSize * .9;
+    float dx = abs(p.x - q.x); float zone = ss(w, w * .3, dx);
+    float col = floor(p.x * N); float jit = .8 + .2 * h11(col + floor(uTime * 20.) * uFlow);
+    if(uR[i].x < 0.){                                                  // HOLD: columns climb from the floor as long as you hold
+      float h = charge * (.6 + .4 * h11(col)) * jit; float top = ss(h, h - .02, uv.y);
+      float lane = step(.15, fract(p.x * N)); float tip = exp(-abs(uv.y - h) * 60.);
+      c += pal(uv.y * .8 + .2) * (top * .6 + tip * 1.5) * lane * zone; }
+    else {                                                             // RELEASE: the drop – full flash, then sparks rain down
+      float t = uR[i].x; float flash = exp(-t * 6.) * (.4 + .6 * charge);
+      float fall = fract(h11(col) + t * (.8 + h11(col + 3.)) );
+      float spark = exp(-abs(uv.y - (1. - fall * 1.4)) * 50.) * step(.5, h11(col + 9.)) * exp(-t * 1.6) * step(.15, fract(p.x * N));
+      c += pal(1.) * flash * zone * 2.2 + pal(.9) * spark * zone * (1.2 + charge) * 1.6; } }
+  return c; }` },
+
+  { id: 'storm', name: 'Tordenslag', cat: 'twoshot', twoshot: true, knobs: { size: 'Tykkelse', flow: 'Forgrening', density: 'Gnister' }, src: TS + `
+float bolt(vec2 p, vec2 a, vec2 b, float seed, float w){ vec2 ab = b - a; float L = length(ab); vec2 n = vec2(-ab.y, ab.x) / max(L, 1e-4);
+  float hr = dot(p - a, ab) / max(L * L, 1e-5); float h = clamp(hr, 0., 1.);
+  float off = (fbm(vec2(h * 8., seed)) - .5) * L * .35 * sin(h * PI) + (noise(vec2(h * 40., seed)) - .5) * L * .04;
+  float d = abs(dot(p - a, n) - off) + max(0., abs(hr - .5) - .5) * L;   // distance to the segment, not the endless line
+  float g = w / (d + w); return (g * g * 2. + exp(-d / (w * 8.)) * .25) * ss(.02, 0., max(0., abs(hr - .5) - .5)); }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(!tsActive(i)) continue; vec2 q = tp(i); float r = length(p - q);
+    float charge = clamp(uR[i].y / 1.5, 0., 1.); float w = .002 + uSize * .01;
+    if(uR[i].x < 0.){                                                  // HOLD: crackling arcs around the finger, more as it charges
+      float t = floor(uTime * 18.); float arcs = 0.;
+      for(int k = 0; k < 6; k++){ if(float(k) >= 1. + charge * (2. + uDensity * 3.)) break; float a = h11(t + float(k) * 3.1) * TAU;
+        vec2 e = q + vec2(cos(a), sin(a)) * (.05 + charge * .15 + uSize * .1); arcs += bolt(p, q, e, t + float(k) * 5., w * .7); }
+      c += pal(.8) * arcs * .6 + pal(1.) * exp(-r * 25.) * (.5 + charge); }
+    else {                                                             // RELEASE: a strike from the top down to where you let go, plus flash
+      float t = uR[i].x; float seed = floor(uR[i].y * 10.) + float(i) * 13.;
+      float flick = step(.35, fract(t * 9.)) * step(t, .45) + step(.45, t) ;
+      float b = bolt(p, vec2(q.x + (h11(seed) - .5) * .4, 1.05), q, seed, w * 2.) * flick;
+      float br = 0.; for(int k = 0; k < 3; k++){ if(float(k) >= uFlow * 3.) break; float hh = .3 + .5 * h11(seed + float(k));
+        vec2 s0 = mix(vec2(q.x, 1.), q, hh); br += bolt(p, s0, s0 + vec2((h11(seed + float(k) * 2.) - .5) * .4, -.25), seed + float(k) * 9., w); }
+      float fade = exp(-t * 2.5); float flash = exp(-t * 12.) * .5;
+      c += (pal(1.) * (b + br * .6) * 1.6 + pal(.6) * exp(-r * 6.) * 1.2) * fade + pal(.9) * flash; } }
+  return c; }` },
+
+  { id: 'shapes', name: 'Former', cat: 'touch', knobs: { size: 'Størrelse', flow: 'Rotation', density: 'Hjørner' }, src: TS + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float n = 3. + floor(uDensity * 5.);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; vec2 d = (p - tp(i)) * rot(uTime * (uFlow - .5) * 3. + float(i));
+    float R = (.05 + uSize * .3) * (1. + .15 * kick(5.)); float pd = polyD(d, n);
+    float edge = exp(-abs(pd - R) * 70.); float fill = ss(R, R * .7, pd) * .35; float inner = exp(-abs(pd - R * .55) * 90.) * .6;
+    c += pal(.4 + .6 * float(i) / 5.) * (edge * 1.4 + fill + inner) * am; }
+  return c; }` },
 ];
 
 export const SIMS = [
@@ -566,6 +641,7 @@ export const CATS = [
   { id: 'wash', name: 'Wash' },
   { id: 'media', name: 'Billede' },
   { id: 'techno', name: 'Techno' },
+  { id: 'twoshot', name: 'Two-shot' },
   { id: 'sim', name: 'Sim' },
 ];
 

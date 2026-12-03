@@ -171,6 +171,7 @@ function updateFader(k){
 
 // ───────────────────────── layers ─────────────────────────
 const SELFRUN = new Set(EFFECTS.filter(e => e.selfrun).map(e => e.id));
+const TWOSHOT = new Set(EFFECTS.filter(e => e.twoshot).map(e => e.id));
 // faders take the selected layer's own names where the effect defines them (fx Techno: "Dybde" instead of Density)
 function updateFaderLabels(){
   const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
@@ -271,7 +272,8 @@ const thumbs = {};
 function makeThumbs(){
   const pal = S.palette.map(hexToRgb); const arr = new Float32Array(40); const vel = new Float32Array(20);
   [[.28, .4], [.6, .62], [.75, .3]].forEach(([x, y], i) => { arr[i * 4] = x; arr[i * 4 + 1] = y; arr[i * 4 + 2] = 1; arr[i * 4 + 3] = 1; vel[i * 2] = .5; });
-  const st = { time: 3.3, dt: 1 / 60, beat: .03, bar: .3, bpm: 124, beatCount: 7, touchArr: arr, velArr: vel, palette: pal,
+  const rel = new Float32Array(20); for(let i = 0; i < 10; i++){ rel[i * 2] = i === 1 ? .35 : -1; rel[i * 2 + 1] = 1.5; }
+  const st = { relArr: rel, time: 3.3, dt: 1 / 60, beat: .03, bar: .3, bpm: 124, beatCount: 7, touchArr: arr, velArr: vel, palette: pal,
     faders: { ...Object.fromEntries(FADERS.map(f => [f.k, f.d])), master: 1 } };
   const ids = EFFECTS.map(e => e.id); let i = 0;
   const step = () => { const t = performance.now(); while(i < ids.length && performance.now() - t < 10){ const id = ids[i++]; try { thumbs[id] = E.thumb(id, st); } catch(_){} }
@@ -869,7 +871,9 @@ function step(now){
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up
   // self-running (Techno) layers light the stage without fingers
-  const selfRun = S.layers.some(l => l.on && l.fx && !l.hold && l.opacity > .01 && SELFRUN.has(l.fx));
+  const selfRun = S.layers.some(l => l.on && l.fx && !l.hold && l.opacity > .01 && SELFRUN.has(l.fx))
+    // a two-shot layer keeps the stage open for its release burst after the finger is gone
+    || (S.layers.some(l => l.on && l.fx && TWOSHOT.has(l.fx)) && touches.slots.some((sl, i) => !sl.down && touches.rel[i * 2] >= 0 && touches.rel[i * 2] < 1.8));
   const target = (anyDown || selfRun || S.latch || (S.input.enabled && deskLatch)) ? 1 : 0;
   const rate = target > envV ? dt / Math.max(.001, S.out.fadeIn / 1000) : dt / Math.max(.001, S.out.fadeOut / 1000);
   if(target > envV) envV = Math.min(1, envV + rate); else if(target < envV) envV = Math.max(0, envV - rate);
@@ -884,7 +888,7 @@ function step(now){
   const bridgeOn = bridge.status === 'online';
   const st = {
     time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
-    touchArr: touches.arr, touchLocal: maskTouches(false), touchRemote: maskTouches(true), velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
+    touchArr: touches.arr, relArr: touches.rel, touchLocal: maskTouches(false), touchRemote: maskTouches(true), velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),

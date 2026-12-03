@@ -6,6 +6,7 @@ uniform vec2 uRes;
 uniform float uTime, uBeat, uBar, uBpm, uBeatCount;
 uniform vec4 uT[10];      // x, y (0..1, y up), amount 0..1, age seconds
 uniform vec2 uV[10];      // velocity per touch (uv/s)
+uniform vec2 uR[10];      // two-shot: x = seconds since release (-1 while held), y = hold length
 uniform int uTN;          // number of slots in use
 uniform vec3 uLow, uMid, uHigh;
 uniform float uSize, uHeat, uFlow, uSpeed, uDensity;

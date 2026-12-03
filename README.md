@@ -49,7 +49,7 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 - **Loop:** Tryk *Loop*, spil i 1–16 beats (tryk på længden for at skifte), og bevægelsen afspilles i takt, mens du spiller ovenpå. Tryk igen for at stoppe.
 - **Scener:** knapperne får et lille billede af scenen. 8 færdige scener er med fra start (Varm glød, Is-regn, Neon puls, Lava, Nordlys, Techno, Kaleido, Partikler). Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
 
-## Effekter (80)
+## Effekter (84)
 
 ![Alle effekter](docs/effects.jpg)
 
@@ -62,6 +62,8 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 ![Techno-banken i bredformat](docs/techno.jpg)
 
 - **Techno (kører af sig selv på beatet – ingen fingre nødvendige):** Tunnel, Cirkel-bølger, Blobs, Laser-scan, Glitch-blokke, Puls-gitter, Bølge-barer, Truchet, Speed-linjer, Hex-puls, Prik-bølge. Faderne skifter navn efter effekten (fx *Dybde*, *Kilder*, *Linjer*). Rører du scenen, flytter du midten.
+- **Two-shot (ét look mens du holder, et andet når du slipper):** Nova (kernen lades op → chokbølge og gnister), Løft (søjler stiger → drop med flash og gnistregn), Tordenslag (knitrende buer → lynnedslag oppefra). Jo længere du holder, jo kraftigere udløsning.
+- **Former:** én form pr. finger (3–8 hjørner), der drejer og pulserer på beatet.
 - **Sim:** Fluid (rigtig væske-simulering), Particles (65.000 GPU-partikler)
 
 Ny effekt: tilføj et objekt i `js/effects.js` med en GLSL-funktion `vec3 fx(vec2 uv)`. Hjælpere: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `tcenter()`, `kick(k)`, `noise`, `fbm`, `T` (tid), `A` (aspect).

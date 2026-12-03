@@ -14,7 +14,7 @@ export function foldPoint(mode, x, y, aspect){
 export class Touches {
   constructor(el){
     this.el = el; this.slots = Array.from({ length: 10 }, () => ({ id: null, x: .5, y: .5, rx: .5, ry: .5, vx: 0, vy: 0, down: false, amt: 0, t0: 0, lt: 0 }));
-    this.arr = new Float32Array(40); this.vel = new Float32Array(20); this.downArr = new Array(10).fill(false);
+    this.arr = new Float32Array(40); this.vel = new Float32Array(20); this.rel = new Float32Array(20).fill(99); this.downArr = new Array(10).fill(false);
     this.mirror = 0; this.aspect = 16 / 9; this.attack = 0.05; this.release = 0.6; this.listeners = [];
     const opt = { passive: false };
     el.addEventListener('pointerdown', e => this.down(e), opt);
@@ -39,9 +39,9 @@ export class Touches {
     s.vx = s.vx * .6 + ((x - s.rx) / dt) * .4; s.vy = s.vy * .6 + ((y - s.ry) / dt) * .4;
     s.rx = x; s.ry = y; s.lt = t;
   }
-  up(e){ const s = this.slots.find(s => s.id === e.pointerId && s.down); if(!s) return; s.down = false; s.id = null; this.listeners.forEach(f => f('up', s)); }
+  up(e){ const s = this.slots.find(s => s.id === e.pointerId && s.down); if(!s) return; s.down = false; s.id = null; s.tUp = performance.now() / 1000; this.listeners.forEach(f => f('up', s)); }
   // external/simulated touches (desk triggers, demo)
-  inject(i, x, y, down){ const s = this.slots[i]; s.rx = x; s.ry = y; if(down && !s.down) s.t0 = performance.now() / 1000; s.down = down; }
+  inject(i, x, y, down){ const s = this.slots[i]; s.rx = x; s.ry = y; const t = performance.now() / 1000; if(down && !s.down) s.t0 = t; if(!down && s.down) s.tUp = t; s.down = down; }
   update(dt){
     const t = performance.now() / 1000; let anyDown = 0, maxAmt = 0;
     this.slots.forEach((s, i) => {
@@ -52,6 +52,10 @@ export class Touches {
       const [fx, fy] = foldPoint(this.mirror, s.rx, s.ry, this.aspect); s.x = fx; s.y = fy;
       this.arr[i * 4] = fx; this.arr[i * 4 + 1] = fy; this.arr[i * 4 + 2] = s.amt; this.arr[i * 4 + 3] = t - s.t0;
       this.vel[i * 2] = s.vx; this.vel[i * 2 + 1] = s.vy; this.downArr[i] = s.down;
+      if(s.prevDown && !s.down && !(s.tUp > s.t0)) s.tUp = t;   // catches every way a finger can end (pointer, remote, loop)
+      s.prevDown = s.down;
+      // two-shot timing: x = seconds since release (-1 while held), y = how long it was / has been held
+      if(s.down){ this.rel[i * 2] = -1; this.rel[i * 2 + 1] = t - s.t0; } else if(s.tUp){ this.rel[i * 2] = t - s.tUp; this.rel[i * 2 + 1] = s.tUp - s.t0; }
       if(s.down) anyDown = 1; maxAmt = Math.max(maxAmt, s.amt);
     });
     return { anyDown, maxAmt };
