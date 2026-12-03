@@ -1,0 +1,9 @@
+{
+  "name": "lightpad",
+  "version": "0.1.0",
+  "description": "Touch light instrument: play GPU effects with your fingers, output Art-Net / sACN",
+  "private": true,
+  "scripts": { "start": "node bridge/bridge.js", "test": "node tests/run.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

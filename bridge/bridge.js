@@ -106,9 +106,12 @@ function broadcastFor(ip){
 }
 
 // ─────────────── UDP sockets ───────────────
-const tx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-tx.bind(0, IFACE || undefined, () => { tx.setBroadcast(true); try { tx.setMulticastTTL(8); if(IFACE) tx.setMulticastInterface(IFACE); } catch(_){} });
-tx.on('error', e => log('UDP send fejl:', e.message));
+let tx = null;
+function startTx(){
+  tx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  tx.bind(0, IFACE || undefined, () => { tx.setBroadcast(true); try { tx.setMulticastTTL(8); if(IFACE) tx.setMulticastInterface(IFACE); } catch(_){} });
+  tx.on('error', e => log('UDP send fejl:', e.message));
+}
 
 let artRx = null, sacnRx = null, sacnJoined = null;
 const inputListeners = new Set();
@@ -238,6 +241,8 @@ inputListeners.add((proto, universe, data) => {
     const out = Buffer.alloc(2 + 512); out.writeUInt16BE(inp.universe, 0); data.copy(out, 2); c.send(out); }
 });
 
+function main(){
+startTx();
 setInterval(() => { for(const c of clients){ if(c.frames){ if(!QUIET) process.stdout.write(`\r${c.frames} frames/5s sendt (${c.cfg.proto})   `); c.frames = 0; } } }, 5000);
 
 server.listen(PORT, BIND, () => {
@@ -247,5 +252,7 @@ server.listen(PORT, BIND, () => {
   console.log(`  Stop:  Ctrl+C\n`);
 });
 server.on('error', e => { console.error('Kunne ikke starte:', e.message); process.exit(1); });
+}
+if(require.main === module) main();
 
 module.exports = { artDmx, parseArtDmx, sacnPacket, parseSacn, sacnMulticast };

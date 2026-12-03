@@ -211,3 +211,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:
   .fxgrid{max-height:none}
   .wrap{overflow:visible}
 }
+
+/* thumbnails + finger markers */
+.fx.th{background-size:cover;background-position:center;height:64px;border-color:#000}
+.fx.th span{text-shadow:0 1px 2px #000,0 0 8px #000}
+.fx.th::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,#000c,#0000 70%);pointer-events:none}
+.fx span{position:relative;z-index:1}
+.fx em{z-index:1}
+.fx.th.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.mk{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:2px solid #ffffffb0;box-shadow:0 0 0 1px #0006,inset 0 0 0 1px #0006;pointer-events:none;opacity:0;transition:opacity .12s}
+.mk.lt{border-style:dashed}

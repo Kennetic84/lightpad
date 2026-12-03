@@ -1,0 +1,87 @@
+# Lightpad
+
+Et touch-lysinstrument: spil GPU-effekter med fingrene på en touchskærm, og send resultatet som **Art-Net** eller **sACN** direkte til LED-pixels og fixtures – eller som video via OBS/NDI til grandMA3 og mediaservere.
+
+Kører i browseren (Chrome/Edge anbefales). Ingen build, ingen npm-pakker. Bridgen kræver kun Node.js.
+
+## Kom i gang
+
+**Kun at spille (ingen DMX):** åbn `index.html` via en webserver – fx GitHub Pages – eller kør bridgen (nedenfor) og gå til `http://localhost:8090`.
+
+**Med Art-Net / sACN (Windows):**
+1. Installer [Node.js](https://nodejs.org) (LTS).
+2. Dobbeltklik `start-lightpad.bat`. Browseren åbner `http://localhost:8090`.
+3. Gå til **Output** → slå **Forbind** til. Vælg Art-Net eller sACN og destination.
+4. Gå til **Patch** → sæt start-univers/-adresse for LED-pixels og evt. de tre farvefixtures (HIGH/MID/LOW).
+
+macOS/Linux: `./start-lightpad.sh`. Flere netkort: `node bridge/bridge.js --iface 2.0.0.10` (IP på lys-netkortet).
+
+Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den – bridgen skriver adresserne ved start.
+
+## Sider
+
+| Side | Hvad |
+|---|---|
+| **Spil** | Scenen (rør for lys), 7 faders, 6 lag, effektbibliotek, spejl/kaleido, latch, 8 scener |
+| **Farve** | 20 paletter + egne. Alt farves af LOW / MID / HIGH, så paletteskift farver hele biblioteket |
+| **Patch** | LED-pixel-patch (rækkefølge RGB/GRB/RGBW…, slange/rækker/kolonner, gamma) + 3 farvefixtures (RGB, RGBW, RGBA, CMY, 16-bit, Dim+RGB …) + DMX-monitor |
+| **Output** | Opløsning, LED-grid (kolonner × rækker), LED-preview, testbillede, output-vindue til OBS/NDI, bridge-forbindelse, fade-tider |
+| **Input** | Kontrol fra pult (14 kanaler) og tempo-kilde: tap, pult eller mikrofon |
+
+## Spil
+
+- **Faders:** Master, Size, Heat (skubber mod HIGH-farven), Trails, Flow, Speed, Density. Dobbelttryk = standardværdi.
+- **Lag:** Op til 6 lag oven på hinanden. Tryk på et lag for at vælge det, og tryk på en effekt for at lægge den i. ADD/SCREEN/MAX/MASK-blending. **HOLD** = laget vises kun mens en finger rører (to-skud-effekter). Dobbelttryk på navnet rydder laget.
+- **Sikkerhed:** Uden fingre fader output til sort (fade-tider under Output). **Latch** holder lyset tændt efter slip. **Blackout** (tast `B`).
+- **Tempo:** Tap (eller mellemrum), Sync, ½, ×2, nudge ‹ ›. Effekter i *Beat*-kategorien er låst til tempoet.
+- **Scener:** Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
+
+## Effekter (46)
+
+- **Touch:** Glow, Rings, Beams, Horizon, Cross, Spot, Lightning, Chain, Polygon, Orbit, Starburst, Spiral, Tunnel, Magnet, Smoke, Fire, Aurora, Cells, Touch plasma, Comet
+- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 blink pr. beat), EQ bars, Ping-pong
+- **Pixel:** Sparkle, Rain, Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk
+- **Wash:** Gradient, Waves, Liquid, Kaleido plasma, Clouds, Prism, Solid, Split
+- **Sim:** Fluid (rigtig væske-simulering), Particles (65.000 GPU-partikler)
+
+Ny effekt: tilføj et objekt i `js/effects.js` med en GLSL-funktion `vec3 fx(vec2 uv)`. Hjælpere: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `tcenter()`, `kick(k)`, `noise`, `fbm`, `T` (tid), `A` (aspect).
+
+## Kontrol fra pult (14 kanaler)
+
+Slå til under **Input**, vælg protokol, univers og startadresse. Patch en 14-kanals generisk fixture på pulten.
+
+| Kanal | Funktion |
+|---|---|
+| 1 | Master |
+| 2 | Effekt på lag 1 (0–255 fordelt over biblioteket) |
+| 3 | Palette |
+| 4–9 | Size, Heat, Trails, Flow, Speed, Density |
+| 10 | Spejl: 0–50 fra, 51–101 sider, 102–152 top/bund, 153–203 quad, 204–255 kaleido |
+| 11 | BPM = værdi + 60 (når tempo-kilde er *Pult*) |
+| 12 | Tempo-sync (stigende flanke over 127) |
+| 13 | Latch – output uden touch (> 127) |
+| 14 | Blackout (> 127) |
+
+**Prioritet:** *Touch først* = pulten ændrer kun en værdi, når kanalen ændrer sig (LTP). *Pult først* = pulten låser værdierne.
+
+## NDI
+
+Browseren kan ikke sende NDI direkte. Brug **Output → Åbn rent output-vindue**, fang vinduet i [OBS](https://obsproject.com) (Window Capture) og send med OBS' NDI-plugin (DistroAV). Slå **Vis LED-blokke** til, hvis pulten pixel-mapper, så hver celle sendes som en ensfarvet blok.
+
+## Filer
+
+```
+index.html, css/app.css      UI
+js/engine.js                 WebGL2: lag, trails, spejl, grid-sampling
+js/effects.js, js/glsl.js    effektbibliotek + fælles shader-kode
+js/sims.js                   fluid + partikler
+js/dmx.js                    pixel-/fixture-patch → DMX-universer, kontrol-fixture
+js/touch.js, js/tempo.js     multitouch, tempo, mikrofon-beat
+bridge/bridge.js             Node: webserver + WebSocket + Art-Net/sACN ind og ud (ingen afhængigheder)
+tests/                       test af DMX-pakker (node tests/run.js)
+```
+
+## Krav
+
+- Browser med WebGL2 (Chrome, Edge, Firefox, Safari 15+). Fluid/Particles kræver float-render targets (alle nyere GPU'er).
+- Node.js 18+ til bridgen.

@@ -251,6 +251,21 @@ export class Engine {
     this.draw();
   }
 
+  // render a single effect into a small image (for the effect browser)
+  thumb(id, s, w = 160, h = 90){
+    const P = this.effectProgram(id); if(!P) return null;
+    const gl = this.gl; const t = this.makeTarget(w, h, false);
+    gl.bindVertexArray(this.vao); this.target(t); gl.disable(gl.BLEND);
+    const W = this.W, H = this.H; this.W = w; this.H = h;
+    gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, 1); this.draw();
+    this.W = W; this.H = H;
+    const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    this.freeTarget(t);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); const img = x.createImageData(w, h);
+    for(let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    x.putImageData(img, 0, 0); return c.toDataURL('image/jpeg', .8);
+  }
+
   setCommon(u, s){
     const gl = this.gl;
     gl.uniform2f(u.uRes, this.W, this.H);

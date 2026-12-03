@@ -23,7 +23,7 @@ const DEFAULT = () => ({
   layers: [{ ...emptyLayer(), fx: 'glow' }, { ...emptyLayer(), fx: 'rings', opacity: .6 }, emptyLayer(), emptyLayer(), emptyLayer(), emptyLayer()],
   sel: 0,
   faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
-  mirror: 0, latch: false, blockView: false,
+  mirror: 0, latch: false, blockView: false, markers: true,
   palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [],
   scenes: Array(8).fill(null),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
@@ -72,6 +72,7 @@ function setPalette(hexes, idx){
   S.palette = hexes.slice(); if(idx !== undefined) S.palIdx = idx;
   palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = S.palFade > 0 ? 0 : 1;
   updateAccent(); save(); renderColour();
+  clearTimeout(setPalette.t); setPalette.t = setTimeout(() => { if(thumbs._pal && thumbs._pal !== S.palette.join()) makeThumbs(); }, 1500);
 }
 function updateAccent(){
   const [l, m, h] = S.palette; const r = document.documentElement.style;
@@ -173,7 +174,7 @@ $('#cats').addEventListener('click', e => { const b = e.target.closest('button')
 function renderFxGrid(){
   const cur = S.layers[S.sel].fx;
   const list = allEffects().filter(e => S.cat === 'all' || e.cat === S.cat);
-  $('#fxgrid').innerHTML = list.map(e => `<button class="fx ${e.id === cur ? 'on' : ''} ${E.errors[e.id] ? 'err' : ''}" data-id="${e.id}" data-cat="${e.cat}">${esc(e.name)}${e.flash ? '<em>HOLD</em>' : ''}</button>`).join('');
+  $('#fxgrid').innerHTML = list.map(e => `<button class="fx ${e.id === cur ? 'on' : ''} ${E.errors[e.id] ? 'err' : ''} ${thumbs[e.id] ? 'th' : ''}" data-id="${e.id}" data-cat="${e.cat}" style="${thumbs[e.id] ? `background-image:url(${thumbs[e.id]})` : ''}"><span>${esc(e.name)}</span>${e.flash ? '<em>HOLD</em>' : ''}</button>`).join('');
 }
 $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx'); if(!b) return;
   const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === b.dataset.id);
@@ -181,6 +182,18 @@ $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx');
   L.fx = fx.id; L.hold = !!fx.flash;
   if(E.errors[fx.id]) toast('Effekten kan ikke køre på denne enhed');
   renderLayers(); renderFxGrid(); save(); });
+
+const thumbs = {};
+function makeThumbs(){
+  const pal = S.palette.map(hexToRgb); const arr = new Float32Array(40); const vel = new Float32Array(20);
+  [[.28, .4], [.6, .62], [.75, .3]].forEach(([x, y], i) => { arr[i * 4] = x; arr[i * 4 + 1] = y; arr[i * 4 + 2] = 1; arr[i * 4 + 3] = 1; vel[i * 2] = .5; });
+  const st = { time: 3.3, dt: 1 / 60, beat: .12, bar: .3, bpm: 124, beatCount: 7, touchArr: arr, velArr: vel, palette: pal,
+    faders: { ...Object.fromEntries(FADERS.map(f => [f.k, f.d])), master: 1 } };
+  const ids = EFFECTS.map(e => e.id); let i = 0;
+  const step = () => { const t = performance.now(); while(i < ids.length && performance.now() - t < 10){ const id = ids[i++]; try { thumbs[id] = E.thumb(id, st); } catch(_){} }
+    if(i < ids.length) setTimeout(step, 16); else { thumbs._pal = S.palette.join(); renderFxGrid(); } };
+  step();
+}
 
 // ───────────────────────── stage bar ─────────────────────────
 function renderStageBar(){
@@ -197,7 +210,7 @@ touches.listeners.push((type, s) => {
 });
 
 // scenes
-let saving = false;
+let saving = false, faderFrom = null, faderTo = null, faderT = 1;
 function renderScenes(){
   $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''}" style="${sc ? `--sc:${sc.palette[1]}` : ''}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Vælg' : 'Gem'}</button>`;
   $('#scenes').classList.toggle('saving', saving);
@@ -209,7 +222,8 @@ $('#scenes').addEventListener('click', e => { const b = e.target.closest('button
   else if(S.scenes[i]){ recallScene(S.scenes[i]); toast(`Scene ${i + 1}`); }
   renderScenes(); save(); });
 function recallScene(sc){
-  S.layers = JSON.parse(JSON.stringify(sc.layers)); const keepMaster = S.faders.master; S.faders = { ...sc.faders, master: keepMaster };
+  S.layers = JSON.parse(JSON.stringify(sc.layers));
+  faderFrom = { ...S.faders }; faderTo = { ...sc.faders, master: S.faders.master }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
   S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx);
   renderLayers(); renderFxGrid(); renderStageBar(); FADERS.forEach(f => updateFader(f.k));
 }
@@ -350,7 +364,7 @@ function renderOutput(){
     <p class="note">Uden fingre på skærmen fader output til sort. Lightpad sender kun når du spiller – den kæmper ikke med dine cues.</p>
     ${field('Fade ind', 'out.fadeIn', 'range', { min: 0, max: 2000, step: 10, fmt: v => v + ' ms' })}
     ${field('Fade ud ved slip', 'out.fadeOut', 'range', { min: 0, max: 5000, step: 10, fmt: v => v + ' ms' })}
-    <div class="row">${field('Latch (bliv tændt efter slip)', 'latch', 'toggle')}</div>
+    <div class="row">${field('Latch (bliv tændt efter slip)', 'latch', 'toggle')}${field('Vis fingermarkører', 'markers', 'toggle')}</div>
     <p class="note">Strobe-effekten er begrænset til max 4 blink pr. beat. Brug Blackout (tast B) i en nødsituation.</p>`;
   $('#outWin').onclick = openOutputWindow;
 }
@@ -463,6 +477,9 @@ function frame(now){
   const rate = target > envV ? dt / Math.max(.001, S.out.fadeIn / 1000) : dt / Math.max(.001, S.out.fadeOut / 1000);
   envV = target > envV ? Math.min(1, envV + rate) : Math.max(0, envV - rate);
   if(S.input.enabled && deskLatch && !touches.slots.some(s => s.down)){ touches.inject(0, .5, .5, true); touches.slots[0].latched = true; }
+  // scene crossfade of faders (master is never touched by scenes)
+  if(faderT < 1 && faderTo){ faderT = Math.min(1, faderT + dt * 1000 / Math.max(1, S.palFade)); const k = faderT * faderT * (3 - 2 * faderT);
+    for(const f of FADERS){ if(f.k === 'master') continue; S.faders[f.k] = faderFrom[f.k] + (faderTo[f.k] - faderFrom[f.k]) * k; updateFader(f.k); } if(faderT >= 1) save(); }
   // palette crossfade
   if(palT < 1){ palT = Math.min(1, palT + dt * 1000 / Math.max(1, S.palFade)); palNow = mixPal(palFrom, palTo, palT * palT * (3 - 2 * palT)); }
   audio.poll(); if(audio.ok && page === 'input'){ const m = $('#micLvl'); if(m) m.style.width = Math.min(100, audio.level * 400) + '%'; }
@@ -477,6 +494,7 @@ function frame(now){
     readGrid: bridgeOn || page === 'output' || page === 'patch',
   };
   E.render(st);
+  drawMarkers();
   if(outCtx && outWin && !outWin.closed) outCtx.drawImage(canvas, 0, 0);
   // send DMX
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
@@ -493,15 +511,27 @@ function frame(now){
   if(now - fpsT > 1000){ $('#fps').textContent = Math.round(frames * 1000 / (now - fpsT)) + ' fps'; frames = 0; fpsT = now; }
 }
 
+// finger markers on the stage (UI only, never in the output)
+const marks = Array.from({ length: 10 }, () => { const m = document.createElement('i'); m.className = 'mk'; $('#stage').appendChild(m); return m; });
+function drawMarkers(){
+  const show = S.markers !== false;
+  touches.slots.forEach((s, i) => { const m = marks[i]; const on = show && (s.down || s.amt > .02);
+    if(!on){ if(m.style.opacity !== '0') m.style.opacity = '0'; return; }
+    m.style.opacity = (s.down ? .9 : s.amt * .6).toFixed(2); m.style.left = s.rx * 100 + '%'; m.style.top = (1 - s.ry) * 100 + '%';
+    m.classList.toggle('lt', !!s.latched); });
+}
+
 // ───────────────────────── boot ─────────────────────────
 updateAccent(); buildFaders(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
 touches.mirror = S.mirror; tempo.source = S.tempo.source;
 fitStage();
 const wanted = [...new Set([...S.layers.map(l => l.fx).filter(Boolean), ...EFFECTS.map(e => e.id)])].filter(id => EFFECTS.some(e => e.id === id));
-E.warmup(wanted, p => { $('#loadbar').style.width = p * 100 + '%'; if(p >= 1){ $('#loading').classList.add('off'); renderFxGrid(); } });
+E.warmup(wanted, p => { $('#loadbar').style.width = p * 100 + '%'; if(p >= 1){ $('#loading').classList.add('off'); renderFxGrid(); setTimeout(makeThumbs, 300); } });
 if(S.out.bridgeOn) connectBridge(); else bridge.onStatus('off');
 const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input'].includes(h0)) showPage(h0);
 requestAnimationFrame(frame);
+// offline cache when served from GitHub Pages or the bridge (not inside sandboxed previews)
+try { if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(_){}
 
 // for testing / automation
 window.lightpad = { S, E, touches, tempo, bridge, showPage, setPalette, recallScene, renderLayers, renderFxGrid };
