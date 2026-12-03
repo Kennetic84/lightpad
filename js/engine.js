@@ -37,9 +37,9 @@ void main(){ o = vec4(texture(uTex, vUv).rgb * uOpacity, 1.); }`;
 // average a cell of the final frame into one pixel (what each LED samples)
 const GRID_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uTex; uniform vec2 uGrid; in vec2 vUv; out vec4 o;
+uniform sampler2D uTex; uniform vec2 uGrid; uniform vec4 uRect; in vec2 vUv; out vec4 o;
 void main(){ vec2 cell = floor(vUv * uGrid); vec3 s = vec3(0);
-  for(int y = 0; y < 4; y++) for(int x = 0; x < 4; x++){ vec2 f = (vec2(x, y) + .5) / 4.; s += texture(uTex, (cell + mix(vec2(.2), vec2(.8), f)) / uGrid).rgb; }
+  for(int y = 0; y < 4; y++) for(int x = 0; x < 4; x++){ vec2 f = (vec2(x, y) + .5) / 4.; vec2 q = (cell + mix(vec2(.2), vec2(.8), f)) / uGrid; s += texture(uTex, uRect.xy + q * uRect.zw).rgb; }
   o = vec4(s / 16., 1.); }`;
 
 const BLOCKS_FS = `#version 300 es
@@ -206,6 +206,17 @@ export class Engine {
     this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
 
+  makeReader(w, h){ const gl = this.gl; const t = this.makeTarget(w, h, false); const pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return { t, pbo, w, h, fence: null, pixels: new Uint8Array(w * h * 4) }; }
+  freeReader(R){ const gl = this.gl; this.freeTarget(R.t); gl.deleteBuffer(R.pbo); if(R.fence) gl.deleteSync(R.fence); }
+  readAsync(R){
+    const gl = this.gl;
+    if(R.fence){ if(gl.clientWaitSync(R.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(R.fence); R.fence = null;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, R.pixels); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.readPixels(0, 0, R.w, R.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    R.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  }
+
   draw(){ this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4); }
   target(t){ const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : this.W, t ? t.h : this.H); }
   tex(unit, t){ const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
@@ -286,8 +297,23 @@ export class Engine {
     // grid sampling
     if(this.gridT){
       this.target(this.gridT); gl.useProgram(this.gridP.p); this.tex(0, this.finalT.tex);
-      gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, this.gridSize[0], this.gridSize[1]); this.draw();
+      gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform4f(this.gridP.u.uRect, 0, 0, 1, 1); this.draw();
       if(s.readGrid) this.readGridAsync();
+    }
+    // extra pixel groups: each samples its own rectangle of the frame
+    if(s.readGrid && s.groups && s.groups.length){
+      this.groupReaders = this.groupReaders || [];
+      s.groups.forEach((g, i) => {
+        const cols = Math.max(1, Math.min(512, g.cols | 0)), rows = Math.max(1, Math.min(512, g.rows | 0));
+        let R = this.groupReaders[i];
+        if(!R || R.w !== cols || R.h !== rows){ if(R) this.freeReader(R); R = this.groupReaders[i] = this.makeReader(cols, rows); }
+        this.target(R.t); gl.useProgram(this.gridP.p); this.tex(0, this.finalT.tex);
+        gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, cols, rows);
+        // rect given with y from the top (like the UI); GL textures have y from the bottom
+        gl.uniform4f(this.gridP.u.uRect, g.x, 1 - g.y - g.h, g.w, g.h); this.draw();
+        this.readAsync(R);
+      });
+      while(this.groupReaders.length > s.groups.length) this.freeReader(this.groupReaders.pop());
     }
     // to screen: either the smooth frame or solid blocks
     this.target(null);

@@ -6,6 +6,7 @@
 - LOW/MID/HIGH-paletter (20 + egne + farver fra billede) med overgangstid
 - Multitouch med fade-envelope, latch, HOLD-lag, bump-pads, Auto (virtuelle fingre), gestus-loop i takt, 8 scener med crossfade
 - Tempo: tap, sync, ½, ×2, nudge, pult (DMX) eller mikrofon-beat
+- Ekstra pixel-grupper: LED-barer/tape/paneler, der hver sampler deres eget område af billedet
 - LED-grid-sampling (async GPU-readback), pixel-patch (RGB/GRB/RGBW…, slange/kolonner, gamma), 3 farvefixtures med 10 profiler, DMX-monitor
 - Bridge (Node, ingen afhængigheder): webserver, Art-Net + sACN ud, pult-kontrol ind (14 kanaler), ArtPoll-svar, Stream Terminated ved lukning
 - `?output`-visning til OBS Browser Source → NDI; tablet → PC fjernbetjening

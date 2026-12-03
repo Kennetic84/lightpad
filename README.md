@@ -30,7 +30,7 @@ Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den
 |---|---|
 | **Spil** | Scenen (rør for lys), 7 faders, 6 lag, effektbibliotek, spejl/kaleido, latch, 8 scener |
 | **Farve** | 20 paletter + egne. Alt farves af LOW / MID / HIGH, så paletteskift farver hele biblioteket |
-| **Patch** | LED-pixel-patch (rækkefølge RGB/GRB/RGBW…, slange/rækker/kolonner, gamma) + 3 farvefixtures (RGB, RGBW, RGBA, CMY, 16-bit, Dim+RGB …) + DMX-monitor |
+| **Patch** | LED-pixel-patch (rækkefølge RGB/GRB/RGBW…, slange/rækker/kolonner, gamma) + ekstra pixel-grupper (hver sit område af billedet: LED-barer, tape, paneler) + 3 farvefixtures (RGB, RGBW, RGBA, CMY, 16-bit, Dim+RGB …) + DMX-monitor |
 | **Output** | Opløsning, LED-grid (kolonner × rækker), LED-preview, testbillede, output-vindue til OBS/NDI, bridge-forbindelse, fade-tider |
 | **Input** | Kontrol fra pult (14 kanaler) og tempo-kilde: tap, pult eller mikrofon |
 

@@ -42,27 +42,31 @@ function cellIndex(i, cols, rows, layout, flipY){
   return [x, y];
 }
 
-export function buildUniverses(cfg, grid, gridPixels, palette, level){
+function writePixels(px, grid, gridPixels, U){
+  const [cols, rows] = grid; const order = px.order; const ch = order.length;
+  let u = px.universe, a = px.address - 1;
+  const total = cols * rows;
+  for(let i = 0; i < total; i++){
+    if(a + ch > 512){ u++; a = 0; }   // a pixel never splits across universes
+    const [x, y] = cellIndex(i, cols, rows, px.layout, px.flipY);
+    const gy = rows - 1 - y; // readPixels has y=0 at bottom
+    const k = (gy * cols + x) * 4;
+    let r = gridPixels[k], g = gridPixels[k + 1], b = gridPixels[k + 2];
+    if(px.gamma){ r = gam(r); g = gam(g); b = gam(b); }
+    let w = 0; if(order.includes('W')){ w = Math.min(r, g, b); r -= w; g -= w; b -= w; }
+    const d = U(u); const vals = { R: r, G: g, B: b, W: w };
+    const lvl = px.level === undefined ? 1 : px.level;
+    for(let c = 0; c < ch; c++) d[a + c] = Math.round(vals[order[c]] * lvl);
+    a += ch;
+  }
+}
+
+// groups: [{ ...pixel patch fields, cols, rows, pixels: Uint8Array }]
+export function buildUniverses(cfg, grid, gridPixels, palette, level, groups = []){
   const out = new Map();
   const U = u => { if(!out.has(u)) out.set(u, new Uint8Array(512)); return out.get(u); };
-  const px = cfg.pixels;
-  if(px.enabled){
-    const [cols, rows] = grid; const order = px.order; const ch = order.length;
-    const perU = Math.floor(512 / ch); let u = px.universe, a = px.address - 1;
-    const total = cols * rows;
-    for(let i = 0; i < total; i++){
-      if(a + ch > 512){ u++; a = 0; }   // a pixel never splits across universes
-      const [x, y] = cellIndex(i, cols, rows, px.layout, px.flipY);
-      const gy = rows - 1 - y; // readPixels has y=0 at bottom
-      const k = (gy * cols + x) * 4;
-      let r = gridPixels[k], g = gridPixels[k + 1], b = gridPixels[k + 2];
-      if(px.gamma){ r = gam(r); g = gam(g); b = gam(b); }
-      let w = 0; if(order.includes('W')){ w = Math.min(r, g, b); r -= w; g -= w; b -= w; }
-      const d = U(u); const vals = { R: r, G: g, B: b, W: w };
-      for(let c = 0; c < ch; c++) d[a + c] = Math.round(vals[order[c]] * px.level);
-      a += ch;
-    }
-  }
+  if(cfg.pixels.enabled) writePixels(cfg.pixels, grid, gridPixels, U);
+  for(const g of groups){ if(g.enabled && g.pixels) writePixels(g, [g.cols, g.rows], g.pixels, U); }
   ['high', 'mid', 'low'].forEach((name, idx) => {
     const f = cfg.fixtures[name]; if(!f || !f.enabled) return;
     const col = palette[2 - idx].map(v => v * level);
@@ -94,7 +98,10 @@ export function writeFixture(d, a, profile, [r, g, b], level){
 }
 
 export function universeSummary(cfg, grid){
-  const px = cfg.pixels; const ch = px.order.length; const total = grid[0] * grid[1];
+  return groupSummary(cfg.pixels, grid);
+}
+export function groupSummary(px, grid){
+  const ch = px.order.length; const total = grid[0] * grid[1];
   let u = px.universe, a = px.address - 1;
   for(let i = 0; i < total; i++){ if(a + ch > 512){ u++; a = 0; } a += ch; }
   return { pixels: total, channels: total * ch, perUniverse: Math.floor(512 / ch), universes: px.enabled ? u - px.universe + 1 : 0,

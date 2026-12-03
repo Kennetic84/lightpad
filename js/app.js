@@ -4,7 +4,7 @@ import { EFFECTS, SIMS, CATS, allEffects } from './effects.js';
 import { PALETTES, hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, mixPal } from './palettes.js';
 import { Tempo, AudioBeat } from './tempo.js';
 import { Touches } from './touch.js';
-import { buildUniverses, universeSummary, PIXEL_ORDERS, LAYOUTS, PROFILES, CONTROL_CHANNELS } from './dmx.js';
+import { buildUniverses, universeSummary, groupSummary, PIXEL_ORDERS, LAYOUTS, PROFILES, CONTROL_CHANNELS } from './dmx.js';
 import { BridgeClient } from './bridge.js';
 import { Midi, midiKey, midiLabel } from './midi.js';
 
@@ -31,6 +31,7 @@ const DEFAULT = () => ({
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo', proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
     pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
+    groups: [],
     fixtures: {
       high: { enabled: false, universe: 10, address: 1, profile: 'RGB' },
       mid: { enabled: false, universe: 10, address: 11, profile: 'RGB' },
@@ -456,8 +457,24 @@ function renderPatch(){
     return `<div class="card"><h3><span style="display:flex;align-items:center;gap:8px"><i style="width:18px;height:18px;border-radius:5px;background:${col};display:inline-block"></i>${k.toUpperCase()}</span>${field('Aktiv', p + '.enabled', 'toggle')}</h3>
     <div class="grid2">${field('Univers', p + '.universe', 'number', { min: 0 })}${field('Adresse', p + '.address', 'number', { min: 1, max: 512 })}</div>
     <div class="row" style="margin-top:10px">${field('Profil', p + '.profile', 'select', { options: Object.keys(PROFILES).map(k => [k, `${k} (${PROFILES[k]} ch)`]) })}</div></div>`; }).join('');
-  pxSummary(); fillMonU();
+  renderGroups(); pxSummary(); fillMonU();
 }
+const newGroup = n => ({ name: 'Gruppe ' + n, enabled: true, x: 0, y: 0, w: 100, h: 10, cols: 60, rows: 1, universe: 20 + n, address: 1, order: 'RGB', layout: 'rows', flipY: false, gamma: false, level: 1 });
+function renderGroups(){
+  const el = $('#grpCards'); if(!el) return;
+  el.innerHTML = S.patch.groups.map((g, i) => { const p = `patch.groups.${i}`; const sm = groupSummary(g, [g.cols, g.rows]);
+    return `<div class="card grp"><h3><input class="gname" data-p="${p}.name" value="${esc(g.name)}" aria-label="Navn">${field('Aktiv', p + '.enabled', 'toggle')}</h3>
+    <p class="note">Område af billedet i procent (fra øverste venstre hjørne):</p>
+    <div class="row">${field('X %', p + '.x', 'number', { min: 0, max: 100 })}${field('Y %', p + '.y', 'number', { min: 0, max: 100 })}${field('Bredde %', p + '.w', 'number', { min: 1, max: 100 })}${field('Højde %', p + '.h', 'number', { min: 1, max: 100 })}</div>
+    <div class="row" style="margin-top:8px">${field('Kolonner', p + '.cols', 'number', { min: 1, max: 512 })}${field('Rækker', p + '.rows', 'number', { min: 1, max: 512 })}${field('Univers', p + '.universe', 'number', { min: 0 })}${field('Adresse', p + '.address', 'number', { min: 1, max: 512 })}</div>
+    <div class="row" style="margin-top:8px">${field('Farverækkefølge', p + '.order', 'select', { options: PIXEL_ORDERS })}${field('Kabelføring', p + '.layout', 'select', { options: LAYOUTS.map(l => [l.id, l.name]) })}${field('Gamma', p + '.gamma', 'toggle')}</div>
+    <div class="row" style="margin-top:8px;justify-content:space-between;align-items:center"><span class="note" style="margin:0">${sm.pixels} px · univers ${sm.firstUniverse}–${sm.lastUniverse}</span><button class="btn small" data-delgrp="${i}">Slet gruppe</button></div></div>`; }).join('');
+}
+document.addEventListener('click', e => {
+  if(e.target.closest('#addGrp')){ S.patch.groups.push(newGroup(S.patch.groups.length + 1)); save(); renderGroups(); }
+  const d = e.target.closest('[data-delgrp]'); if(d){ S.patch.groups.splice(+d.dataset.delgrp, 1); save(); renderGroups(); }
+});
+function liveGroups(){ return S.patch.groups.filter(g => g.enabled).map(g => ({ x: clamp(g.x / 100), y: clamp(g.y / 100), w: clamp(g.w / 100, .001, 1), h: clamp(g.h / 100, .001, 1), cols: g.cols, rows: g.rows })); }
 function pxSummary(){
   const s = universeSummary(S.patch, [S.out.cols, S.out.rows]); const el = $('#pxSum'); if(!el) return;
   el.textContent = S.patch.pixels.enabled
@@ -468,7 +485,7 @@ function fillMonU(){
   const us = [...lastUniverses.keys()].sort((a, b) => a - b); const sel = $('#monU'); const cur = +sel.value;
   sel.innerHTML = us.length ? us.map(u => `<option ${u === cur ? 'selected' : ''}>${u}</option>`).join('') : '<option>–</option>';
 }
-bindForm($('#page-patch'), () => { pxSummary(); fillMonU(); });
+bindForm($('#page-patch'), (p, v, type) => { pxSummary(); fillMonU(); if(p.startsWith('patch.groups') && type === 'change' && !p.endsWith('.name')) renderGroups(); });
 
 // ───────────────────────── OUTPUT page ─────────────────────────
 const RES = [[640, 360], [960, 540], [1280, 720], [1920, 1080], [1024, 1024], [1080, 1920]];
@@ -669,6 +686,11 @@ function drawLedPreview(){
     if(cw > 6) { lctx.beginPath(); lctx.roundRect ? lctx.roundRect(x * cw + g, y * ch + g, cw - 2 * g, ch - 2 * g, g) : lctx.rect(x * cw + g, y * ch + g, cw - 2 * g, ch - 2 * g); lctx.fill(); }
     else lctx.fillRect(x * cw, y * ch, cw + .5, ch + .5);
   }
+  // extra pixel groups as outlines
+  lctx.lineWidth = 2 * devicePixelRatio; lctx.font = `${12 * devicePixelRatio}px Barlow, sans-serif`;
+  S.patch.groups.forEach(g => { if(!g.enabled) return; const X = g.x / 100 * led.width, Y = g.y / 100 * led.height, W = g.w / 100 * led.width, H = g.h / 100 * led.height;
+    lctx.strokeStyle = '#ffffffcc'; lctx.setLineDash([6, 4]); lctx.strokeRect(X, Y, W, H); lctx.setLineDash([]);
+    lctx.fillStyle = '#fff'; lctx.fillText(g.name, X + 4, Y + 14 * devicePixelRatio); });
 }
 let lastUniverses = new Map();
 function drawDmxMon(){
@@ -715,7 +737,7 @@ function frame(now){
     touchArr: touches.arr, velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
-    grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(),
+    grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
   };
   E.render(st);
@@ -725,7 +747,8 @@ function frame(now){
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
     lastSend = now;
     const level = st.blackout ? 0 : st.faders.master * Math.max(envV, bumps.some(Boolean) ? 1 : 0);
-    lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level);
+    const live = S.patch.groups.filter(g => g.enabled).map((g, i) => ({ ...g, pixels: E.groupReaders && E.groupReaders[i] ? E.groupReaders[i].pixels : null }));
+    lastUniverses = buildUniverses(S.patch, E.gridSize, E.gridPixels, palNow, level, live);
     if(bridgeOn && S.out.remote !== 'send' && !OUTPUT_ONLY) bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();
     if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
