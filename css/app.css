@@ -266,3 +266,16 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
 .palbtn{position:relative}
 .palbtn .del{position:absolute;right:4px;bottom:4px;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--dim);font-size:18px}
 .palbtn .del:hover{background:var(--line);color:var(--ink)}
+
+/* short screens (phones in landscape): stage + faders fill the screen, the rest scrolls below */
+@media (max-height:620px){
+  body{overflow:auto;height:auto}
+  main{overflow:visible}
+  .page{position:relative;inset:auto}
+  .page:not(.on){display:none}
+  .play{height:calc(100svh - 62px);min-height:300px}
+  .dock{height:auto}
+  .fxgrid{max-height:none}
+  .faders .track{min-height:0}
+  .wrap{overflow:visible}
+}
