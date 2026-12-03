@@ -201,8 +201,13 @@ function renderCats(){
 $('#cats').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.c === 'clear'){ S.layers[S.sel] = emptyLayer(); renderLayers(); renderFxGrid(); save(); return; }
   S.cat = b.dataset.c; renderCats(); renderFxGrid(); save(); });
+let fxGridKey = '';
 function renderFxGrid(){
   const cur = S.layers[S.sel].fx;
+  // rebuilding 60+ thumbnail buttons is heavy: only do it when the list or the pictures changed, otherwise just move the highlight
+  const key = S.cat + '|' + (thumbs._pal || '') + '|' + Object.keys(thumbs).length + '|' + Object.keys(E.errors).length;
+  if(key === fxGridKey){ $$('#fxgrid .fx').forEach(b => b.classList.toggle('on', b.dataset.id === cur)); return; }
+  fxGridKey = key;
   const list = allEffects().filter(e => S.cat === 'all' || e.cat === S.cat);
   $('#fxgrid').innerHTML = list.map(e => `<button class="fx ${e.id === cur ? 'on' : ''} ${E.errors[e.id] ? 'err' : ''} ${thumbs[e.id] ? 'th' : ''}" data-id="${e.id}" data-cat="${e.cat}" style="${thumbs[e.id] ? `background-image:url(${thumbs[e.id]})` : ''}"><span>${esc(e.name)}</span>${e.flash ? '<em>HOLD</em>' : ''}</button>`).join('');
 }

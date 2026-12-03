@@ -161,6 +161,7 @@ export class Engine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindTexture(gl.TEXTURE_2D, null);   // never leave a render target bound for sampling (WebGL feedback-loop error)
     return { tex, fb, w, h };
   }
   freeTarget(t){ if(!t) return; this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fb); }
@@ -369,7 +370,10 @@ export class Engine {
     const gl = this.gl; const t = this.makeTarget(w, h, false);
     gl.bindVertexArray(this.vao); this.target(t); gl.disable(gl.BLEND);
     const W = this.W, H = this.H; this.W = w; this.H = h;
-    gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, 1); this.draw();
+    gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, 1);
+    if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
+    if(P.u.uMedia){ this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2); gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
+    this.draw();
     this.W = W; this.H = H;
     const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     this.freeTarget(t);
