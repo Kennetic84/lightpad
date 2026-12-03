@@ -42,7 +42,8 @@ const DEFAULT = () => ({
   palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [],
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
-    bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo', proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
+    bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
+    ndi: { on: false, name: 'Lightpad', res: 'out', fps: 30 }, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
     pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
     groups: [],
@@ -548,6 +549,11 @@ function renderOutput(){
     <div class="row" style="margin-top:10px">${field('Fjernbetjening', 'out.remote', 'select', { options: [['solo', 'Selvstændig'], ['send', 'Spil herfra (send touch til PC)'], ['recv', 'Modtag touch (denne PC sender lyset)']] })}</div>
     <p class="note" style="margin-top:6px">Tablet + PC: åbn <code>http://pc-ens-ip:8090</code> på tabletten, vælg <em>Spil herfra</em>. På PC'en vælg <em>Modtag touch</em>.</p>
     <pre>node bridge/bridge.js</pre>
+    <h3 style="margin-top:16px">NDI direkte ${field('Send NDI', 'out.ndi.on', 'toggle')}</h3>
+    <p class="note">Bridgen sender billedet som en NDI-kilde – ingen OBS. Kræver én gang: <code>npm install grandi</code> i Lightpad-mappen + NDI Tools/Runtime fra ndi.video.</p>
+    <div class="row">${field('Kildenavn', 'out.ndi.name', 'text')}${field('NDI-opløsning', 'out.ndi.res', 'select', { options: [['out', 'Samme som output'], ['1920x1080', '1920 × 1080'], ['1280x720', '1280 × 720'], ['960x540', '960 × 540'], ['640x360', '640 × 360']] })}
+      ${field('Billeder/sek', 'out.ndi.fps', 'select', { options: [[25, '25'], [30, '30'], [50, '50'], [60, '60']] })}</div>
+    <p class="note" style="margin-top:8px" id="ndiStat">${esc(ndiStatusText())}</p>
     <p class="note">Art-Net: broadcast-adresse for lysnettet eller IP på node/pult. sACN: skriv <code>multicast</code> eller en IP. Bridge: <span id="bInfo">${esc(bridgeInfoText())}</span></p>
     <div class="row" id="netBtns">${netButtons()}</div>`;
   $('#safeCard').innerHTML = `<h3>Sikkerhed</h3>
@@ -568,6 +574,7 @@ bindForm($('#page-output'), (p, v, type) => {
   if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v) releaseLatched(); renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
+  if(p.startsWith('out.ndi.') && type === 'change') sendNdiConfig();
   if(p === 'out.proto' && v === 'sacn' && type === 'change'){ if(S.out.dest === '255.255.255.255') { S.out.dest = 'multicast'; renderOutput(); sendBridgeConfig(); }
     if(sacnZeroUsed()) toast('sACN starter ved univers 1 – ret patch'); }
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000;
@@ -679,6 +686,7 @@ function bridgeCfg(){ return { proto: S.out.proto, dest: S.out.dest, fps: S.out.
 function sendBridgeConfig(){ bridge.config(bridgeCfg()); }
 function connectBridge(){ if(S.out.bridgeOn) { bridge.cfg = bridgeCfg(); bridge.connect(S.out.bridgeUrl); } else bridge.connect(''); }
 bridge.onStatus = (st) => {
+  if(st !== 'online') ndiState.ok = false;
   const pill = $('#bridgePill'); pill.className = 'pill ' + (st === 'online' ? 'online' : st === 'forbinder' ? 'wait' : '');
   pill.querySelector('em').textContent = st === 'online' ? 'Bridge' : st === 'off' ? 'Bridge fra' : 'Bridge ' + st;
   const b = $('#bStat'); if(b){ b.className = pill.className; b.querySelector('em').textContent = st; }
@@ -712,6 +720,32 @@ function remoteSend(now){
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
   bridge.relay(msg);
+}
+
+// ── NDI straight from the bridge ──
+let ndiState = { ok: false, on: false, error: '', frames: 0, dropped: 0 }, lastNdi = 0, ndiBuf = null, lastNdiStat = 0;
+function ndiStatusText(){
+  if(!S.out.ndi.on) return 'NDI er slået fra.';
+  if(bridge.status !== 'online') return 'Venter på bridge…';
+  if(ndiState.error) return '⚠ ' + ndiState.error;
+  if(!ndiState.ok) return 'Starter NDI…';
+  return `NDI-kilde "${ndiState.name || S.out.ndi.name}" kører · ${ndiState.frames} billeder sendt${ndiState.dropped ? ` · ${ndiState.dropped} droppet` : ''}`;
+}
+function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps }); }
+bridge.onOpen = () => sendNdiConfig();
+bridge.onNdi = m => {
+  if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
+  else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped });
+  const el = $('#ndiStat'); if(el) el.textContent = ndiStatusText();
+};
+function ndiSize(){ const r = S.out.ndi.res; if(r === 'out') return [S.out.w, S.out.h]; return r.split('x').map(Number); }
+function ndiSend(now){
+  const R = E.ndiR; if(!R || !R.fresh) return; R.fresh = false;
+  const n = R.pixels.length;
+  if(!ndiBuf || ndiBuf.length !== n + 6){ ndiBuf = new Uint8Array(n + 6); }
+  ndiBuf[0] = 78; ndiBuf[1] = 70; ndiBuf[2] = R.w >> 8; ndiBuf[3] = R.w & 255; ndiBuf[4] = R.h >> 8; ndiBuf[5] = R.h & 255;
+  ndiBuf.set(R.pixels, 6); bridge.sendRaw(ndiBuf);
+  if(now - lastNdiStat > 2000){ lastNdiStat = now; bridge.json({ t: 'ndistat' }); }
 }
 
 bridge.onDmx = (u, data) => { if(S.input.enabled && u === S.input.universe) applyDesk(data); };
@@ -783,8 +817,11 @@ function frame(now){
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
+    ndi: null,
   };
+  if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY && now - lastNdi >= 1000 / S.out.ndi.fps - 2){ lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; }
   E.render(st);
+  if(st.ndi) ndiSend(now);
   drawMarkers();
   if(outCtx && outWin && !outWin.closed) outCtx.drawImage(canvas, 0, 0);
   // send DMX

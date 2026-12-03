@@ -102,7 +102,15 @@ Fingre, lag, faders, palette og tempo følger med. Kun PC'en sender DMX.
 
 ## NDI (grandMA3, mediaservere)
 
-Browseren kan ikke sende NDI selv, men OBS kan:
+**Direkte fra bridgen (anbefalet):**
+1. Installer **NDI Tools** (eller NDI Runtime) fra ndi.video.
+2. Dobbeltklik `install-ndi.bat` én gang (kører `npm install grandi` – kræver Node.js 20.19.5+ og internet).
+3. Start Lightpad, gå til **Output** → *Forbind* → **Send NDI**. Vælg kildenavn, opløsning og billeder/sek.
+4. Kilden dukker op som `<PC-navn> (Lightpad)` på grandMA3/mediaserveren. Med **LED-blokke** slået til sendes de ensfarvede blokke.
+
+Status står under knappen (billeder sendt / droppet). Bridgen dropper hellere et billede end at bygge forsinkelse op. *Ikke testet mod rigtig NDI endnu – kun med en test-stand-in.*
+
+**Via OBS (uden ekstra installation):**
 1. Kør bridgen og Lightpad som normalt (Forbind slået til).
 2. I [OBS](https://obsproject.com): tilføj en **Browser Source** med `http://localhost:8090/?output` i samme opløsning som Lightpad (fx 1280×720).
 3. Slå NDI-output til i OBS (DistroAV-plugin) og vælg kilden på grandMA3.

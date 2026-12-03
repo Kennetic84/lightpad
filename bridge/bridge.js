@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
 
-const VERSION = '0.1.0';
+const VERSION = '1.1.0';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -166,6 +166,46 @@ function sendUniverse(cfg, universe, data){
   }
 }
 
+// ─────────────── NDI (optional: npm install grandi + NDI runtime) ───────────────
+// The app renders, reads the frame back as BGRA (top row first) and sends it here; we publish it as an NDI source.
+let grandi = null, grandiError = '';
+async function loadGrandi(){
+  if(grandi || grandiError) return grandi;
+  if(process.env.LIGHTPAD_NDI_MOCK){ grandi = mockGrandi(); return grandi; }
+  try { const m = await import('grandi'); grandi = m.default || m; }
+  catch(e){ grandiError = 'NDI-modulet mangler. Kør:  npm install grandi  i Lightpad-mappen, og installer NDI Tools/Runtime fra ndi.video'; log(grandiError, '(' + e.message + ')'); }
+  return grandi;
+}
+// stand-in used by the tests (no NDI SDK in the test machine)
+function mockGrandi(){
+  return { FourCC: { BGRA: 'BGRA' }, FrameType: { Progressive: 1 }, TIMECODE_SYNTHESIZE: 0,
+    send: async o => ({ name: o.name, frames: 0, last: null, async video(f){ this.frames++; this.last = { xres: f.xres, yres: f.yres, fourCC: f.fourCC, stride: f.lineStrideBytes, first: [...f.data.subarray(0, 8)], bytes: f.data.length }; }, destroy(){} }) };
+}
+async function ndiConfig(c, cfg){
+  const want = cfg && cfg.on;
+  if(!want){ if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; log('NDI stoppet'); } c.send(JSON.stringify({ t: 'ndi', ok: false, on: false })); return; }
+  const g = await loadGrandi();
+  if(!g){ c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: grandiError })); return; }
+  const name = String(cfg.name || 'Lightpad').slice(0, 60);
+  if(c.ndi && c.ndi.name === name){ c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name })); return; }
+  if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} }
+  try {
+    const sender = await g.send({ name, clockVideo: false, clockAudio: false });
+    c.ndi = { sender, name, busy: false, fps: cfg.fps || 30, frames: 0, dropped: 0 }; log('NDI-kilde startet:', name);
+    c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name }));
+  } catch(e){ c.ndi = null; c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: 'Kunne ikke starte NDI: ' + e.message })); log('NDI fejl:', e.message); }
+}
+function ndiFrame(c, buf){
+  const n = c.ndi; if(!n) return;
+  const w = buf.readUInt16BE(2), h = buf.readUInt16BE(4); const data = buf.subarray(6);
+  if(data.length !== w * h * 4) return;
+  if(n.busy){ n.dropped++; return; }          // never queue frames: drop if NDI is still busy with the last one
+  n.busy = true;
+  n.sender.video({ xres: w, yres: h, frameRateN: n.fps * 1000, frameRateD: 1000, pictureAspectRatio: w / h,
+    fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data, timecode: grandi.TIMECODE_SYNTHESIZE })
+    .then(() => { n.frames++; }).catch(e => { log('NDI send fejl:', e.message); }).finally(() => { n.busy = false; });
+}
+
 // ─────────────── HTTP (serves the app) ───────────────
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.gdtf': 'application/octet-stream', '.xml': 'text/xml' };
@@ -189,28 +229,38 @@ function wsFrame(payload, opcode){
   else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
   head[0] = 0x80 | opcode; return Buffer.concat([head, payload]);
 }
+// XOR-unmask 4 bytes at a time (fast enough for multi-MB video frames)
+function unmask(p, m){
+  const n = p.length & ~3; const k = m.readUInt32LE(0);
+  for(let i = 0; i < n; i += 4) p.writeUInt32LE((p.readUInt32LE(i) ^ k) >>> 0, i);
+  for(let i = n; i < p.length; i++) p[i] ^= m[i & 3];
+}
 class WsConn {
-  constructor(sock){ this.sock = sock; this.buf = Buffer.alloc(0); this.frag = []; this.onmessage = null; this.onclose = null; this.open = true;
-    sock.on('data', d => { this.buf = Buffer.concat([this.buf, d]); this.parse(); });
+  // Chunks are kept in a list and joined once per message: NDI frames are several MB, and joining on every TCP chunk would copy them dozens of times.
+  constructor(sock){ this.sock = sock; this.chunks = []; this.total = 0; this.frag = []; this.onmessage = null; this.onclose = null; this.open = true;
+    sock.on('data', d => { this.chunks.push(d); this.total += d.length; this.parse(); });
     sock.on('close', () => { this.open = false; this.onclose && this.onclose(); });
     sock.on('error', () => {}); }
+  peek(n){ if(this.chunks[0].length < n) { this.chunks = [Buffer.concat(this.chunks, this.total)]; } return this.chunks[0]; }
   parse(){
     for(;;){
-      const b = this.buf; if(b.length < 2) return;
-      const fin = b[0] & 0x80, op = b[0] & 0x0f, masked = b[1] & 0x80; let len = b[1] & 0x7f, off = 2;
-      if(len === 126){ if(b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
-      else if(len === 127){ if(b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
-      if(len > 16 * 1024 * 1024){ this.sock.destroy(); return; }
-      const mOff = off; if(masked) off += 4; if(b.length < off + len) return;
+      if(this.total < 2) return;
+      const h = this.peek(Math.min(14, this.total));
+      const fin = h[0] & 0x80, op = h[0] & 0x0f, masked = h[1] & 0x80; let len = h[1] & 0x7f, off = 2;
+      if(len === 126){ if(this.total < 4) return; len = this.peek(4).readUInt16BE(2); off = 4; }
+      else if(len === 127){ if(this.total < 10) return; len = Number(this.peek(10).readBigUInt64BE(2)); off = 10; }
+      if(len > 64 * 1024 * 1024){ this.sock.destroy(); return; }
+      const mOff = off; if(masked) off += 4; if(this.total < off + len) return;
+      const b = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks, this.total);
       let payload = b.subarray(off, off + len);
-      if(masked){ const m = b.subarray(mOff, mOff + 4); payload = Buffer.from(payload); for(let i = 0; i < payload.length; i++) payload[i] ^= m[i & 3]; }
-      this.buf = b.subarray(off + len);
+      if(masked){ const m = b.subarray(mOff, mOff + 4); payload = Buffer.from(payload); unmask(payload, m); }
+      const rest = b.subarray(off + len); this.chunks = rest.length ? [rest] : []; this.total = rest.length;
       if(op === 0x8){ this.close(); return; }
       if(op === 0x9){ this.sock.write(wsFrame(payload, 0xA)); continue; }
       if(op === 0xA) continue;
       if(op === 0 || op === 1 || op === 2){
         if(op !== 0) this.fop = op; this.frag.push(payload);
-        if(fin){ const all = Buffer.concat(this.frag); this.frag = []; this.onmessage && this.onmessage(all, this.fop === 1); }
+        if(fin){ const all = this.frag.length === 1 ? this.frag[0] : Buffer.concat(this.frag); this.frag = []; this.onmessage && this.onmessage(all, this.fop === 1); }
       }
     }
   }
@@ -229,12 +279,14 @@ server.on('upgrade', (req, sock) => {
   clients.add(c); log('App forbundet fra', sock.remoteAddress);
   c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`), nets: localIPv4().map(i => ({ name: i.name, address: i.address, broadcast: broadcastFor(i.address) })) }));
   c.universes = new Set();
-  c.onclose = () => { clients.delete(c); log('App afbrudt'); if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output afsluttet for', c.universes.size, 'univers(er)'); } };
+  c.onclose = () => { clients.delete(c); log('App afbrudt'); if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; } if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output afsluttet for', c.universes.size, 'univers(er)'); } };
   c.onmessage = (buf, isText) => {
     if(isText){
       let m; try { m = JSON.parse(buf.toString()); } catch(_){ return; }
       if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
+      if(m.t === 'ndi'){ ndiConfig(c, m); return; }
+      if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
       if(m.t === 'config'){
         if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }
         c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| ind: ${m.input.proto} univers ${m.input.universe}` : '');
@@ -242,6 +294,8 @@ server.on('upgrade', (req, sock) => {
       }
       return;
     }
+    // binary NDI frame: 'N''F' u16 width, u16 height, BGRA pixels (top row first)
+    if(buf.length > 6 && buf[0] === 78 && buf[1] === 70){ ndiFrame(c, buf); return; }
     // binary DMX frame: 'L''P' u16 count, then [u16 universe][512 bytes] * count
     if(buf.length < 4 || buf[0] !== 76 || buf[1] !== 80) return;
     const n = buf.readUInt16BE(2); let o = 4;

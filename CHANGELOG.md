@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1 – 3. dec. 2026
+- NDI direkte fra bridgen (valgfrit modul `grandi`, `install-ndi.bat`): BGRA-frames fra GPU med async readback, frame-drop i stedet for forsinkelse, LED-blok-tilstand
+- Hurtigere WebSocket-modtagelse til store frames
+
 ## 1.0 – første version (nat til 3. dec. 2026)
 - WebGL2-motor: 6 lag (ADD/SCREEN/MAX/MASK), trails, spejl (sider, top/bund, quad, kaleido), soft-knee mod clipping
 - 62 effekter i 6 kategorier inkl. rigtig væske-simulering, 65.000 GPU-partikler og billede/video-lag

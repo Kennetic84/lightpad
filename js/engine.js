@@ -48,6 +48,16 @@ uniform sampler2D uTex; uniform vec2 uGrid; uniform float uGap; in vec2 vUv; out
 void main(){ vec2 g = vUv * uGrid; vec2 f = fract(g); vec3 c = texelFetch(uTex, ivec2(floor(g)), 0).rgb;
   float m = step(uGap, f.x) * step(uGap, f.y) * step(f.x, 1. - uGap) * step(f.y, 1. - uGap); o = vec4(c * m, 1.); }`;
 
+// NDI frame: flipped (top row first after readPixels) and swizzled to BGRA, optionally as solid LED blocks
+const NDI_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex, uGridTex; uniform int uBlocks; uniform vec2 uGrid; uniform float uGap; in vec2 vUv; out vec4 o;
+void main(){ vec2 uv = vec2(vUv.x, 1. - vUv.y); vec3 c;
+  if(uBlocks == 1){ vec2 g = uv * uGrid; vec2 f = fract(g); c = texelFetch(uGridTex, ivec2(floor(g)), 0).rgb;
+    c *= step(uGap, f.x) * step(uGap, f.y) * step(f.x, 1. - uGap) * step(f.y, 1. - uGap); }
+  else c = texture(uTex, uv).rgb;
+  o = vec4(c.b, c.g, c.r, 1.); }`;
+
 const TEST_FS = `#version 300 es
 precision highp float;
 uniform vec2 uGrid; uniform float uTime; in vec2 vUv; out vec4 o;
@@ -82,6 +92,7 @@ export class Engine {
     this.gridP = this.makeProgram(VERT, GRID_FS);
     this.blocksP = this.makeProgram(VERT, BLOCKS_FS);
     this.testP = this.makeProgram(VERT, TEST_FS);
+    this.ndiP = this.makeProgram(VERT, NDI_FS);
     this.sims = {};
     this.gridSize = [0, 0];
     this.gridPixels = new Uint8Array(4);
@@ -213,7 +224,7 @@ export class Engine {
   readAsync(R){
     const gl = this.gl;
     if(R.fence){ if(gl.clientWaitSync(R.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(R.fence); R.fence = null;
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, R.pixels); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, R.pixels); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); R.fresh = true; }
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.readPixels(0, 0, R.w, R.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     R.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
@@ -317,6 +328,15 @@ export class Engine {
       });
       while(this.groupReaders.length > s.groups.length) this.freeReader(this.groupReaders.pop());
     }
+    // NDI frame readback (only when asked: it costs a full-frame GPU→CPU copy)
+    if(s.ndi){
+      const { w, h } = s.ndi;
+      if(!this.ndiR || this.ndiR.w !== w || this.ndiR.h !== h){ if(this.ndiR) this.freeReader(this.ndiR); this.ndiR = this.makeReader(w, h); }
+      this.target(this.ndiR.t); gl.useProgram(this.ndiP.p); this.tex(0, this.finalT.tex); this.tex(1, this.gridT ? this.gridT.tex : this.finalT.tex);
+      gl.uniform1i(this.ndiP.u.uTex, 0); gl.uniform1i(this.ndiP.u.uGridTex, 1); gl.uniform1i(this.ndiP.u.uBlocks, s.blockView && this.gridT ? 1 : 0);
+      gl.uniform2f(this.ndiP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform1f(this.ndiP.u.uGap, s.blockGap || 0);
+      this.draw(); this.readAsync(this.ndiR);
+    } else if(this.ndiR){ this.freeReader(this.ndiR); this.ndiR = null; }
     // to screen: either the smooth frame or solid blocks
     this.target(null);
     if(s.blockView && this.gridT){
