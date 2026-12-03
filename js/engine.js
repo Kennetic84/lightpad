@@ -264,7 +264,8 @@ export class Engine {
     this.target(dst); gl.useProgram(this.feedback.p);
     this.tex(0, this.accum.tex); this.tex(1, src.tex);
     gl.uniform1i(this.feedback.u.uCur, 0); gl.uniform1i(this.feedback.u.uPrev, 1);
-    const tr = s.faders.trails; gl.uniform1f(this.feedback.u.uDecay, tr <= 0.001 ? 0 : Math.pow(tr, 0.12) * 0.995);
+    const tr = s.faders.trails; const perFrame = tr <= 0.001 ? 0 : Math.pow(tr, 0.12) * 0.995;
+    gl.uniform1f(this.feedback.u.uDecay, perFrame ? Math.pow(perFrame, Math.min(4, (s.dt || 1 / 60) * 60)) : 0);   // same trail length at 60, 120 or 144 Hz
     gl.uniform1f(this.feedback.u.uDrift, (s.faders.flow - 0.5) * 0.004 * tr);
     this.draw();
     this.fbA = dst; this.fbB = src;
