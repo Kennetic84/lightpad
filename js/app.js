@@ -728,6 +728,8 @@ bridge.onStatus = (st) => {
 const REMOTE_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 let remoteSeen = 0, lastRelay = 0, lastStateJson = '';
 bridge.onRelay = m => {
+  // the PC (receiver) announces its format; a tablet playing for it takes the same format so fingers match the picture
+  if(m.fmt){ if(S.out.remote === 'send' && (m.fmt[0] !== S.out.w || m.fmt[1] !== S.out.h)){ setResolution(m.fmt[0], m.fmt[1]); toast(`Format fra PC: ${m.fmt[0]} × ${m.fmt[1]}`); } return; }
   if(S.out.remote !== 'recv') return;
   remoteSeen = performance.now();
   if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; }); }
@@ -742,7 +744,9 @@ bridge.onRelay = m => {
   if(m.sync) tempo.sync();
   if(m.media === 'reload'){ try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){} }
 };
+let lastFmt = 0;
 function remoteSend(now){
+  if(S.out.remote === 'recv' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h] }); }
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
