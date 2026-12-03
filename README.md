@@ -100,7 +100,7 @@ Slå til under **Input**, vælg protokol, univers og startadresse. Patch en 14-k
 Spil på en iPad/tablet, mens PC'en sender lyset:
 1. Start bridgen på PC'en. Åbn `http://localhost:8090` på PC'en → **Output** → *Forbind* + *Fjernbetjening: Modtag touch*.
 2. Åbn `http://<pc-ens-ip>:8090` på tabletten (samme netværk) → **Output** → *Forbind* + *Spil herfra*.
-Fingre, lag, faders, palette og tempo følger med, og tabletten tager automatisk PC'ens format. Kun PC'en sender DMX.
+Fingre, lag, faders, palette og tempo følger med. På hvert lag kan du vælge **BEGGE / PC / IPAD** – fx iPad'en styrer Fluid og PC'en styrer Mosaik (vælg det på iPad'en, da dens lag sendes til PC'en), og tabletten tager automatisk PC'ens format. Kun PC'en sender DMX.
 
 ## NDI (grandMA3, mediaservere)
 

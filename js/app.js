@@ -172,12 +172,13 @@ function updateFader(k){
 // ───────────────────────── layers ─────────────────────────
 const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
+const SRCS = ['all', 'local', 'remote']; const SRC_N = { all: 'BEGGE', local: 'PC', remote: 'IPAD' };
 const BLEND_N = { add: 'ADD', screen: 'SCREEN', max: 'MAX', mask: 'MASK' };
 function renderLayers(){
   $('#layers').innerHTML = S.layers.map((L, i) => !L.fx ? `<div class="slot empty ${i === S.sel ? 'sel' : ''}" data-i="${i}"><button class="sl-name" data-a="sel">${i === S.sel ? 'Vælg en effekt →' : '+ Tomt lag'}<small>${i + 1}</small></button></div>` : `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
     <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Tomt lag'}<small>${i + 1}</small></button>
     <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
-    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button></div>
+    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button>${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Hvem styrer laget: begge, kun PC'en eller kun iPad'en">${SRC_N[L.src || 'all']}</button>` : ''}</div>
   </div>`).join('');
 }
 $('#layers').addEventListener('click', e => {
@@ -187,6 +188,7 @@ $('#layers').addEventListener('click', e => {
   else if(a === 'on') L.on = !L.on;
   else if(a === 'blend') L.blend = BLENDS[(BLENDS.indexOf(L.blend) + 1) % BLENDS.length];
   else if(a === 'hold') L.hold = !L.hold;
+  else if(a === 'src') L.src = SRCS[(SRCS.indexOf(L.src || 'all') + 1) % SRCS.length];
   else return;
   renderLayers(); renderFxGrid(); save();
 });
@@ -600,6 +602,7 @@ bindForm($('#page-output'), (p, v, type) => {
   if(p === 'out.gridPreset' && v){ const [c, r] = v.split('x').map(Number); S.out.cols = c; S.out.rows = r; E.setGrid(c, r); renderOutput(); }
   if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v) releaseLatched(); renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
+  if(p === 'out.remote') renderLayers();
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
   if(p.startsWith('out.ndi.') && type === 'change') sendNdiConfig();
   if(p === 'out.proto' && v === 'sacn' && type === 'change'){ if(S.out.dest === '255.255.255.255') { S.out.dest = 'multicast'; renderOutput(); sendBridgeConfig(); }
@@ -731,14 +734,15 @@ bridge.onStatus = (st) => {
   const nb = $('#netBtns'); if(nb) nb.innerHTML = netButtons();
 };
 // ── remote: a tablet plays, the PC renders and outputs ──
-const REMOTE_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+// a mirror view (?output) takes all ten fingers; a PC playing along keeps slots 0–4 for its own fingers and puts the tablet's in 5–9
+const REMOTE_SLOTS = OUTPUT_ONLY ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [5, 6, 7, 8, 9];
 let remoteSeen = 0, lastRelay = 0, lastStateJson = '';
 bridge.onRelay = m => {
   // the PC (receiver) announces its format; a tablet playing for it takes the same format so fingers match the picture
   if(m.fmt){ if(S.out.remote === 'send' && (m.fmt[0] !== S.out.w || m.fmt[1] !== S.out.h)){ setResolution(m.fmt[0], m.fmt[1]); toast(`Format fra PC: ${m.fmt[0]} × ${m.fmt[1]}`); } return; }
   if(S.out.remote !== 'recv') return;
   remoteSeen = performance.now();
-  if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; }); }
+  if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; if(!OUTPUT_ONLY) sl.reserved = true; }); }
   if(m.state){ const st = m.state; Object.assign(S.faders, st.faders);
     if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
     if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout();
@@ -826,6 +830,10 @@ function modFaders(){
   const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9);
   const f = { ...S.faders }; f[t] = clamp(f[t] * (1 - S.audioMod.depth) + f[t] * S.audioMod.depth * audioEnv + (t === 'master' ? 0 : S.audioMod.depth * audioEnv * .3)); return f;
 }
+// per-layer finger source: a layer can follow only this device's fingers or only the tablet's
+const maskBufs = [new Float32Array(40), new Float32Array(40)];
+function maskTouches(remote){ const b = maskBufs[remote ? 1 : 0]; b.set(touches.arr);
+  touches.slots.forEach((sl, i) => { if(!!sl.remote !== remote) b[i * 4 + 2] = 0; }); return b; }
 let slowSecs = 0, slowWarned = false, thumbLit = 0;
 let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
 const t0 = performance.now();
@@ -849,7 +857,7 @@ function step(now){
   loopTick(); autoTick();
   remoteSend(now);
   // remote safety: if the tablet goes quiet, let go of its fingers so nothing stays lit
-  if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } });
+  if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } if(sl.reserved && !auto && loop.mode === 'off') sl.reserved = false; });
   const { anyDown, maxAmt } = touches.update(dt);
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up
@@ -867,7 +875,7 @@ function step(now){
   const bridgeOn = bridge.status === 'online';
   const st = {
     time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
-    touchArr: touches.arr, velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
+    touchArr: touches.arr, touchLocal: maskTouches(false), touchRemote: maskTouches(true), velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),

@@ -267,11 +267,15 @@ export class Engine {
       const opacity = L.opacity * (L.hold ? s.anyDown : 1);
       if(opacity <= 0.001) continue;
       const dest = L.hold ? this.flash : this.accum;
+      // which fingers drive this layer: all, only this device's ('local') or only the tablet's ('remote')
+      const ta = L.src === 'local' ? s.touchLocal : L.src === 'remote' ? s.touchRemote : null;
+      s._ta = ta;
       if(L.fx === 'fluid' || L.fx === 'particles'){
         const sim = this.sim(L.fx); if(!sim) continue;
-        sim.step(s);
+        const ls = ta ? { ...s, touchArr: ta } : s;
+        sim.step(ls);
         this.target(dest); this.setBlend(L.blend);
-        sim.drawTo(dest, opacity, s);
+        sim.drawTo(dest, opacity, ls);
         continue;
       }
       const P = this.effectProgram(L.fx); if(!P) continue;
@@ -407,7 +411,7 @@ export class Engine {
     gl.uniform2f(u.uRes, this.W, this.H);
     gl.uniform1f(u.uTime, s.time);
     gl.uniform1f(u.uBeat, s.beat); gl.uniform1f(u.uBar, s.bar); gl.uniform1f(u.uBpm, s.bpm); gl.uniform1f(u.uBeatCount, s.beatCount);
-    if(u.uT) gl.uniform4fv(u.uT, s.touchArr);
+    if(u.uT) gl.uniform4fv(u.uT, s._ta || s.touchArr);
     if(u.uV) gl.uniform2fv(u.uV, s.velArr);
     gl.uniform1i(u.uTN, 10);
     gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
