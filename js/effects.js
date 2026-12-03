@@ -192,7 +192,7 @@ vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 4.) * 4.; float st = floor(fra
   return pal(col / N) * min(on, 1.) * bar * k * (.6 + .4 * exp(-n.x * 2.)) * anyTouch() * 1.3; }` },
 
   { id: 'strobe', name: 'Strobe (safe)', cat: 'beat', flash: true, src: `
-vec3 fx(vec2 uv){ float div = uDensity > .66 ? 4. : uDensity > .33 ? 2. : 1.; div = max(1., min(div, floor(600. / max(uBpm, 1.)))); // never faster than 10 Hz float ph = fract(uBeat * div);
+vec3 fx(vec2 uv){ float div = uDensity > .66 ? 4. : uDensity > .33 ? 2. : 1.; div = max(1., min(div, floor(600. / max(uBpm, 1.)))); /* never faster than 10 Hz */ float ph = fract(uBeat * div);
   float on = step(ph, .08 + uSize * .3); vec3 n = nearest(asp(uv));
   return mix(pal(1.), vec3(1.), uFlow) * on * mix(1., exp(-n.x * 4.), 1. - uSize) * anyTouch(); }` },
 
