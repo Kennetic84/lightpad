@@ -409,7 +409,9 @@ $('#scenes').addEventListener('click', e => { const b = e.target.closest('button
 function recallScene(sc){
   const idx = S.scenes.indexOf(sc); if(idx >= 0){ activeScene = idx; setTimeout(renderScenes, 0); }
   S.layers = JSON.parse(JSON.stringify(sc.layers));
-  faderFrom = { ...S.faders }; faderTo = { ...sc.faders, master: S.faders.master }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
+  // each layer brings its own faders, so they are set at once (no slide = no sideways jump); only Trails fades over
+  const selF = (S.layers[S.sel] && S.layers[S.sel].f) || sc.faders; PER.forEach(k => { S.faders[k] = selF[k] ?? S.faders[k]; }); selShown = S.layers[S.sel];
+  faderFrom = { ...S.faders }; faderTo = { ...S.faders, trails: sc.faders.trails ?? S.faders.trails }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
   S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx);
   renderLayers(); renderFxGrid(); renderStageBar(); FADERS.forEach(f => updateFader(f.k));
 }

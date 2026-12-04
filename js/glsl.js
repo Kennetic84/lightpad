@@ -4,6 +4,7 @@ export const HEADER = /* glsl */`#version 300 es
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uBeat, uBar, uBpm, uBeatCount;
+uniform float uPulse;   // how hard the beat flash hits (the Puls fader on effects that don't use Speed; 1 elsewhere)
 uniform float uTS, uFT, uF1, uGB, uFR;   // uGB = beat clock at the Vækst rate (½…4× tempo), uFR = ∫(Flow − .5) dt for turning   // time integrated on the CPU, so turning Speed/Flow glides instead of jumping
 uniform vec4 uT[10];      // x, y (0..1, y up), amount 0..1, age seconds
 uniform vec2 uV[10];      // velocity per touch (uv/s)
@@ -47,7 +48,6 @@ float tage(int i){ return uT[i].w; }
 float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0., 1.); return length(pa - ba * h); }
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // beat envelope: 1 at the beat, decays
-uniform float uPulse;   // how hard the beat flash hits (the Puls fader on effects that don't use Speed; 1 elsewhere)
 float kick(float k){ return exp(-uBeat * k) * uPulse; }
 // nearest touch: returns distance and index amount in .y
 vec3 nearest(vec2 p){

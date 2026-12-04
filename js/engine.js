@@ -416,6 +416,7 @@ export class Engine {
     // faders glide (≈0.12 s) and time is integrated once per frame, so moving Speed or Flow never makes the maths jump
     if(s.time !== st.lt){
       const dt = Math.min(Math.max(s.time - (st.lt ?? s.time), 0), .1); st.lt = s.time;
+      const fxNow = s._lay ? s._lay.fx : null; if(st.fx !== fxNow){ st.fx = fxNow; st.sm = null; }   // a new effect (or scene) starts at its own values, no glide from the old one
       const sm = st.sm || (st.sm = { ...src }); const k = 1 - Math.exp(-dt / .12);
       for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (src[key] - sm[key]) * (dt > 0 ? k : 1);
       // Vækst: pulses are born every 2, 1, ½ … beats; integrated, then gently pulled back onto the beat so it never jumps
