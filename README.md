@@ -157,6 +157,8 @@ Tynde laser-linjer på sort, lavet til projektor. Kører selv på beatet – fin
 Lydstyring: Indstillinger → Lyd styrer en fader.
 
 ## Odeology-fanen
+Ugler hvor du trykker (én pr. finger): **Ugle-tryk** (bliver og pumper på beatet), **Ugle-vokser** (vokser langsomt), **Ugle-krymper** (lander stor og synker langsomt væk), **Ugle-ripple** (nye ugler skyder ud fra fingeren på hvert beat).
+
 Uglen fra Odeology-logoet, lagt ind som laserlinjer (ingen billedfil nødvendig). Fingrene flytter uglen, og holder du, bliver den større.
 - **Uglen tegnes** – en laser-"pen" tegner uglen streg for streg og blinker, når den er færdig. Tempo: 4 / 2 / 1 takt.
 - **Ugle-puls** – en kopi af uglen sendes ud på hvert beat og vokser ud over kanten.

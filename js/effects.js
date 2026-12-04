@@ -703,6 +703,32 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float f = 
     'shp < 1. ? length(d) : shp < 2. ? max(abs(d.x), abs(d.y)) : shp < 3. ? polyR(d, 3.) * 1.6 : polyR(d, 6.) * 1.08', true) },
 
   // ───────────── ODEOLOGY (the owl logo as laser lines) ─────────────
+  // Owls where you touch: one owl per finger
+  { id: 'o_tap', name: 'Ugle-tryk', cat: 'owl', knobs: { size: 'Tykkelse', flow: 'Beat-puls', density: 'Størrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw();
+  ${LOOP_L} float s = (.15 + uDensity * .55) * (1. + uFlow * .35 * kick(4.)) * (.6 + .4 * ss(0., .25, ag));   // pops up, then pumps on the beat
+    c += pal(.55 + .45 * h11(float(i) * 3.7)) * beam(owlD((p - q) / s), w / s) * am; }
+  return c; }` },
+
+  { id: 'o_grow', name: 'Ugle-vokser', cat: 'owl', knobs: { size: 'Tykkelse', flow: 'Fart', density: 'Startstørrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw();
+  ${LOOP_L} float s = (.05 + uDensity * .3) + ag * (.03 + uFlow * .3);          // starts small and keeps growing slowly
+    c += pal(.55 + .45 * h11(float(i) * 3.7)) * beam(owlD((p - q) / s), w / s) * am * (.8 + .4 * kick(4.)); }
+  return c; }` },
+
+  { id: 'o_shrink', name: 'Ugle-krymper', cat: 'owl', knobs: { size: 'Tykkelse', flow: 'Fart', density: 'Startstørrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw();
+  ${LOOP_L} float s0 = .3 + uDensity * .9; float s = s0 * exp(-ag * (.1 + uFlow * 1.2));   // lands big, slowly sinks to nothing
+    if(s < .01) continue; c += pal(.4 + .6 * s / s0) * beam(owlD((p - q) / s), w / max(s, .05)) * am * ss(.01, .06, s) * (.8 + .4 * kick(4.)); }
+  return c; }` },
+
+  { id: 'o_ripple', name: 'Ugle-ripple', cat: 'owl', knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Antal' }, src: OWLH + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float N = 2. + floor(uDensity * 5.);
+  ${LOOP_L} for(int k = 0; k < 7; k++){ if(float(k) >= N) break; float age = (uBeat + float(k)) / N;   // a new owl leaves your finger on every beat
+      float s = .08 + age * 1.2; vec2 d = (p - q) * rot((uFlow - .5) * age * 2.) / s;
+      c += pal(1. - age * .8) * beam(owlD(d), w / s) * (1. - age) * (k == 0 ? 1. + kick(6.) : 1.) * am; } }
+  return c; }` },
+
   { id: 'o_trace', name: 'Uglen tegnes', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Tempo', density: 'Størrelse' }, src: OWLH + `
 vec3 fx(vec2 uv){ float s = owlS(); vec2 q = owlP(asp(uv), s); q.x = -abs(q.x); float w = lw() / s;
   float len = uFlow < .33 ? 16. : uFlow < .66 ? 8. : 4.;                       // draws over 4, 2 or 1 bar

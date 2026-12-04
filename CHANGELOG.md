@@ -21,3 +21,4 @@
 
 - Ny Laser-fane: Scanner Sweep, Target Pulse (●■▲), Laser Burst, Tunnel Spiral, Waveform Runner og BlingBling (●■▲⬢ + Random) med celle-fase.
 - Ny Odeology-fane: uglen som laserlinjer (tegnes, puls, eksplosion, grid, scan, glitch).
+- Ugler hvor du trykker: Ugle-tryk, Ugle-vokser, Ugle-krymper, Ugle-ripple.
