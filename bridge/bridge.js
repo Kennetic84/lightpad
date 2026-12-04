@@ -189,11 +189,18 @@ async function ndiConfig(c, cfg){
   const name = String(cfg.name || 'Lightpad').slice(0, 60);
   if(c.ndi && c.ndi.name === name){ c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name })); return; }
   if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} }
-  try {
-    const sender = await g.send({ name, clockVideo: false, clockAudio: false });
-    c.ndi = { sender, name, busy: false, fps: cfg.fps || 30, frames: 0, dropped: 0 }; log('NDI source started:', name);
-    c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name }));
-  } catch(e){ c.ndi = null; c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: 'Could not start NDI: ' + e.message })); log('NDI error:', e.message); }
+  // a source with this name may already exist (another Lightpad tab, or an old bridge still running): then try "name 2", "name 3" …
+  let lastErr = null;
+  for(let k = 1; k <= 5; k++){
+    const nm = k === 1 ? name : `${name} ${k}`;
+    try {
+      const sender = await g.send({ name: nm, clockVideo: false, clockAudio: false });
+      c.ndi = { sender, name: nm, busy: false, fps: cfg.fps || 30, frames: 0, dropped: 0 }; log('NDI source started:', nm);
+      c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name: nm })); return;
+    } catch(e){ lastErr = e; log('NDI: could not create "' + nm + '":', e.message); }
+  }
+  c.ndi = null;
+  c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: 'Could not start NDI: ' + (lastErr && lastErr.message) + ' – is NDI Tools / NDI Runtime installed? Close other Lightpad tabs and old bridge windows (or end "Node.js" in Task Manager) and try again.' }));
 }
 function ndiFrame(c, buf){
   const n = c.ndi; if(!n) return;
