@@ -1,5 +1,5 @@
 // Offline support: network first, cached copy when offline (so the app also starts at a venue with no internet).
-const CACHE = 'lightpad-v2';
+const CACHE = 'lightpad-v3';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.json', 'js/app.js', 'js/engine.js', 'js/effects.js', 'js/glsl.js', 'js/sims.js',
   'js/palettes.js', 'js/tempo.js', 'js/touch.js', 'js/dmx.js', 'js/bridge.js', 'js/midi.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

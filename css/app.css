@@ -336,3 +336,5 @@ body.preview .stage{box-shadow:0 0 0 3px #f5b400}
 
 .freset{position:absolute;top:4px;right:6px;width:26px;height:22px;border-radius:6px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font:700 14px/1 var(--cond);z-index:2}
 .freset:active{background:var(--acc);color:#120800}
+
+.brand .ver{font:600 11px/1 var(--cond);color:var(--dim);margin-left:4px}

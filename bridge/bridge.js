@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
