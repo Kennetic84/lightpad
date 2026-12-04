@@ -26,7 +26,7 @@ void main(){ vec2 uv = mirror(vUv);
 const FEEDBACK_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uCur, uPrev; uniform float uDecay, uDrift; in vec2 vUv; out vec4 o;
-void main(){ vec3 cur = texture(uCur, vUv).rgb; vec3 prev = texture(uPrev, vUv - vec2(0., uDrift)).rgb * uDecay;
+void main(){ vec3 cur = texture(uCur, vUv).rgb; vec3 prev = max(texture(uPrev, vUv - vec2(0., uDrift)).rgb * uDecay - .003 * step(.001, uDecay), 0.);   /* the small subtraction lets the last faint pixels die instead of sticking (half-float rounding) */
   o = vec4(max(cur, prev), 1.); }`;
 
 const BLIT_FS = `#version 300 es

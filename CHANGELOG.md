@@ -64,3 +64,5 @@
 - Squares: fingers make their own square where they touch (no more jumping); Size, Fill, Rate (one in-and-out every 1–16 beats), Count.
 - Smoke beams: a fixed rig of 4–24 lamps along the top that fade softly in and out with the music; lamps near your finger light up and turn to point at it.
 - Trails no longer drift up/down – they stay where the light was.
+- Hex pulse: Heat is now **Shape** – hexagons, triangles, squares, circles or diamonds (put it on two layers with different shapes to stack them).
+- Trails/latch: the last faint pixels now fade all the way out instead of sticking.
