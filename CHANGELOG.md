@@ -28,3 +28,4 @@
 - Fadere glider, og Speed/Flow-drejning integreres løbende → ingen hop, når man skruer (fx Tunnel).
 - ♪-knap pr. lag: lyd styrer kun det lags lys eller én af dets fadere.
 - Auto: gamle punkter bliver ved med at bevæge sig, mens de fader ud, når du rører igen.
+- Auto starter præcis der, hvor fingeren slap, og driver roligt derfra (intet hop).

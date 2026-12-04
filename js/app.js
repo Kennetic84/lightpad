@@ -344,10 +344,12 @@ function autoTick(){
   const fingerDown = touches.slots.some((s, i) => s.down && !s.latched && !LOOP_SLOTS.includes(i));
   if(S.latch && (held.length || fingerDown)){
     LOOP_SLOTS.forEach(si => touches.slots[si].down = false);
-    held.forEach(sl => { const k = touches.slots.indexOf(sl); if(sl.autoB0 == null || sl.autoFor !== sl.anchor){ sl.autoB0 = tempo.beats(); sl.autoFor = sl.anchor; }
-      const ease = Math.min(1, (tempo.beats() - sl.autoB0) / 4);      // glides out from where your finger was over one bar
-      const ph = b * Math.PI * 2 + k * 2.1, r = amp * .55 * ease * ease * (3 - 2 * ease);
-      const x = Math.min(1, Math.max(0, sl.anchor[0] + r * Math.sin(ph * (1 + k * .25) + k))), y = Math.min(1, Math.max(0, sl.anchor[1] + r * .9 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3)));
+    held.forEach(sl => { const k = touches.slots.indexOf(sl); const ph = b * Math.PI * 2 + k * 2.1, r = amp * .55;
+      const px = Math.sin(ph * (1 + k * .25) + k), py = Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
+      // the path is shifted so it starts exactly where your finger let go: no jump, it just slowly starts to drift from there
+      if(sl.autoFor !== sl.anchor){ sl.autoFor = sl.anchor; sl.autoB0 = tempo.beats(); sl.autoP0 = [px, py]; }
+      const e = Math.min(1, (tempo.beats() - sl.autoB0) / 2), ease = e * e * (3 - 2 * e);
+      const x = Math.min(1, Math.max(0, sl.anchor[0] + r * ease * (px - sl.autoP0[0]))), y = Math.min(1, Math.max(0, sl.anchor[1] + r * .9 * ease * (py - sl.autoP0[1])));
       sl.vx = (x - sl.rx) * 60; sl.vy = (y - sl.ry) * 60; sl.rx = x; sl.ry = y; });
     return; }
   LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
