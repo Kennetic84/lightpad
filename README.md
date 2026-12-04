@@ -155,3 +155,12 @@ Tynde laser-linjer på sort, lavet til projektor. Kører selv på beatet – fin
 - **Waveform Runner** – Amplitude / Bølgeform (sinus → trekant → firkant) / Frekvens.
 - **BlingBling ● ■ ▲ ⬢ Random** – grid hvor formerne zoomer 1 → 0 over 2 takter. Stroke / Celle-fase (0 = samtidig, op = hver celle starter på sit eget beat) / Repeat (rækker; kolonner fylder bredden, så formerne holder sig runde).
 Lydstyring: Indstillinger → Lyd styrer en fader.
+
+## Odeology-fanen
+Uglen fra Odeology-logoet, lagt ind som laserlinjer (ingen billedfil nødvendig). Fingrene flytter uglen, og holder du, bliver den større.
+- **Uglen tegnes** – en laser-"pen" tegner uglen streg for streg og blinker, når den er færdig. Tempo: 4 / 2 / 1 takt.
+- **Ugle-puls** – en kopi af uglen sendes ud på hvert beat og vokser ud over kanten.
+- **Ugle-eksplosion** – stregerne springer fra hinanden på beatet og samler sig igen. Spræng = hvor meget.
+- **Ugle-grid** – mange ugler, der zoomer 1 → 0 som BlingBling, med celle-fase.
+- **Ugle-scan** – en scanlinje løber ned over uglen, fuld flash på hvert 4. beat.
+- **Ugle-glitch** – skiver hopper og RGB-split på beatet. Kaos = hvor meget.

@@ -69,6 +69,15 @@ vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 5. + .5); float nx = max(1., f
   float line = ss(w, w * .4, abs(sd)) * 1.2 + exp(-abs(sd) / (w * 4.)) * .2;
   return pal(.3 + .7 * s + boost * .3) * line * (.7 + .3 * kick(4.) + boost * (1. + kick(3.))) * ss(0., .05, s); }`;
 
+// Odeology owl: the logo as 19 line segments (left half + centre, mirrored), drawn like a laser
+const OWLH = LZ + `
+const int OWLN = 19;
+const vec4 OWL[19] = vec4[19](vec4(-0.1112,0.1992,0.0000,0.1992),vec4(-0.1112,0.1992,-0.1876,0.0747),vec4(-0.0946,0.1784,-0.0008,0.0954),vec4(-0.0008,0.0954,-0.0008,0.0041),vec4(-0.1817,0.0705,-0.0008,-0.0083),vec4(-0.1876,0.0747,-0.0008,-0.2448),vec4(0.0548,-0.1784,-0.1154,-0.4896),vec4(-0.2191,-0.0788,-0.0755,-0.1643),vec4(-0.0697,-0.1743,-0.2066,-0.3112),vec4(-0.3037,0.2780,-0.2996,0.0581),vec4(-0.5469,0.1245,-0.2996,0.0581),vec4(-0.2996,0.0581,-0.2191,-0.0788),vec4(-0.2191,-0.0788,-0.4349,-0.1328),vec4(-0.5012,0.4896,-0.1552,0.1436),vec4(-0.5012,0.4896,-0.5469,0.1245),vec4(-0.5469,0.1245,-0.4349,-0.1328),vec4(-0.4349,-0.1328,-0.2066,-0.3112),vec4(-0.2066,-0.3112,-0.1154,-0.4896),vec4(-0.1154,-0.4896,0.0000,-0.4896));
+float owlD(vec2 p){ p.x = -abs(p.x); float d = 1e9; for(int k = 0; k < OWLN; k++) d = min(d, sdSeg(p, OWL[k].xy, OWL[k].zw)); return d; }
+vec2 owlP(vec2 p, float s){ vec2 c = ctr(); return (p - c) / (s * (1. + anyTouch() * .3)); }     // owl space; fingers move it, holding makes it bigger
+float owlS(){ return .35 + uDensity * .6; }
+`;
+
 // Two-shot: one look while you hold, another that fires when you let go
 const TS = `
 bool tsActive(int i){ return (uR[i].x < 0. && uT[i].z > .01) || (uR[i].x >= 0. && uR[i].x < 1.8); }
@@ -693,6 +702,58 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float f = 
   { id: 'l_bling_x', name: 'BlingBling Random', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: LZ + BLING(
     'shp < 1. ? length(d) : shp < 2. ? max(abs(d.x), abs(d.y)) : shp < 3. ? polyR(d, 3.) * 1.6 : polyR(d, 6.) * 1.08', true) },
 
+  // ───────────── ODEOLOGY (the owl logo as laser lines) ─────────────
+  { id: 'o_trace', name: 'Uglen tegnes', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Tempo', density: 'Størrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ float s = owlS(); vec2 q = owlP(asp(uv), s); q.x = -abs(q.x); float w = lw() / s;
+  float len = uFlow < .33 ? 16. : uFlow < .66 ? 8. : 4.;                       // draws over 4, 2 or 1 bar
+  float ph = fract(beats() / len); float prog = min(ph * 1.35, 1.) * float(OWLN); float hold = ss(.74, .76, ph);
+  vec3 c = vec3(0);
+  for(int k = 0; k < OWLN; k++){ float f = clamp(prog - float(k), 0., 1.); if(f <= 0.) break;
+    vec2 a = OWL[k].xy, b = mix(a, OWL[k].zw, f); float d = sdSeg(q, a, b);
+    c += pal(.55 + .45 * float(k) / float(OWLN)) * beam(d, w) * (1. + hold * kick(4.) * 1.5);
+    if(f < 1.) c += pal(1.) * exp(-length(q - b) * 40.) * 1.5; }               // the bright laser "pen"
+  return c * (1. - ss(.92, 1., ph)); }` },
+
+  { id: 'o_pulse', name: 'Ugle-puls', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Størrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ float s = owlS(); vec2 p0 = owlP(asp(uv), s); float w = lw() / s; vec3 c = vec3(0);
+  c += pal(.9) * beam(owlD(p0), w) * (1. + kick(5.));
+  for(int k = 0; k < 4; k++){ float age = (uBeat + float(k)) / 4.;            // an echo of the owl leaves on every beat and grows past the edges
+    vec2 p = p0 * rot((uFlow - .5) * age * 2.) / (1. + age * 4.);
+    c += pal(1. - age * .8) * beam(owlD(p), w / (1. + age * 4.)) * (1. - age) * .8; }
+  return c; }` },
+
+  { id: 'o_explode', name: 'Ugle-eksplosion', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Spræng', density: 'Størrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ float s = owlS(); vec2 p0 = owlP(asp(uv), s); float w = lw() / s; vec3 c = vec3(0);
+  float bar = mod(uBeatCount, 4.); float blow = (uFlow * .6 + .1) * (bar > 2.5 ? 1. - ss(0., 1., uBeat) : kick(2.5)) + anyTouch() * .25;   // beat 4 drifts apart and snaps back
+  for(int side = 0; side < 2; side++){ float sx = side == 0 ? 1. : -1.; vec2 p = vec2(p0.x * sx, p0.y);
+    for(int k = 0; k < OWLN; k++){ vec2 a = OWL[k].xy, b = OWL[k].zw; vec2 m = (a + b) * .5; vec2 dir = normalize(m + vec2(-.001, .0001));
+      float r = (h11(float(k) + float(side) * 31.) - .5) * blow * 3.; vec2 off = dir * blow * (.4 + h11(float(k)) * .6);
+      vec2 q = (p - m - off) * rot(r) + m; c += pal(.5 + .5 * h11(float(k))) * beam(sdSeg(q, a, b), w); } }
+  return c * .8; }` },
+
+  { id: 'o_grid', name: 'Ugle-grid', cat: 'owl', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: OWLH + `
+vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 4. + .5); float nx = max(1., floor(n * A + .5)); vec2 g = uv * vec2(nx, n); vec2 gi = floor(g);
+  float idx = gi.x + (n - 1. - gi.y) * nx; float st = floor(uFlow * 4. + .5); float lt = fract((beats() - idx * st) / 8.); float sz = 1. - lt;   // zoom 1 → 0, own beat per cell
+  vec2 d = (fract(g) - .5) * vec2(A * n / nx, 1.) / max(sz * .95, .02); float w = (.006 + uSize * .03) / max(sz, .05);
+  float boost = 0.; vec2 cc = (gi + .5) / vec2(nx, n); for(int i = 0; i < 10; i++){ if(i >= uTN) break; boost = max(boost, exp(-length(asp(cc) - tp(i)) * 5.) * uT[i].z); }
+  return pal(.3 + .7 * sz + boost * .3) * beam(owlD(d), w) * (.7 + .3 * kick(4.) + boost) * ss(0., .05, sz); }` },
+
+  { id: 'o_scan', name: 'Ugle-scan', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Fart', density: 'Størrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ float s = owlS(); vec2 q = owlP(asp(uv), s); float w = lw() / s; float d = owlD(q);
+  float sp = uFlow < .5 ? 4. : 2.; float y = .55 - fract(beats() / sp) * 1.1;   // a scan line runs down the owl
+  float near = exp(-abs(q.y - y) * 14.); float lit = beam(d, w);
+  vec3 c = pal(.8) * lit * (.12 + near * 1.6) + pal(1.) * beam(q.y - y, w * .6) * ss(.75, .6, abs(q.x)) * .5;
+  c += pal(.6) * lit * kick(6.) * step(3.5, mod(uBeatCount, 4.) + 1.);          // full flash on every 4th beat
+  return c; }` },
+
+  { id: 'o_glitch', name: 'Ugle-glitch', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Kaos', density: 'Størrelse' }, src: OWLH + `
+vec3 fx(vec2 uv){ float s = owlS(); vec2 p = asp(uv); float w = lw() / s; float t = uBeatCount + floor(uBeat * 4.);
+  float rows = 18.; float r = floor(uv.y * rows); float hit = step(1. - uFlow * .7 - anyTouch() * .3, h21(vec2(r, t)));   // some slices jump sideways
+  p.x += (h21(vec2(t, r)) - .5) * .25 * hit;
+  float sp = (.004 + uFlow * .03) * (kick(3.) + hit);                             // RGB split
+  float dr = owlD(owlP(p + vec2(sp, 0), s)), dg = owlD(owlP(p, s)), db = owlD(owlP(p - vec2(sp, 0), s));
+  vec3 base = pal(.8); return vec3(base.r * beam(dr, w), base.g * beam(dg, w), base.b * beam(db, w)) * 1.2 + pal(1.) * beam(dg, w) * .3; }` },
+
   // ───────────── TWO-SHOT (hold builds, release fires) ─────────────
   { id: 'nova', name: 'Nova', cat: 'twoshot', twoshot: true, knobs: { size: 'Størrelse', flow: 'Stråler', density: 'Gnister' }, src: TS + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
@@ -777,6 +838,7 @@ export const CATS = [
   { id: 'media', name: 'Billede' },
   { id: 'techno', name: 'Techno' },
   { id: 'laser', name: 'Laser' },
+  { id: 'owl', name: 'Odeology' },
   { id: 'twoshot', name: 'Two-shot' },
   { id: 'sim', name: 'Sim' },
 ];
