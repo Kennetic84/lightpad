@@ -18,3 +18,5 @@
 - Tests: `node tests/run.js` (pakker/patch) + Playwright e2e i `tests/e2e`
 
 - Techno-effekterne reagerer nu på fingrene: egne ringe/blobs/hex-bølger hvor du rører, lasere sigter på fingeren, barer skubbes op, glitch/truchet/speed går vilde lokalt, prikker får en linse. Hold = kraftigere.
+
+- Ny Laser-fane: Scanner Sweep, Target Pulse (●■▲), Laser Burst, Tunnel Spiral, Waveform Runner og BlingBling (●■▲⬢ + Random) med celle-fase.

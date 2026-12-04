@@ -30,6 +30,45 @@ vec2 ctr(){ return anyTouch() > .01 ? tcenter() : vec2(A * .5, .5); }
 float beats(){ return uBeatCount + uBeat; }
 `;
 
+// Laser bank: crisp thin lines on black, built for a projector. Thickness from Størrelse.
+const LZ = TK + `
+float polyR(vec2 p, float n){ float a = atan(p.x, p.y) + PI; float r = TAU / n; return cos(floor(.5 + a / r) * r - a) * length(p); }
+float lw(){ return .0015 + uSize * .012; }
+float beam(float d, float w){ d = abs(d); return ss(w, w * .25, d) * 1.3 + exp(-d / (w * 5.)) * .25; }
+float trail(float d){ return d < 0. ? exp(d * 7.) * .35 : 0.; }
+`;
+const LOOP_L = `for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; vec2 q = tp(i); float ag = uT[i].w;`;
+
+// Target Pulse: a new outline is born in the centre on every beat and grows until it is past every edge
+const TARGET = (shape) => `
+float tShape(vec2 d){ return ${shape}; }
+vec3 pulses(vec2 p, vec2 o, float N, float w, float R, float spin){ vec3 c = vec3(0);
+  for(int k = 0; k < 12; k++){ if(float(k) >= N) break; float age = (uBeat + float(k)) / N;
+    vec2 d = (p - o) * rot(spin + (uBeatCount - float(k)) * .2 * uFlow);
+    float r = tShape(d) - age * R; c += pal(1. - age * .7) * beam(r, w * (1. + age)) * (k == 0 ? 1. + kick(6.) : 1.); }
+  return c; }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 2. + floor(uDensity * 10.); float R = length(vec2(A * .5, .5)) * 1.15;
+  float spin = (uFlow - .5) * T; vec3 c = pulses(p, vec2(A * .5, .5), N, lw(), R, spin) * (1. - anyTouch() * .85);
+  ${LOOP_L} c += pulses(p, q, N, lw(), R * 1.6, spin) * am; }      // fingers become the centre
+  return c; }`;
+
+// BlingBling: Repeat × Repeat grid, every shape zooms 1 → 0 over two bars; Celle-fase starts each cell on its own beat
+const BLING = (shape, random) => `
+vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 5. + .5); float nx = max(1., floor(n * A + .5));   // Repeat = rows; columns fill the width so cells stay square
+  vec2 g = uv * vec2(nx, n); vec2 gi = floor(g);
+  float idx = gi.x + (n - 1. - gi.y) * nx;                                  // reading order: left→right, top→bottom
+  float step_ = floor(uFlow * 4. + .5);                                    // 0 = all together, 1..4 = beats between cells
+  float lt = fract((beats() - idx * step_) / 8.);
+  float cyc = floor((beats() - idx * step_) / 8.);
+  vec2 d = (fract(g) - .5) * 2. * vec2(A * n / nx, 1.);                    // square local space, no ovals
+  float shp = floor(h21(gi + cyc * 7.3) * 4.);
+  d *= rot(${random ? 'floor(h21(gi + cyc * 3.1) * 8.) * PI / 4. + ' : ''}(h11(idx) - .5) * T * .4);
+  float s = 1. - lt;                                                       // the original zoom: size 1 → 0
+  float w = .015 + uSize * .12; float sd = (${shape}) - s * .92;
+  float boost = 0.; vec2 cc = (gi + .5) / vec2(nx, n); ${LOOP_L} boost = max(boost, exp(-length(asp(cc) - q) * 5.) * am); }
+  float line = ss(w, w * .4, abs(sd)) * 1.2 + exp(-abs(sd) / (w * 4.)) * .2;
+  return pal(.3 + .7 * s + boost * .3) * line * (.7 + .3 * kick(4.) + boost * (1. + kick(3.))) * ss(0., .05, s); }`;
+
 // Two-shot: one look while you hold, another that fires when you let go
 const TS = `
 bool tsActive(int i){ return (uR[i].x < 0. && uT[i].z > .01) || (uR[i].x >= 0. && uR[i].x < 1.8); }
@@ -590,6 +629,70 @@ vec3 fx(vec2 uv){ float N = 10. + floor(uDensity * 50.); vec2 p = asp(uv) * N; v
   float r = length(p - g); float rad = min(v, 1.3) * (.25 + uSize * .45);
   return pal(min(v, 1.)) * ss(rad, rad - .08, r) * 1.4; }` },
 
+  // ───────────── LASER (thin scanner-style lines on black; runs by itself, fingers take over) ─────────────
+  { id: 'l_sweep', name: 'Scanner Sweep', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Vinkel', density: 'Linjer' }, src: LZ + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 1. + floor(uDensity * 7.); float w = lw();
+  float ang = (uFlow - .5) * PI + sin(beats() * PI / 8.) * .3 * uFlow;            // direction, slowly rocking with the music
+  vec2 n = vec2(cos(ang), sin(ang)); float span = abs(n.x) * A + abs(n.y);
+  for(int i = 0; i < 8; i++){ if(float(i) >= M) break; float fi = float(i);
+    float ph = fract(beats() / 4. + fi / M);                                        // one pass per bar, lines offset from each other
+    float pos = (ph - .5) * span * 1.15; float d = dot(p - vec2(A * .5, .5), n) - pos;
+    c += pal(.6 + .4 * fi / M) * (beam(d, w) + trail(d) * .5) * (.8 + .4 * kick(4.)); }
+  // fingers: a sweep line locks onto each finger and pivots around it
+  ${LOOP_L}
+    vec2 m = vec2(cos(ang + T * .8 + float(i)), sin(ang + T * .8 + float(i))); float d = dot(p - q, m);
+    c += pal(1.) * beam(d, w * 1.3) * am * 1.4; }
+  return c; }` },
+
+  { id: 'l_target_c', name: 'Target Pulse ●', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Pulser' }, src: LZ + TARGET('length(d)') },
+  { id: 'l_target_s', name: 'Target Pulse ■', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Pulser' }, src: LZ + TARGET('max(abs(d.x), abs(d.y))') },
+  { id: 'l_target_t', name: 'Target Pulse ▲', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Pulser' }, src: LZ + TARGET('polyR(d, 3.) * 1.6') },
+
+  { id: 'l_burst', name: 'Laser Burst', cat: 'laser', selfrun: true, knobs: { size: 'Længde', flow: 'Rotation', density: 'Stråler' }, src: LZ + `
+vec3 burst(vec2 p, vec2 o, float N, float w, float spin, float len){ vec2 d = p - o; float r = length(d); float a = atan(d.y, d.x) + spin;
+  float s = TAU / N; float k = floor(a / s + .5); float da = a - k * s; float dist = abs(sin(da)) * r;
+  float on = step(.35, h11(k + uBeatCount * 7.));                                  // some rays drop out, new set every beat
+  float fadeOut = ss(len, len * .4, r) * ss(0., .04, r);
+  return pal(.4 + .6 * h11(k)) * beam(dist, w) * fadeOut * mix(1., on, .5); }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 4. + floor(uDensity * 28.); float w = lw();
+  float spin = (uFlow - .5) * T * 2.; float len = (.3 + uSize * 1.5) * (.7 + .5 * kick(4.));
+  float strobe = mix(1., step(.5, fract(uBeat * 4.)), step(.85, uFlow));             // top of Rotation = strobe on 16ths
+  vec3 c = burst(p, vec2(A * .5, .5), N, w, spin, len) * (1. - anyTouch() * .8);
+  ${LOOP_L} c += burst(p, q, N, w * 1.2, spin + ag, len * (1. + min(ag, 2.) * .4)) * am * 1.3; }
+  return c * strobe; }` },
+
+  { id: 'l_spiral', name: 'Tunnel Spiral', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Retning', density: 'Arme' }, src: LZ + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); float r = length(p); float a = atan(p.y, p.x); float w = lw();
+  float arms = 1. + floor(uDensity * 7.); float dir = uFlow < .5 ? -1. : 1.; float sp = abs(uFlow - .5) * 2.;
+  float z = log(max(r, 1e-3)) * 3.;                                                  // log-polar: depth illusion
+  float v = a * arms / TAU + z - dir * beats() * (.25 + sp) * (1. + anyTouch());   // holding a finger pushes you faster
+  float d = (fract(v) - .5) / (arms / TAU * 1. + 3.) * r * 2.;                       // distance to nearest arm, in screen units
+  float ring = fract(z * .5 - dir * beats() * .5); float rd = (ring - .5) * r * .6;
+  vec3 c = pal(fract(v * .1) * .5 + .5) * beam(d, w) + pal(1.) * beam(rd, w) * .5 * kick(3.);
+  return c * ss(.01, .12, r); }` },
+
+  { id: 'l_wave', name: 'Waveform Runner', cat: 'laser', selfrun: true, knobs: { size: 'Amplitude', flow: 'Bølgeform', density: 'Frekvens' }, src: LZ + `
+float wf(float x){ float s = sin(x); float tr = asin(s) / (PI * .5); float sq = clamp(s * 6., -1., 1.);   // sine → triangle → square
+  return uFlow < .5 ? mix(s, tr, uFlow * 2.) : mix(tr, sq, uFlow * 2. - 1.); }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float f = 2. + uDensity * 14.;
+  float amp = (.05 + uSize * .4) * (.7 + .5 * kick(3.)); float yc = .5;
+  ${LOOP_L} amp = max(amp, abs(uT[i].y - .5) * 1.2 * am); yc = mix(yc, uT[i].y, am * .5); }   // finger height = amplitude
+  float head = fract(beats() / 4.) * A * 1.3 - .15 * A;                              // the wave runs across once per bar...
+  for(int k = 0; k < 3; k++){ float fk = float(k);
+    float x = p.x; float y = yc + wf(x / A * f * TAU / 2. - beats() * PI * (1. + fk * .5)) * amp * (1. - fk * .3);
+    float dy = (p.y - y) / sqrt(1. + pow(amp * f * PI / A, 2.) * .5);
+    float behind = head - x; float fade = behind < 0. ? exp(behind * 30.) : exp(-behind * (2. + (1. - uSize) * 3.));   // ...and fades out behind itself
+    c += pal(.5 + .25 * fk) * beam(dy, w) * mix(fade, 1., .35) * (1. - fk * .35) * 1.6; }
+  return c; }` },
+
+  // BlingBling: a grid of shapes that zoom from full size to nothing; each cell can start on its own beat
+  { id: 'l_bling_c', name: 'BlingBling ●', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: LZ + BLING('length(d)') },
+  { id: 'l_bling_s', name: 'BlingBling ■', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: LZ + BLING('max(abs(d.x), abs(d.y))') },
+  { id: 'l_bling_t', name: 'BlingBling ▲', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: LZ + BLING('polyR(d, 3.) * 1.6') },
+  { id: 'l_bling_h', name: 'BlingBling ⬢', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: LZ + BLING('polyR(d, 6.) * 1.08') },
+  { id: 'l_bling_x', name: 'BlingBling Random', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: LZ + BLING(
+    'shp < 1. ? length(d) : shp < 2. ? max(abs(d.x), abs(d.y)) : shp < 3. ? polyR(d, 3.) * 1.6 : polyR(d, 6.) * 1.08', true) },
+
   // ───────────── TWO-SHOT (hold builds, release fires) ─────────────
   { id: 'nova', name: 'Nova', cat: 'twoshot', twoshot: true, knobs: { size: 'Størrelse', flow: 'Stråler', density: 'Gnister' }, src: TS + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
@@ -673,6 +776,7 @@ export const CATS = [
   { id: 'wash', name: 'Wash' },
   { id: 'media', name: 'Billede' },
   { id: 'techno', name: 'Techno' },
+  { id: 'laser', name: 'Laser' },
   { id: 'twoshot', name: 'Two-shot' },
   { id: 'sim', name: 'Sim' },
 ];

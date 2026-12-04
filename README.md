@@ -145,3 +145,13 @@ tests/                       test af DMX-pakker (node tests/run.js)
 
 - Browser med WebGL2 (Chrome, Edge, Firefox, Safari 15+). Fluid/Particles kræver float-render targets (alle nyere GPU'er).
 - Node.js 18+ til bridgen.
+
+## Laser-fanen
+Tynde laser-linjer på sort, lavet til projektor. Kører selv på beatet – fingrene tager over.
+- **Scanner Sweep** – Tykkelse / Vinkel / Linjer. Én tur pr. takt, linjerne forskudt.
+- **Target Pulse ● ■ ▲** – ny form fra midten på hvert beat, vokser ud over kanten. Tykkelse / Drej / Pulser.
+- **Laser Burst** – stråler fra midten. Længde / Rotation (helt oppe = strobe) / Stråler.
+- **Tunnel Spiral** – Tykkelse / Retning (under midten = baglæns) / Arme.
+- **Waveform Runner** – Amplitude / Bølgeform (sinus → trekant → firkant) / Frekvens.
+- **BlingBling ● ■ ▲ ⬢ Random** – grid hvor formerne zoomer 1 → 0 over 2 takter. Stroke / Celle-fase (0 = samtidig, op = hver celle starter på sit eget beat) / Repeat (rækker; kolonner fylder bredden, så formerne holder sig runde).
+Lydstyring: Indstillinger → Lyd styrer en fader.
