@@ -268,14 +268,18 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .01 + uSize * .0
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   float P = uSpeed < .2 ? 8. : uSpeed < .4 ? 4. : uSpeed < .7 ? 2. : 1.;   /* Rate: a wave every 8, 4, 2 or 1 beat */
   float bt = uBeatCount + uBeat;
-  ${LOOP(`float t0 = floor((bt - ag * uBpm / 60.) * 4. + .5) / 4.;   /* each finger keeps its own timing: the wave starts on the ¼ beat nearest to when you touched */
+  ${LOOP(`float Q = P / 8.; float t0 = floor((bt - ag * uBpm / 60.) / Q + .5) * Q;   /* each finger keeps its own timing: snapped to the nearest 1/8 of the Rate (⅛ beat at 1 beat, ¼ at 2 …) */
     float ph = fract((bt - t0) / P); float R = ph * (.3 + uSize * 1.5);
     float d = length(p - q); float ring = exp(-abs(d - R) * (30. + uDensity * 60.)); c += pal(1. - ph) * ring * am * (1. - ph * .7);`)}
   return c * 1.3; }` },
 
-  { id: 'kick', name: 'Kick', cat: 'beat', flash: true, src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 n = nearest(p); float k = kick(3. + uFlow * 12.);
-  return pal(1. - n.x) * k * exp(-n.x * (5. - uSize * 4.5)) * n.y * 1.4; }` },
+  { id: 'kick', name: 'Kick', cat: 'beat', flash: true, knobs: { speed: 'Rate' }, steps: { speed: [[.2, '4 beats'], [.4, '2 beats'], [.6, '1 beat'], [.8, '½ beat'], [1.01, '¼ beat']] }, src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float bt = uBeatCount + uBeat;
+  float P = uSpeed < .2 ? 4. : uSpeed < .4 ? 2. : uSpeed < .6 ? 1. : uSpeed < .8 ? .5 : .25;   /* Rate: a hit every 4 … ¼ beats */
+  ${LOOP(`float Q = P / 8.; float t0 = floor((bt - ag * uBpm / 60.) / Q + .5) * Q;   /* each finger hits on its own grid, snapped near to when you touched */
+    float k = exp(-fract((bt - t0) / P) * P * (3. + uFlow * 12.)) * uPulse; float d = length(p - q);
+    c += pal(1. - d) * k * exp(-d * (5. - uSize * 4.5)) * am * 1.4;`)}
+  return c; }` },
 
   { id: 'pulse', name: 'Pulse', cat: 'beat', src: `
 vec3 fx(vec2 uv){ float k = kick(2. + uFlow * 14.); vec3 n = nearest(asp(uv)); float sp = mix(1., exp(-n.x * 3.), 1. - uSize);
