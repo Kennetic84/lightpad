@@ -56,3 +56,4 @@
 - **Trails per layer** (and ♪ on Trails): every layer has its own trails; only Master is shared now.
 - Rain: Density is now Amount.
 - Wrap is sideways only; top and bottom bounce.
+- Fluid: Speed reaches much slower (down to ~5 % of normal).
