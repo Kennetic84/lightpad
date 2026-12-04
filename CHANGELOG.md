@@ -55,3 +55,4 @@
 - Breathe: Size (glow around the fingers ↔ whole picture), Strength (how deep it breathes), Rate. Steps: Density is now Amount.
 - **Trails per layer** (and ♪ on Trails): every layer has its own trails; only Master is shared now.
 - Rain: Density is now Amount.
+- Wrap is sideways only; top and bottom bounce.

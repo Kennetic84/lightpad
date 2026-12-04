@@ -367,9 +367,9 @@ function autoTick(){
       // the path is shifted so it starts exactly where your finger let go: no jump, it just slowly starts to drift from there
       if(sl.autoFor !== sl.anchor){ sl.autoFor = sl.anchor; sl.autoB0 = tempo.beats(); sl.autoP0 = [px, py]; }
       const e = Math.min(1, (tempo.beats() - sl.autoB0) / 2), ease = e * e * (3 - 2 * e);
-      const edge = v => S.wrap ? v - Math.floor(v) : 1 - Math.abs(1 - Math.abs(v) % 2);   // Rundt: come in on the other side; else bounce back, never stick
-      const x = edge(sl.anchor[0] + r * ease * (px - sl.autoP0[0])), y = edge(sl.anchor[1] + r * .9 * ease * (py - sl.autoP0[1]));
-      let dvx = x - sl.rx, dvy = y - sl.ry; if(S.wrap){ dvx -= Math.round(dvx); dvy -= Math.round(dvy); }   // crossing the edge is not a jump
+      const bounce = v => 1 - Math.abs(1 - Math.abs(v) % 2), edge = v => S.wrap ? v - Math.floor(v) : bounce(v);   // Wrap: sideways through the edge; top/bottom always bounce   // Rundt: come in on the other side; else bounce back, never stick
+      const x = edge(sl.anchor[0] + r * ease * (px - sl.autoP0[0])), y = bounce(sl.anchor[1] + r * .9 * ease * (py - sl.autoP0[1]));
+      let dvx = x - sl.rx, dvy = y - sl.ry; if(S.wrap) dvx -= Math.round(dvx);   // crossing the edge is not a jump
       sl.vx = dvx * 60; sl.vy = dvy * 60; sl.rx = x; sl.ry = y; });
     return; }
   LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
@@ -889,7 +889,7 @@ function buildGhosts(){
   gMap = []; if(!S.wrap) return; const a = touches.arr; const free = [];
   for(let i = 0; i < 10; i++) if(a[i * 4 + 2] <= .001 && !touches.slots[i].down && !touches.slots[i].reserved) free.push(i);
   for(let i = 0; i < 10 && free.length; i++){ const amt = a[i * 4 + 2]; if(amt <= .001) continue; const x = a[i * 4], y = a[i * 4 + 1];
-    const dx = x < .35 ? 1 : x > .65 ? -1 : 0, dy = y < .2 ? 1 : y > .8 ? -1 : 0;
+    const dx = x < .35 ? 1 : x > .65 ? -1 : 0, dy = 0;   // Wrap is sideways only
     if(dx) gMap.push([free.shift(), i, dx, 0]); if(dy && free.length) gMap.push([free.shift(), i, 0, dy]); }
 }
 function ghosted(arr, key, stride){ if(!gMap.length) return arr; const b = gBufs[key] || (gBufs[key] = new Float32Array(arr.length)); b.set(arr);

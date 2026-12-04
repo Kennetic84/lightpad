@@ -48,7 +48,7 @@ Touch screen on another computer/tablet? Open `http://<pc-ip>:8090` on it – th
 - **Wide formats:** pick e.g. 2880 × 432 or type your own resolution under Output – the stage then runs across the whole top with the controls below.
 - **Bump:** hold *Low / Mid / High / White* (or keys Q W E R) for full colour over the whole picture.
 - **Auto:** virtual fingers (1–3, set by Density) moving in time – the button next to it picks the speed: Very calm, Calm (default), Medium or Wild. **Auto + Latch:** Auto takes over the points you let go of and drifts them calmly from exactly where you left them. Touch again and your fingers win; let go and Auto takes over the new points. Old points keep moving while they fade out.
-- **Wrap:** edges connect – what leaves one side comes in on the other (fingers near an edge are also drawn on the opposite side). Without Wrap, Auto bounces off the edge instead of getting stuck.
+- **Wrap:** the left and right edges connect (sideways only) – what leaves one side comes in on the other (fingers near an edge are also drawn on the opposite side). Without Wrap, Auto bounces off the edge instead of getting stuck.
 - **Loop:** press *Loop*, play for 1–16 beats (tap the length to change it), and the movement plays back in time while you play on top. Press again to stop.
 - **Scenes:** the buttons get a small picture of the scene. 8 ready-made scenes are included. Press *Save* and then a number. Press a number to recall (keys `1`–`8`). Each layer keeps its own faders; Master is never touched by scenes.
 - With Latch on and nothing lit, picking a new effect starts it right away from the middle.
