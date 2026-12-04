@@ -72,7 +72,7 @@ export class FluidSim {
   run(P, target, setup){ const E = this.E, gl = E.gl; gl.useProgram(P.p); E.target(target); setup(P.u); E.draw(); }
   step(s){
     const E = this.E, gl = E.gl; gl.disable(gl.BLEND);
-    const dt = Math.min(0.033, s.dt) * (0.008 + Math.pow(s.faders.speed, 2) * 1.2);   // Speed: from almost frozen up to brisk (curved so the slow end has room)
+    const dt = Math.min(0.033, s.dt) * (0.006 + Math.pow(s.faders.speed, 2) * 0.5);   // Speed: from almost frozen up to ¼ of the old top speed (curved so the slow end has room)
     const texel = (w, h) => [1 / w, 1 / h];
     const aspect = E.W / E.H; const f = s.faders;
     // splats from touches
