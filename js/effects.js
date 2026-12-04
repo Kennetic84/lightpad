@@ -215,19 +215,23 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float pot = 0.;
   float m = pow(1. - lines, 6. - uSize * 5.);
   vec3 n = nearest(p); return pal(1. - n.x) * m * anyTouch() * exp(-n.x * 1.5); }` },
 
-  { id: 'smoke', name: 'Smoke', cat: 'touch', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  { id: 'smoke', name: 'Smoke', cat: 'touch', knobs: { density: 'Gravity' }, src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float g = ss(0., .6, uDensity);   // Gravity: down = smoke drifts out every way, up = rises
   ${LOOP(`vec2 d = p - q; float up = max(d.y, 0.); vec2 w = vec2(d.x + (fbm(vec2(d.y * 3., T * .5) + q * 7.) - .5) * up * 1.5, d.y);
     float col = exp(-w.x * w.x / (.002 + uSize * .02 + up * up * .2 * uFlow + up * .02));
     float n = fbm(vec2(w.x * 6., d.y * 4. - T * 1.5) + float(i)); float m = col * n * ss(-.05, .05, d.y) * exp(-up * (2.5 - uSize * 1.5));
-    c += pal(1. - up * 1.5) * m * am * 1.8;`)}
+    float r = length(d), a = atan(d.y, d.x);                     // weightless: the same billows, pushed outward from the finger
+    float nr = fbm(vec2(cos(a), sin(a)) * (1.5 + uFlow * 2.) + vec2(r * 4. - T * 1.2, float(i) * 3.)); float mr = nr * nr * ss(0., .04, r) * exp(-r * (5.5 - uSize * 3.5)) * 1.1;
+    c += mix(pal(1. - r * 1.5) * mr, pal(1. - up * 1.5) * m, g) * am * 1.8;`)}
   return c; }` },
 
-  { id: 'fire', name: 'Fire', cat: 'touch', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); float f = 0.;
+  { id: 'fire', name: 'Fire', cat: 'touch', knobs: { flow: 'Gravity' }, src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float f = 0.; float g = ss(0., .6, uFlow);   // Gravity: down = flames burst out every way, up = rise
   ${LOOP(`vec2 d = p - q; float n = fbm(vec2(d.x * (5. + uDensity * 10.), d.y * 4. - T * 3.) + float(i) * 3.);
     float sh = 1. - length(vec2(d.x * (3. - uSize * 2.), max(d.y, 0.) * (1.6 - uSize) + min(d.y, 0.) * 6.)) * 2.4;
-    f += max(sh + n - .55, 0.) * am;`)}
+    float r = length(d), a = atan(d.y, d.x);
+    float nr = fbm(vec2(cos(a), sin(a)) * (2. + uDensity * 5.) + vec2(r * 4. - T * 3., float(i) * 3.)); float shr = 1. - r * (1.6 - uSize) * 2.4;
+    f += max(mix(shr + nr, sh + n, g) - .55, 0.) * am;`)}
   f = clamp(f * 1.6, 0., 1.5); return pal(f * .8) * f + pal(1.) * max(f - 1., 0.); }` },
 
   { id: 'aurora', name: 'Aurora', cat: 'touch', src: `
@@ -238,11 +242,11 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
     c += pal(clamp(dy * 2., 0., 1.)) * cur * mix(1., rays, uFlow) * am * exp(-abs(x) * (3. - uSize * 2.));`)}
   return c; }` },
 
-  { id: 'voronoi', name: 'Cells', cat: 'touch', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 12.); vec2 ip = floor(p), fp = fract(p); float d1 = 8., d2 = 8.; vec2 id;
+  { id: 'voronoi', name: 'Cells', cat: 'touch', knobs: { size: 'Cell size', density: 'Edge' }, src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + (1. - uSize) * 12.); /* Size = how big the cells are */ vec2 ip = floor(p), fp = fract(p); float d1 = 8., d2 = 8.; vec2 id;
   for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){ vec2 g = vec2(x, y); vec2 o = h22(ip + g); o = .5 + .45 * sin(T + TAU * o);
     float d = length(g + o - fp); if(d < d1){ d2 = d1; d1 = d; id = ip + g; } else if(d < d2) d2 = d; }
-  float edge = ss(.0, .05 + uSize * .2, d2 - d1);
+  float edge = ss(.0, .05 + uDensity * .2, d2 - d1);                // Density = how wide the dark edge between cells is
   vec3 n = nearest(asp(uv)); float lit = exp(-n.x * (6. - uSize * 4.)) * n.y;
   return pal(h21(id)) * mix(1. - edge, edge, uFlow) * lit * 1.4; }` },
 

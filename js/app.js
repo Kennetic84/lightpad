@@ -302,7 +302,7 @@ function renderStageBar(){
 }
 $('#mirror').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.mirror = +b.dataset.m; touches.mirror = S.mirror; renderStageBar(); save(); });
 $('#wrapBtn').addEventListener('click', () => { S.wrap = !S.wrap; renderStageBar(); save(); toast(S.wrap ? 'Wrap: edges connect' : 'Wrap off'); });
-$('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch) releaseLatched(); renderStageBar(); save(); });
+$('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch){ releaseLatched(); if(auto) $('#autoBtn').click(); } /* Latch off clears everything, Auto's points too */ renderStageBar(); save(); });
 $('#blockBtn').addEventListener('click', () => { S.blockView = !S.blockView; renderStageBar(); save(); });
 function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; s.anchor = null; } }); }
 touches.listeners.push((type, s) => {
@@ -643,7 +643,7 @@ bindForm($('#page-output'), (p, v, type) => {
   if((p === 'out.cw' || p === 'out.ch') && type === 'change'){ setResolution(S.out.cw, S.out.ch); }
   if(p === 'out.cols' || p === 'out.rows'){ if(type === 'change'){ S.out.cols = clamp(S.out.cols | 0, 1, 512); S.out.rows = clamp(S.out.rows | 0, 1, 512); E.setGrid(S.out.cols, S.out.rows); } }
   if(p === 'out.gridPreset' && v){ const [c, r] = v.split('x').map(Number); S.out.cols = c; S.out.rows = r; E.setGrid(c, r); renderOutput(); }
-  if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v) releaseLatched(); renderStageBar(); }
+  if(p === 'blockView' || p === 'latch'){ if(p === 'latch' && !v){ releaseLatched(); if(auto) $('#autoBtn').click(); } renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
   if(p === 'out.remote') renderLayers();
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();

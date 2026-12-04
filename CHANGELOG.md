@@ -43,3 +43,6 @@
 - The whole app, bridge messages, start scripts and README are now in English.
 - Wrap no longer draws lines across the screen on effects that join fingers (Polygon, Chain, Tunnel …) – those just skip Wrap's ghost fingers.
 - With Latch on and nothing lit, a new effect starts right away from the middle; a new effect also starts fresh (its own time and fader values).
+- Smoke (Density) and Fire (Flow) get a **Gravity** fader: up = rises as before, down = drifts/bursts out in every direction.
+- Cells: Size is now the cell size and Density the edge between cells.
+- Turning Latch off also stops Auto and clears its points.
