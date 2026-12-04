@@ -53,3 +53,5 @@
 - New **Strobe (hard)**: no safety limit, 1–25 Hz (**Frequency**), alternates High and Mid colour; turn one colour down to strobe the other against black.
 - Bounce and Ping-pong: every finger starts in its own time from when you touched.
 - Breathe: Size (glow around the fingers ↔ whole picture), Strength (how deep it breathes), Rate. Steps: Density is now Amount.
+- **Trails per layer** (and ♪ on Trails): every layer has its own trails; only Master is shared now.
+- Rain: Density is now Amount.

@@ -148,7 +148,7 @@ addEventListener('resize', fitStage);
 // ───────────────────────── faders ─────────────────────────
 function buildFaders(){
   $('#faders').innerHTML = FADERS.map(f => `<div class="fader ${f.k === 'master' ? 'master' : ''}" data-k="${f.k}">
-    <span class="val"></span><div class="track" role="slider" aria-label="${f.n}" tabindex="0"><div class="fill"></div><div class="cap"></div><div class="lvl"></div></div><label>${f.n}</label>${f.k === 'trails' ? '<span class="fa off"></span>' : '<button class="fa" title="Sound drives this fader on the selected layer (the fader is the ceiling)">♪</button>'}</div>`).join('');
+    <span class="val"></span><div class="track" role="slider" aria-label="${f.n}" tabindex="0"><div class="fill"></div><div class="cap"></div><div class="lvl"></div></div><label>${f.n}</label>${f.k === 'master' && false ? '' : '<button class="fa" title="Sound drives this fader on the selected layer (the fader is the ceiling)">♪</button>'}</div>`).join('');
   $$('.fader').forEach(el => {
     const k = el.dataset.k, tr = el.querySelector('.track'); let last = 0, y0 = 0, v0 = 0;
     // relative drag: touching a fader never makes the level jump (safe for Master in a live show)
@@ -161,7 +161,7 @@ function buildFaders(){
       S.faders[k] = clamp(v0 + (y0 - e.clientY) / h); updateFader(k); save(); });
     tr.addEventListener('keydown', e => { const d = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05 }[e.key]; if(d){ e.preventDefault(); S.faders[k] = clamp(S.faders[k] + d); updateFader(k); save(); } });
     // sound on a fader: tap its name (or right-click the fader) → the music drives it on the selected layer, the fader sets how high it may go
-    const toggleAud = e => { e.preventDefault(); if(k === 'trails') return toast('Trails can\'t be driven by sound'); const L = S.layers[S.sel]; if(!L || !L.fx) return toast('Pick a layer first');
+    const toggleAud = e => { e.preventDefault(); const L = S.layers[S.sel]; if(!L || !L.fx) return toast('Pick a layer first');
       const ks = audKeys(L); L.audio = ks.includes(k) ? ks.filter(x => x !== k) : [...ks, k]; if(!L.audio.length) delete L.audio;
       if(L.audio && !audio.ok) toast('Start the microphone under Input → Tempo source'); updateFaderLabels(); save(); };
     const fa = el.querySelector('button.fa'); if(fa) fa.addEventListener('click', toggleAud);
@@ -427,7 +427,7 @@ function recallScene(sc){
   S.layers = JSON.parse(JSON.stringify(sc.layers));
   // each layer brings its own faders, so they are set at once (no slide = no sideways jump); only Trails fades over
   const selF = (S.layers[S.sel] && S.layers[S.sel].f) || sc.faders; PER.forEach(k => { S.faders[k] = selF[k] ?? S.faders[k]; }); selShown = S.layers[S.sel];
-  faderFrom = { ...S.faders }; faderTo = { ...S.faders, trails: sc.faders.trails ?? S.faders.trails }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
+  faderFrom = { ...S.faders }; faderTo = { ...S.faders }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
   S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx);
   renderLayers(); renderFxGrid(); renderStageBar(); FADERS.forEach(f => updateFader(f.k));
 }
@@ -910,13 +910,13 @@ function frame(now){
   lastRaf = performance.now();
   step(lastRaf);
 }
-// every layer keeps its own Size/Heat/Flow/Speed/Density: the faders show and edit the selected layer only (Master and Trails stay shared)
-const PER = ['size', 'heat', 'flow', 'speed', 'density'];
+// every layer keeps its own Size/Heat/Trails/Flow/Speed/Density: the faders show and edit the selected layer only (Master stays shared)
+const PER = ['size', 'heat', 'trails', 'flow', 'speed', 'density'];
 const FDEF = () => Object.fromEntries(PER.map(k => [k, FADERS.find(f => f.k === k).d]));
 let selShown = null;
 function syncLayerFaders(){
   if(OUTPUT_ONLY) return;   // the output view just renders what it is sent
-  S.layers.forEach(L => { if(L.fx && !L.f) L.f = Object.fromEntries(PER.map(k => [k, S.faders[k]])); });   // old layers/scenes start from the current faders
+  S.layers.forEach(L => { if(L.fx && !L.f) L.f = Object.fromEntries(PER.map(k => [k, S.faders[k]])); else if(L.f) PER.forEach(k => { if(L.f[k] == null) L.f[k] = S.faders[k]; }); });   // old layers/scenes start from the current faders   // old layers/scenes start from the current faders
   const L = S.layers[S.sel];
   if(L !== selShown){ selShown = L; if(L && L.f){ PER.forEach(k => { S.faders[k] = L.f[k]; updateFader(k); }); } return; }
   if(L && L.f){ PER.forEach(k => { L.f[k] = S.faders[k]; }); if(L.fx) S.fxMem[L.fx] = { ...L.f }; }   // whatever moved the fader (touch, MIDI, keys) edits the selected layer, and the effect remembers it

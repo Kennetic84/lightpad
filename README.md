@@ -38,7 +38,7 @@ Touch screen on another computer/tablet? Open `http://<pc-ip>:8090` on it – th
 
 ## Playing
 
-- **Faders:** Master, Size, Heat (pushes towards the HIGH colour), Trails, Flow, Speed, Density. **Each layer has its own** Size/Heat/Flow/Speed/Density – pick a layer and the faders show and change only that layer. Master and Trails are shared. Double-tap = default.
+- **Faders:** Master, Size, Heat (pushes towards the HIGH colour), Trails, Flow, Speed, Density. **Each layer has its own** Size/Heat/Trails/Flow/Speed/Density – pick a layer and the faders show and change only that layer. Only Master is shared. Double-tap = default.
 - Faders are renamed after the effect on the selected layer (e.g. *Thickness*, *Turn*, *Growth*). Faders an effect doesn't use turn grey with "—". On effects that don't use Speed, Speed becomes **Pulse**: how hard the beat flash hits (all the way down = no pulse).
 - Faders glide for a moment and time is integrated continuously, so Speed and Flow can be turned live without the picture jumping.
 - **Layers:** up to 6 on top of each other. Tap a layer to pick it, tap an effect to put it in. ADD/SCREEN/MAX/MASK blending. **HOLD** = the layer only shows while a finger touches. Double-tap the name to clear the layer.

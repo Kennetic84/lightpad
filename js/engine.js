@@ -175,11 +175,17 @@ export class Engine {
     gl.bindTexture(gl.TEXTURE_2D, null);   // never leave a render target bound for sampling (WebGL feedback-loop error)
     return { tex, fb, w, h };
   }
+  // per-layer trails: a scratch target and a feedback pair for each layer that uses Trails
+  lfbFor(li){ this.lfb = this.lfb || []; let T = this.lfb[li];
+    if(!T){ T = this.lfb[li] = { s: this.makeTarget(this.W, this.H, true), a: this.makeTarget(this.W, this.H, true), b: this.makeTarget(this.W, this.H, true), dirty: true }; }
+    if(T.dirty){ const gl = this.gl; gl.clearColor(0, 0, 0, 1); [T.a, T.b].forEach(t => { this.target(t); gl.clear(gl.COLOR_BUFFER_BIT); }); T.dirty = false; }
+    return T; }
   freeTarget(t){ if(!t) return; this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fb); }
 
   resize(w, h){
     this.canvas.width = w; this.canvas.height = h; this.W = w; this.H = h;
     ['accum', 'flash', 'fbA', 'fbB', 'finalT'].forEach(k => this.freeTarget(this[k]));
+    (this.lfb || []).forEach(T => T && ['s', 'a', 'b'].forEach(k => this.freeTarget(T[k]))); this.lfb = [];
     this.accum = this.makeTarget(w, h, true);
     this.flash = this.makeTarget(w, h, true);
     this.fbA = this.makeTarget(w, h, true);
@@ -282,12 +288,25 @@ export class Engine {
         continue;
       }
       const P = this.effectProgram(L.fx); if(!P) continue;
-      this.target(dest); this.setBlend(L.blend);
+      // this layer's own Trails (♪ can drive it too)
+      let trL = L.f && L.f.trails != null ? L.f.trails : s.faders.trails;
+      if(ak.includes('trails') && s.audioEnv != null) trL *= 1 - s.audioDepth + s.audioDepth * s.audioEnv;
+      const useT = trL > .001; let LT = null;
+      if(useT){ LT = this.lfbFor(li); this.target(LT.s); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+      else { if(this.lfb && this.lfb[li]) this.lfb[li].dirty = true; this.target(dest); this.setBlend(L.blend); }
       gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity); gl.uniform1f(P.u.uClamp, L.blend === 'screen' || L.blend === 'mask' ? 1 : 0);
       if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
       if(P.u.uMedia){ this.updateMedia(); this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2);
         gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
       this.draw();
+      if(useT){
+        this.target(LT.b); gl.useProgram(this.feedback.p); this.tex(0, LT.s.tex); this.tex(1, LT.a.tex);
+        gl.uniform1i(this.feedback.u.uCur, 0); gl.uniform1i(this.feedback.u.uPrev, 1);
+        const pf = Math.pow(trL, 0.12) * 0.995; gl.uniform1f(this.feedback.u.uDecay, Math.pow(pf, Math.min(4, (s.dt || 1 / 60) * 60)));   // same trail length at 60, 120 or 144 Hz
+        const lflow = L.f && L.f.flow != null ? L.f.flow : s.faders.flow; gl.uniform1f(this.feedback.u.uDrift, (lflow - 0.5) * 0.004 * trL);
+        this.draw(); const t = LT.a; LT.a = LT.b; LT.b = t;
+        this.target(dest); this.setBlend(L.blend); gl.useProgram(this.blit.p); this.tex(0, LT.a.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1); this.draw();
+      }
     }
     gl.disable(gl.BLEND);
     s._lay = null; s._ta = s._va = s._ra = null;
@@ -296,7 +315,7 @@ export class Engine {
     this.target(dst); gl.useProgram(this.feedback.p);
     this.tex(0, this.accum.tex); this.tex(1, src.tex);
     gl.uniform1i(this.feedback.u.uCur, 0); gl.uniform1i(this.feedback.u.uPrev, 1);
-    const tr = s.faders.trails; const perFrame = tr <= 0.001 ? 0 : Math.pow(tr, 0.12) * 0.995;
+    const tr = 0; /* Trails now live on each layer (above); this pass just copies */ const perFrame = tr <= 0.001 ? 0 : Math.pow(tr, 0.12) * 0.995;
     gl.uniform1f(this.feedback.u.uDecay, perFrame ? Math.pow(perFrame, Math.min(4, (s.dt || 1 / 60) * 60)) : 0);   // same trail length at 60, 120 or 144 Hz
     gl.uniform1f(this.feedback.u.uDrift, (s.faders.flow - 0.5) * 0.004 * tr);
     this.draw();

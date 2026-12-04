@@ -350,7 +350,7 @@ vec3 fx(vec2 uv){ float N = 8. + uDensity * 56.; vec2 g = floor(asp(uv) * N); fl
   vec3 n = nearest(asp(uv)); float near = mix(1., exp(-n.x * 4.), uFlow);
   return pal(h21(g + 3.)) * (1. - tw) * step(.001, tw) * near * anyTouch() * 1.5; }` },
 
-  { id: 'rain', name: 'Rain', cat: 'pixel', src: `
+  { id: 'rain', name: 'Rain', cat: 'pixel', knobs: { density: 'Amount' }, src: `
 vec3 fx(vec2 uv){ float N = 8. + uDensity * 48. + pow(uDensity, 3.) * 110.; float col = floor(uv.x * N); float sp = .3 + h11(col) * .8;   // up to ~165 columns
   float y = fract(uv.y + T * sp * .5 + h11(col * 3.1)); float len = .1 + uSize * .6;
   float drop = ss(len, 0., y) * step(0., y); float head = ss(.03, .0, y);
