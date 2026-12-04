@@ -1,6 +1,6 @@
 // Lightpad render engine — WebGL2.
 import { HEADER, VERT } from './glsl.js';
-import { EFFECTS } from './effects.js';
+import { EFFECTS, NOWRAP } from './effects.js';
 import { FluidSim, ParticleSim } from './sims.js';
 
 const FINAL_FS = `#version 300 es
@@ -72,7 +72,7 @@ export class Engine {
   constructor(canvas){
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: false, premultipliedAlpha: false });
-    if(!gl) throw new Error('WebGL2 er ikke tilgængelig på denne enhed');
+    if(!gl) throw new Error('WebGL2 is not available on this device');
     this.gl = gl;
     this.floatOK = !!gl.getExtension('EXT_color_buffer_float');
     gl.getExtension('OES_texture_float_linear');
@@ -270,8 +270,9 @@ export class Engine {
       if(opacity <= 0.001) continue;
       const dest = L.hold ? this.flash : this.accum;
       // which fingers drive this layer: all, only this device's ('local') or only the tablet's ('remote')
-      const ta = L.src === 'local' ? s.touchLocal : L.src === 'remote' ? s.touchRemote : null;
-      s._ta = ta; s._lay = L; s._li = li;
+      const raw = s.touchArrRaw && NOWRAP.has(L.fx);   // Wrap's ghost fingers only for effects that draw each finger on its own
+      const ta = L.src === 'local' ? (raw ? s.touchLocalRaw : s.touchLocal) : L.src === 'remote' ? (raw ? s.touchRemoteRaw : s.touchRemote) : raw ? s.touchArrRaw : null;
+      s._ta = ta; s._va = raw ? s.velArrRaw : null; s._ra = raw ? s.relArrRaw : null; s._lay = L; s._li = li;
       if(L.fx === 'fluid' || L.fx === 'particles'){
         const sim = this.sim(L.fx); if(!sim) continue;
         const ls = { ...s, ...(ta ? { touchArr: ta } : {}), ...(L.f ? { faders: { ...s.faders, ...L.f } } : {}) };
@@ -289,7 +290,7 @@ export class Engine {
       this.draw();
     }
     gl.disable(gl.BLEND);
-    s._lay = null;
+    s._lay = null; s._ta = s._va = s._ra = null;
     // 2) trails (feedback)
     const src = this.fbA, dst = this.fbB;
     this.target(dst); gl.useProgram(this.feedback.p);
@@ -416,7 +417,7 @@ export class Engine {
     // faders glide (≈0.12 s) and time is integrated once per frame, so moving Speed or Flow never makes the maths jump
     if(s.time !== st.lt){
       const dt = Math.min(Math.max(s.time - (st.lt ?? s.time), 0), .1); st.lt = s.time;
-      const fxNow = s._lay ? s._lay.fx : null; if(st.fx !== fxNow){ st.fx = fxNow; st.sm = null; }   // a new effect (or scene) starts at its own values, no glide from the old one
+      const fxNow = s._lay ? s._lay.fx : null; if(st.fx !== fxNow){ st.fx = fxNow; st.sm = null; st.tS = st.fT = st.f1 = st.fr = 0; }   // a new effect (or scene) starts fresh at its own values, no glide from the old one
       const sm = st.sm || (st.sm = { ...src }); const k = 1 - Math.exp(-dt / .12);
       for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (src[key] - sm[key]) * (dt > 0 ? k : 1);
       // Vækst: pulses are born every 2, 1, ½ … beats; integrated, then gently pulled back onto the beat so it never jumps
@@ -436,8 +437,8 @@ export class Engine {
     gl.uniform1f(u.uTime, s.time);
     gl.uniform1f(u.uBeat, s.beat); gl.uniform1f(u.uBar, s.bar); gl.uniform1f(u.uBpm, s.bpm); gl.uniform1f(u.uBeatCount, s.beatCount);
     if(u.uT) gl.uniform4fv(u.uT, s._ta || s.touchArr);
-    if(u.uV) gl.uniform2fv(u.uV, s.velArr);
-    if(u.uR && s.relArr) gl.uniform2fv(u.uR, s.relArr);
+    if(u.uV) gl.uniform2fv(u.uV, s._va || s.velArr);
+    if(u.uR && s.relArr) gl.uniform2fv(u.uR, s._ra || s.relArr);
     gl.uniform1i(u.uTN, 10);
     gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
     // every layer has its own faders: they glide (≈0.12 s) and its time is integrated once per frame, so turning Speed or Flow never makes the maths jump

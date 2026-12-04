@@ -5,8 +5,8 @@ export class BridgeClient {
     this.url = url; clearTimeout(this.retry);
     if(this.ws){ try { this.ws.onclose = null; this.ws.close(); } catch(_){} }
     if(!url){ this.set('off'); return; }
-    let ws; try { ws = new WebSocket(url); } catch(e){ this.set('fejl'); return; }
-    ws.binaryType = 'arraybuffer'; this.ws = ws; this.set('forbinder');
+    let ws; try { ws = new WebSocket(url); } catch(e){ this.set('error'); return; }
+    ws.binaryType = 'arraybuffer'; this.ws = ws; this.set('connecting');
     ws.onopen = () => { this.set('online'); if(this.cfg) this.config(this.cfg); this.onOpen && this.onOpen(); };
     ws.onclose = () => { this.ws = null; this.set('offline'); this.retry = setTimeout(() => this.connect(this.url), 2000); };
     ws.onerror = () => {};

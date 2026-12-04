@@ -1,200 +1,159 @@
 # Lightpad
 
-Et touch-lysinstrument: spil GPU-effekter med fingrene på en touchskærm, og send resultatet som **Art-Net** eller **sACN** direkte til LED-pixels og fixtures – eller som video via OBS/NDI til grandMA3 og mediaservere.
+A touch light instrument: play GPU effects with your fingers on a touch screen and send the result as **Art-Net** or **sACN** straight to LED pixels and fixtures – or as video over NDI (directly or via OBS) to grandMA3 and media servers.
 
 ![Lightpad](docs/screenshot.jpg)
 
-Kører i browseren (Chrome/Edge anbefales). Ingen build, ingen npm-pakker. Bridgen kræver kun Node.js.
+Runs in the browser (Chrome/Edge recommended). No build step, no npm packages. The bridge only needs Node.js.
 
-## Kom i gang
+## Getting started
 
-**Kun at spille (ingen DMX):** åbn `index.html` via en webserver – fx GitHub Pages – eller kør bridgen (nedenfor) og gå til `http://localhost:8090`.
+**Just playing (no DMX):** open `index.html` from a web server – e.g. GitHub Pages – or run the bridge (below) and go to `http://localhost:8090`.
 
-**Med Art-Net / sACN (Windows):**
-1. Installer [Node.js](https://nodejs.org) (LTS).
-2. Dobbeltklik `start-lightpad.bat`. Browseren åbner `http://localhost:8090`.
-3. Gå til **Output** → slå **Forbind** til. Vælg Art-Net eller sACN og destination.
-4. Gå til **Patch** → sæt start-univers/-adresse for LED-pixels og evt. de tre farvefixtures (HIGH/MID/LOW).
+**With Art-Net / sACN (Windows):**
+1. Install [Node.js](https://nodejs.org) (LTS).
+2. Double-click `start-lightpad.bat`. The browser opens `http://localhost:8090`.
+3. Go to **Output** → turn on **Connect**. Pick Art-Net or sACN and a destination.
+4. Go to **Patch** → set start universe/address for the LED pixels and, if you want, the three colour fixtures (HIGH/MID/LOW).
 
-Første gang spørger Windows Firewall om Node må bruge netværket – sig ja til *privat* netværk (ellers kan Art-Net/sACN ikke komme ud).
+The first time, Windows Firewall asks whether Node may use the network – allow it on *private* networks (otherwise Art-Net/sACN can't get out).
 
-**Lys-netværk (2.x / 10.x):** broadcast `255.255.255.255` går kun ud på computerens standard-netkort. Brug i stedet nodens/pultens IP som destination, eller start bridgen med `--iface <din IP på lysnettet>` og skriv `broadcast` som destination.
+**Lighting network (2.x / 10.x):** broadcast `255.255.255.255` only leaves through the computer's default network card. Use the node's/desk's IP as destination instead, or start the bridge with `--iface <your IP on the lighting network>` and type `broadcast` as destination.
 
-macOS/Linux: `./start-lightpad.sh`. Flere netkort: `node bridge/bridge.js --iface 2.0.0.10` (IP på lys-netkortet).
+macOS/Linux: `./start-lightpad.sh`. Several network cards: `node bridge/bridge.js --iface 2.0.0.10` (IP of the lighting network card).
 
-**Kiosk (fuld skærm uden browser-ramme):** `chrome --kiosk http://localhost:8090` – eller tryk F11.
+**Kiosk (full screen without browser frame):** `chrome --kiosk http://localhost:8090` – or press F11.
 
-Touchskærm på en anden computer/tablet? Åbn `http://<pc-ens-ip>:8090` på den – bridgen skriver adresserne ved start.
+Touch screen on another computer/tablet? Open `http://<pc-ip>:8090` on it – the bridge prints the addresses when it starts.
 
-## Sider
+## Pages
 
-| Side | Hvad |
+| Page | What |
 |---|---|
-| **Spil** | Scenen (rør for lys), 7 faders, 6 lag, effektbibliotek, spejl/kaleido, latch, 8 scener |
-| **Farve** | 20 paletter + egne. Alt farves af LOW / MID / HIGH, så paletteskift farver hele biblioteket |
-| **Patch** | LED-pixel-patch (rækkefølge RGB/GRB/RGBW…, slange/rækker/kolonner, gamma) + ekstra pixel-grupper (hver sit område af billedet: LED-barer, tape, paneler) + 3 farvefixtures (RGB, RGBW, RGBA, CMY, 16-bit, Dim+RGB …) + DMX-monitor |
-| **Output** | Opløsning, LED-grid (kolonner × rækker), LED-preview, testbillede, output-vindue til OBS/NDI, bridge-forbindelse, fade-tider |
-| **Input** | Kontrol fra pult (14 kanaler) og tempo-kilde: tap, pult eller mikrofon |
+| **Play** | The stage (touch for light), 7 faders, 6 layers, effect library, mirror/kaleido, latch, wrap, auto, loop, 8 scenes |
+| **Colour** | 20 palettes + your own. Everything is coloured by LOW / MID / HIGH, so a palette change recolours the whole library |
+| **Patch** | LED pixel patch (order RGB/GRB/RGBW…, snake/rows/columns, gamma) + extra pixel groups (each its own area of the picture: LED bars, tape, panels) + 3 colour fixtures (RGB, RGBW, RGBA, CMY, 16-bit, Dim+RGB …) + DMX monitor |
+| **Output** | Resolution, LED grid (columns × rows), LED preview, test pattern, output window for OBS/NDI, bridge connection, NDI, fade times |
+| **Input** | Control from desk (14 channels), tempo source (tap, desk or microphone), MIDI, sound |
 
-## Spil
+## Playing
 
-- **Faders:** Master, Size, Heat (skubber mod HIGH-farven), Trails, Flow, Speed, Density. Dobbelttryk = standardværdi.
-- **Lag:** Op til 6 lag oven på hinanden. Tryk på et lag for at vælge det, og tryk på en effekt for at lægge den i. ADD/SCREEN/MAX/MASK-blending. **HOLD** = laget vises kun mens en finger rører (to-skud-effekter). Dobbelttryk på navnet rydder laget.
-- **Sikkerhed:** Uden fingre fader output til sort (fade-tider under Output). **Latch** holder lyset tændt efter slip. **Blackout** (tast `B`).
-- **Tempo:** Tap (eller mellemrum), Sync, ½, ×2, nudge ‹ ›. Effekter i *Beat*-kategorien er låst til tempoet.
-- **Live / Preview** (knap øverst, tast O): i Preview kan du spille og justere på skærmen, mens DMX, NDI og output-visningen er sort.
-- **Brede formater:** vælg fx 2880 × 432 eller skriv din egen opløsning under Output – så ligger scenen hen over hele toppen med knapperne under.
-- **Bump:** hold *Low / Mid / High / Hvid* (eller tasterne Q W E R) for fuld farve over hele billedet – uden for fade-envelopen, men under Master og Blackout.
-- **Auto:** virtuelle fingre (1–3, styret af Density) der bevæger sig i takt – knappen ved siden af vælger fart: Meget rolig, Rolig (standard), Medium eller Vild – til når du står med hænderne fulde.
-- **Loop:** Tryk *Loop*, spil i 1–16 beats (tryk på længden for at skifte), og bevægelsen afspilles i takt, mens du spiller ovenpå. Tryk igen for at stoppe.
-- **Scener:** knapperne får et lille billede af scenen. 8 færdige scener er med fra start (Varm glød, Is-regn, Neon puls, Lava, Nordlys, Techno, Kaleido, Partikler). Tryk *Gem* og så et nummer. Tryk et nummer for at hente (taster `1`–`8`). Master røres aldrig af scener.
+- **Faders:** Master, Size, Heat (pushes towards the HIGH colour), Trails, Flow, Speed, Density. **Each layer has its own** Size/Heat/Flow/Speed/Density – pick a layer and the faders show and change only that layer. Master and Trails are shared. Double-tap = default.
+- Faders are renamed after the effect on the selected layer (e.g. *Thickness*, *Turn*, *Growth*). Faders an effect doesn't use turn grey with "—". On effects that don't use Speed, Speed becomes **Pulse**: how hard the beat flash hits (all the way down = no pulse).
+- Faders glide for a moment and time is integrated continuously, so Speed and Flow can be turned live without the picture jumping.
+- **Layers:** up to 6 on top of each other. Tap a layer to pick it, tap an effect to put it in. ADD/SCREEN/MAX/MASK blending. **HOLD** = the layer only shows while a finger touches. Double-tap the name to clear the layer.
+- **Safety:** with no fingers the output fades to black (fade times under Output). **Latch** keeps the light on after you let go. **Blackout** (key `B`).
+- **Tempo:** Tap (or space bar), Sync, ½, ×2, nudge ‹ ›. Effects in the *Beat* category are locked to the tempo.
+- **Live / Preview** (button at the top, key O): in Preview you can play and adjust on screen while DMX, NDI and the output view stay black.
+- **Wide formats:** pick e.g. 2880 × 432 or type your own resolution under Output – the stage then runs across the whole top with the controls below.
+- **Bump:** hold *Low / Mid / High / White* (or keys Q W E R) for full colour over the whole picture.
+- **Auto:** virtual fingers (1–3, set by Density) moving in time – the button next to it picks the speed: Very calm, Calm (default), Medium or Wild. **Auto + Latch:** Auto takes over the points you let go of and drifts them calmly from exactly where you left them. Touch again and your fingers win; let go and Auto takes over the new points. Old points keep moving while they fade out.
+- **Wrap:** edges connect – what leaves one side comes in on the other (fingers near an edge are also drawn on the opposite side). Without Wrap, Auto bounces off the edge instead of getting stuck.
+- **Loop:** press *Loop*, play for 1–16 beats (tap the length to change it), and the movement plays back in time while you play on top. Press again to stop.
+- **Scenes:** the buttons get a small picture of the scene. 8 ready-made scenes are included. Press *Save* and then a number. Press a number to recall (keys `1`–`8`). Each layer keeps its own faders; Master is never touched by scenes.
+- With Latch on and nothing lit, picking a new effect starts it right away from the middle.
 
-## Effekter (84)
+## Effects
 
-![Alle effekter](docs/effects.jpg)
-
+![All effects](docs/effects.jpg)
 
 - **Touch:** Glow, Rings, Beams, Horizon, Cross, Spot, Lightning, Chain, Polygon, Orbit, Starburst, Spiral, Tunnel, Magnet, Smoke, Fire, Aurora, Cells, Touch plasma, Comet, Ripple, Lasers, Beam fan, Halo, Warp grid
-- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 blink pr. beat), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe, Firkant-/Trekant-/Sekskant-/Diamant-/Stjerne-ripple og Form-mix (former der vokser ud fra fingrene – en ny ring på hvert beat; Size = afstand, Density = antal ringe, Flow = rotation)
-- **Pixel:** Sparkle, Rain, Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk, Halftone, Glitch, Mosaic
+- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 flashes per beat), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe, Square/Triangle/Hexagon/Diamond/Star ripple and Shape mix (shapes growing out of your fingers – Spacing, Turn, Growth, Count)
+- **Pixel:** Sparkle, Rain (up to ~165 columns; Flow = rain only around each finger), Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk, Halftone, Glitch, Mosaic
 - **Wash:** Gradient, Waves, Liquid, Kaleido plasma, Clouds, Prism, Solid, Split, Caustics, Moiré, Sunrise
-- **Billede:** Tekst (rullende tekst – fx eventnavn på LED-væggen; tryk på effekten igen for at skrive), Billede/video (logo, foto eller videoloop – Heat skifter fra originale farver til palettens, Size zoomer, Density fliser), Billede-spot (billedet ses gennem dine fingre). Tryk på effekten igen for at skifte fil.
-![Techno-banken i bredformat](docs/techno.jpg)
+- **Image:** Text (scrolling text – tap the effect again to type), Image/video (logo, photo or video loop – Heat goes from original colours to the palette, Size zooms, Density tiles), Image spot (the image seen through your fingers). Tap the effect again to change file.
 
-- **Techno (kører af sig selv på beatet – ingen fingre nødvendige):** Tunnel, Cirkel-bølger, Blobs, Laser-scan, Glitch-blokke, Puls-gitter, Bølge-barer, Truchet, Speed-linjer, Hex-puls, Prik-bølge. Faderne skifter navn efter effekten (fx *Dybde*, *Kilder*, *Linjer*). Fingrene spiller med: de laver egne ringe, blobs og hex-bølger der hvor du rører, sigter laserne, skubber barerne og gør glitch vild – og holder du, bliver det kraftigere.
-- **Two-shot (ét look mens du holder, et andet når du slipper):** Nova (kernen lades op → chokbølge og gnister), Løft (søjler stiger → drop med flash og gnistregn), Tordenslag (knitrende buer → lynnedslag oppefra). Jo længere du holder, jo kraftigere udløsning.
-- **Former:** én form pr. finger (3–8 hjørner), der drejer og pulserer på beatet.
-- **Sim:** Fluid (rigtig væske-simulering), Particles (65.000 GPU-partikler)
+![The techno bank in wide format](docs/techno.jpg)
 
-Ny effekt: tilføj et objekt i `js/effects.js` med en GLSL-funktion `vec3 fx(vec2 uv)`. Hjælpere: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `tcenter()`, `kick(k)`, `noise`, `fbm`, `T` (tid), `A` (aspect).
+- **Techno** (runs by itself on the beat): Tunnel, Circle waves, Blobs, Laser scan, Glitch blocks, Pulse grid, Wave bars, Truchet, Speed lines, Hex pulse, Dot wave. Fingers join in: their own rings, blobs and hex waves where you touch, lasers aim at you, bars get pushed – hold for more.
+- **Laser** (thin lines on black, made for a projector): Scanner Sweep, Target Pulse ● ■ ▲ (a new shape from the middle on every beat, growing past the edge – Thickness / Turn / Growth / Pulses), Laser Burst, Tunnel Spiral, Waveform Runner (sine → triangle → square), BlingBling ● ■ ▲ ⬢ Random (grid where shapes zoom 1 → 0 over 2 bars; Cell phase starts every cell on its own beat).
+- **Odeology** (the owl from the Odeology logo as laser lines): one owl per finger, right where it lands; with no fingers one owl runs in the middle. Owl tap, Owl grow, Owl shrink, Owl ripple, Owl draw (a laser pen draws the owl), Owl pulse, Owl explode, Owl grid, Owl scan, Owl glitch.
+- **Grid** (for mapping lamps): cells edge to edge – map one lamp per cell in your lighting software (via Art-Net/sACN or NDI). Patterns: Chase, Snake, Wave, Rings, Random. Faders: **Columns / Rows** (side by side, 1–16 each, middle = 8 × 8), **Amount** (down: only a few cells lit; up: almost all lit), **Phase** (down: strict chase; up: every cell on its own beat), **Fade** (hard pop → soft fades). Touch a cell to light it. Tip: turn Trails all the way down.
+- **Two-shot** (one look while you hold, another when you let go): Nova, Lift, Thunderclap. The longer you hold, the bigger the release.
+- **Shapes:** one shape per finger (3–8 corners) turning and pulsing on the beat.
+- **Sim:** Fluid (real fluid simulation), Particles (65,000 GPU particles)
 
-## Kontrol fra pult (14 kanaler)
+New effect: add an object in `js/effects.js` with a GLSL function `vec3 fx(vec2 uv)`. Helpers: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `nearX/nearY`, `tcenter()`, `kick(k)`, `gPh()/gKick(k)` (Growth clock), `noise`, `fbm`, `T` (time), `FT`/`F1` (integrated Flow), `A` (aspect).
 
-Slå til under **Input**, vælg protokol, univers og startadresse. Patch en 14-kanals generisk fixture på pulten.
+## Sound
 
-| Kanal | Funktion |
+- **Sound on the faders:** tap **♪** under a fader – it lights up and the music drives that fader on the selected layer. A thin blue line in the fader shows where the sound has it right now. The fader is the ceiling: Master at 50 % means full sound gives 50 %. Each layer remembers its own ♪.
+- Start the microphone under **Input**. **Depth** sets how far down it goes in quiet parts.
+- **Microphone as tempo source** follows the music gently: tempo is only taken from a steady beat and the phase is nudged softly, so talking or noise can't make the picture jump. For shows, feed sound from the mixer into a sound card instead of using a room mic.
+
+## Control from desk (14 channels)
+
+Turn it on under **Input**, pick protocol, universe and start address. Patch a 14-channel generic fixture on your desk.
+
+| Channel | Function |
 |---|---|
 | 1 | Master |
-| 2 | Effekt på lag 1 (0–255 fordelt over biblioteket) |
+| 2 | Effect on layer 1 (0–255 spread over the library) |
 | 3 | Palette |
 | 4–9 | Size, Heat, Trails, Flow, Speed, Density |
-| 10 | Spejl: 0–50 fra, 51–101 sider, 102–152 top/bund, 153–203 quad, 204–255 kaleido |
-| 11 | BPM = værdi + 60 (når tempo-kilde er *Pult*) |
-| 12 | Tempo-sync (stigende flanke over 127) |
-| 13 | Latch – output uden touch (> 127) |
+| 10 | Mirror: 0–50 off, 51–101 sides, 102–152 top/bottom, 153–203 quad, 204–255 kaleido |
+| 11 | BPM = value + 60 (when tempo source is *Desk*) |
+| 12 | Tempo sync (rising edge above 127) |
+| 13 | Latch – output without touch (> 127) |
 | 14 | Blackout (> 127) |
 
-**Prioritet:** *Touch først* = pulten ændrer kun en værdi, når kanalen ændrer sig (LTP). *Pult først* = pulten låser værdierne.
+**Priority:** *Touch first* = the desk only changes a value when its channel changes (LTP). *Desk first* = the desk locks the values.
 
-## MIDI og lyd
+## MIDI and backup
 
-- **MIDI** (Input-siden, Chrome/Edge): tryk *Start MIDI*, så *Lær* ved en funktion og bevæg en knap. Faders, Tap, Sync, Blackout, Latch, Loop, scener 1–8 og lag til/fra kan mappes. Virker med APC, Launchpad, nanoKONTROL osv.
-- **Lyd styrer**: mikrofonens niveau kan skubbe Master, Size, Heat, Flow, Speed eller Density. **Mikrofon som tempo-kilde** finder beatet selv.
-- **Backup** (Output-siden): kopiér alle indstillinger som tekst og indsæt på en anden maskine.
+- **MIDI** (Input page, Chrome/Edge): press *Start MIDI*, then *Learn* next to a function and move a knob. Faders, Tap, Sync, Blackout, Latch, Loop, scenes 1–8 and layers on/off can be mapped. Works with APC, Launchpad, nanoKONTROL etc.
+- **Backup** (Output page): copy all settings as text and paste them on another machine.
 
-## Sikkerhed
+## Safety
 
-- Uden fingre fader output til sort. Lightpad sender kun lys, når du spiller.
-- Strobe er begrænset til max 10 Hz uanset tempo.
-- Lukker du appen, afslutter bridgen pænt: sACN sender *Stream Terminated*, Art-Net sender et sort billede.
-- Faders hopper aldrig ved berøring (relativ træk). Dobbelttryk = standardværdi.
-- Mister grafikkortet forbindelsen, genstarter appen selv med alle indstillinger.
+- With no fingers the output fades to black. Lightpad only sends light while you play.
+- Strobe is limited to max 10 Hz whatever the tempo.
+- When you close the app the bridge ends cleanly: sACN sends *Stream Terminated*, Art-Net sends a black frame.
+- Faders never jump when touched (relative drag). Double-tap = default.
+- If the graphics card drops out, the app restarts itself with all settings.
 
-## Tablet + PC (fjernbetjening)
+## Tablet + PC (remote)
 
-Spil på en iPad/tablet, mens PC'en sender lyset:
-1. Start bridgen på PC'en. Åbn `http://localhost:8090` på PC'en → **Output** → *Forbind* + *Fjernbetjening: Modtag touch*.
-2. Åbn `http://<pc-ens-ip>:8090` på tabletten (samme netværk) → **Output** → *Forbind* + *Spil herfra*.
-Fingre, lag, faders, palette og tempo følger med. På hvert lag kan du vælge **BEGGE / PC / IPAD** – fx iPad'en styrer Fluid og PC'en styrer Mosaik (vælg det på iPad'en, da dens lag sendes til PC'en), og tabletten tager automatisk PC'ens format. Kun PC'en sender DMX.
+Play on an iPad/tablet while the PC sends the light:
+1. Start the bridge on the PC. Open `http://localhost:8090` on the PC → **Output** → *Connect* + *Remote: Receive touch*.
+2. Open `http://<pc-ip>:8090` on the tablet (same network) → **Output** → *Connect* + *Play from here*.
+Fingers, layers, faders, palette and tempo follow. On each layer you can pick **BOTH / PC / IPAD** – e.g. the iPad drives Fluid and the PC drives Mosaic – and the tablet automatically takes the PC's format. Only the PC sends DMX.
 
-## NDI (grandMA3, mediaservere)
+## NDI (grandMA3, media servers)
 
-**Direkte fra bridgen (anbefalet):**
-1. Installer **NDI Tools** (eller NDI Runtime) fra ndi.video.
-2. Dobbeltklik `install-ndi.bat` én gang (kører `npm install grandi` – kræver Node.js 20.19.5+ og internet).
-3. Start Lightpad, gå til **Output** → *Forbind* → **Send NDI**. Vælg kildenavn, opløsning og billeder/sek.
-4. Kilden dukker op som `<PC-navn> (Lightpad)` på grandMA3/mediaserveren. Med **LED-blokke** slået til sendes de ensfarvede blokke.
+**Directly from the bridge (recommended):**
+1. Install **NDI Tools** (or NDI Runtime) from ndi.video.
+2. Double-click `install-ndi.bat` once (runs `npm install grandi` – needs Node.js 20.19.5+ and internet).
+3. Start Lightpad, go to **Output** → *Connect* → **Send NDI**. Pick source name, resolution and frames/sec.
+4. The source shows up as `<PC name> (Lightpad)` on the grandMA3/media server. With **LED blocks** on, the solid-colour blocks are sent.
 
-Status står under knappen (billeder sendt / droppet). Bridgen dropper hellere et billede end at bygge forsinkelse op. *Ikke testet mod rigtig NDI endnu – kun med en test-stand-in.*
+The status is shown under the switch (frames sent / dropped). The bridge would rather drop a frame than build up delay.
 
-**Via OBS (uden ekstra installation):**
-1. Kør bridgen og Lightpad som normalt (Forbind slået til).
-2. I [OBS](https://obsproject.com): tilføj en **Browser Source** med `http://localhost:8090/?output` i samme opløsning som Lightpad (fx 1280×720).
-3. Slå NDI-output til i OBS (DistroAV-plugin) og vælg kilden på grandMA3.
+**Via OBS (no extra install):**
+1. Run the bridge and Lightpad as usual (Connect on).
+2. In [OBS](https://obsproject.com): add a **Browser Source** with `http://localhost:8090/?output` at the same resolution as Lightpad (e.g. 1280×720).
+3. Turn on NDI output in OBS (DistroAV plugin) and pick the source on the grandMA3.
 
-`?output` er en ren visning uden knapper, der spejler alt du spiller i hovedvinduet via bridgen (fingre, lag, faders, palette, bump, blackout). Den sender ikke selv DMX. Slå **Vis LED-blokke** til, hvis pulten pixel-mapper, så hver celle er en ensfarvet blok.
+`?output` is a clean view without buttons that mirrors everything you play in the main window via the bridge. It doesn't send DMX itself. Turn on **Show LED blocks** if the desk pixel-maps, so each cell is a solid block.
 
-Uden bridge: **Output → Åbn rent output-vindue** og brug *Window Capture* i OBS.
+Without the bridge: **Output → Open clean output window** and use *Window Capture* in OBS.
 
-Mere: [docs/opsaetning-paa-pult.md](docs/opsaetning-paa-pult.md) – huskeliste til netværk, pixels, merge og pult-kontrol.
+More: [docs/opsaetning-paa-pult.md](docs/opsaetning-paa-pult.md) – checklist for network, pixels, merge and desk control (Danish).
 
-## Filer
+## Files
 
 ```
 index.html, css/app.css      UI
-js/engine.js                 WebGL2: lag, trails, spejl, grid-sampling
-js/effects.js, js/glsl.js    effektbibliotek + fælles shader-kode
-js/sims.js                   fluid + partikler
-js/dmx.js                    pixel-/fixture-patch → DMX-universer, kontrol-fixture
-js/touch.js, js/tempo.js     multitouch, tempo, mikrofon-beat
-bridge/bridge.js             Node: webserver + WebSocket + Art-Net/sACN ind og ud (ingen afhængigheder)
-tests/                       test af DMX-pakker (node tests/run.js)
+js/engine.js                 WebGL2: layers, per-layer clocks, trails, mirror, grid sampling
+js/effects.js, js/glsl.js    effect library + shared shader code
+js/sims.js                   fluid + particles
+js/dmx.js                    pixel/fixture patch → DMX universes, control fixture
+js/touch.js, js/tempo.js     multitouch, tempo, microphone beat
+bridge/bridge.js             Node: web server + WebSocket + Art-Net/sACN in and out + NDI (no dependencies)
+tests/                       DMX packet tests (node tests/run.js)
 ```
 
-## Krav
+## Requirements
 
-- Browser med WebGL2 (Chrome, Edge, Firefox, Safari 15+). Fluid/Particles kræver float-render targets (alle nyere GPU'er).
-- Node.js 18+ til bridgen.
-
-## Laser-fanen
-Tynde laser-linjer på sort, lavet til projektor. Kører selv på beatet – fingrene tager over.
-- **Scanner Sweep** – Tykkelse / Vinkel / Linjer. Én tur pr. takt, linjerne forskudt.
-- **Target Pulse ● ■ ▲** – ny form fra midten på hvert beat, vokser ud over kanten. Tykkelse / Drej / Pulser.
-- **Laser Burst** – stråler fra midten. Længde / Rotation (helt oppe = strobe) / Stråler.
-- **Tunnel Spiral** – Tykkelse / Retning (under midten = baglæns) / Arme.
-- **Waveform Runner** – Amplitude / Bølgeform (sinus → trekant → firkant) / Frekvens.
-- **BlingBling ● ■ ▲ ⬢ Random** – grid hvor formerne zoomer 1 → 0 over 2 takter. Stroke / Celle-fase (0 = samtidig, op = hver celle starter på sit eget beat) / Repeat (rækker; kolonner fylder bredden, så formerne holder sig runde).
-Lydstyring: Indstillinger → Lyd styrer en fader.
-
-## Odeology-fanen
-Ugler hvor du trykker (én pr. finger): **Ugle-tryk** (bliver og pumper på beatet), **Ugle-vokser** (vokser langsomt), **Ugle-krymper** (lander stor og synker langsomt væk), **Ugle-ripple** (nye ugler skyder ud fra fingeren på hvert beat).
-
-Uglen fra Odeology-logoet, lagt ind som laserlinjer (ingen billedfil nødvendig). Fingrene flytter uglen, og holder du, bliver den større.
-- **Uglen tegnes** – en laser-"pen" tegner uglen streg for streg og blinker, når den er færdig. Tempo: 4 / 2 / 1 takt.
-- **Ugle-puls** – en kopi af uglen sendes ud på hvert beat og vokser ud over kanten.
-- **Ugle-eksplosion** – stregerne springer fra hinanden på beatet og samler sig igen. Spræng = hvor meget.
-- **Ugle-grid** – mange ugler, der zoomer 1 → 0 som BlingBling, med celle-fase.
-- **Ugle-scan** – en scanlinje løber ned over uglen, fuld flash på hvert 4. beat.
-- **Ugle-glitch** – skiver hopper og RGB-split på beatet. Kaos = hvor meget.
-
-## Grid-fanen (til at mappe lamper)
-Felter der ligger kant i kant – map én lampe pr. felt i dit lysprogram (via Art-Net/sACN eller NDI). Felterne fader ind og ud på beatet, og du kan tænde et felt ved at røre ved det.
-Mønstre: **Chase** (kolonne for kolonne), **Slange** (felt for felt, frem og tilbage), **Bølge** (diagonal), **Ringe** (fra midten og ud), **Random** (ny rækkefølge hver runde).
-Faderne skifter navn, når et Grid-lag er valgt:
-- **Kolonner / Rækker** – ligger ved siden af hinanden (Size og Heat), 1–16 hver vej (midt på = 8 × 8).
-- **Mængde** – nede: kun et par felter tændt ad gangen. Oppe: næsten alle tændt, kun lidt ind og ud.
-- **Fase** – nede: ren chase i rækkefølge. Oppe: hvert felt på sit eget beat (stadig i takt).
-- **Fade** – nede: hårdt pop. Oppe: bløde fades.
-Tip: sæt Trails helt ned, så felterne holder sig skarpe.
-
-**Auto + Latch:** med Latch slået til tager Auto over de punkter, du slap, og bevæger dem roligt rundt der, hvor du satte dem. Rører du igen, har dine fingre forrang; når du slipper, overtager Auto de nye punkter.
-
-## Lyd på faderne
-Tryk på **♪** under en fader → knappen lyser, og musikken styrer den fader på det valgte lag (en tynd blå streg i faderen viser, hvor lyden har den lige nu). Faderen er loftet: Master på 50 % betyder, at fuld lyd giver 50 %. Tryk igen for at slå fra. Hvert lag husker sine egne ♪, så Tunnel kan pumpe på Drej, mens et andet lag pumper på Master. Lagknappen viser en lille ♪, når laget har lyd på. Mikrofonen startes under Input; Dybde dér bestemmer, hvor langt ned det går i stille passager.
-
-## Bløde fadere
-Faderne glider nu et øjeblik (≈0,1 s), og tid/drejning regnes løbende, så Speed og Flow kan skrues live uden at billedet hopper.
-
-## Drej og Vækst på puls-effekterne
-På Target Pulse, form-ripples (Firkant, Trekant, Sekskant, Diamant, Stjerne, Form-mix), Cirkel-bølger, Ugle-puls og Ugle-ripple:
-- **Drej** (Flow): midt på = stille, op = drejer den ene vej, ned = den anden vej. Glider blødt.
-- **Vækst** (Speed): hvor tit en ny form fødes og hvor hurtigt den vokser – hver 4. / 2. / hvert / ½ / ¼ beat. Holder sig på beatet.
-Fadere en effekt ikke bruger, bliver grå med "—" (fx Drej på cirklen).
-
-## Fadere pr. lag
-Size, Heat, Flow, Speed og Density hører til det valgte lag: vælg et lag, og faderne viser og ændrer kun det lag. Master og Trails er fælles. Gemte scener husker hvert lags fadere.
-- **Puls**: på effekter, der ikke bruger Speed, hedder Speed-faderen "Puls" og styrer, hvor hårdt beat-flashet slår igennem (helt nede = ingen puls).
-- Fadere, en effekt ikke bruger, bliver grå med "—".
-
-## Rundt
-Knappen **Rundt** ved Latch får kanterne til at hænge sammen: det, der går ud i den ene side, kommer ind i den anden (fingre tæt på en kant tegnes også på den modsatte side). Auto kører så hele vejen rundt; uden Rundt preller Auto af kanten i stedet for at sætte sig fast.
+- Browser with WebGL2 (Chrome, Edge, Firefox, Safari 15+). Fluid/Particles need float render targets (all recent GPUs).
+- Node.js 18+ for the bridge.

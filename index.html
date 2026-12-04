@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -16,8 +16,8 @@
 <header class="top">
   <div class="brand"><span class="mark" aria-hidden="true"></span>Lightpad</div>
   <nav class="tabs" id="tabs">
-    <button data-page="play" class="on">Spil</button>
-    <button data-page="colour">Farve</button>
+    <button data-page="play" class="on">Play</button>
+    <button data-page="colour">Colour</button>
     <button data-page="patch">Patch</button>
     <button data-page="output">Output</button>
     <button data-page="input">Input</button>
@@ -34,9 +34,9 @@
   <div class="status">
     <span class="pill" id="bridgePill" title="Art-Net/sACN bridge"><i></i><em>Bridge</em></span>
     <span class="fps" id="fps">–</span>
-    <button class="tbtn" id="helpBtn" title="Hjælp">?</button>
-    <button class="tbtn" id="fsBtn" title="Fuld skærm">⤢</button>
-    <button class="tbtn live on" id="liveBtn" title="Slå udgang (DMX, NDI, output-visning) til/fra – fra = preview, du kan justere uden at det ses (tast O)">Live</button>
+    <button class="tbtn" id="helpBtn" title="Help">?</button>
+    <button class="tbtn" id="fsBtn" title="Full screen">⤢</button>
+    <button class="tbtn live on" id="liveBtn" title="Output (DMX, NDI, output view) on/off – off = preview, adjust without it being seen (key O)">Live</button>
     <button class="tbtn bo" id="boBtn">Blackout</button>
   </div>
 </header>
@@ -49,21 +49,21 @@
         <div class="stagewrap" id="stagewrap">
           <div class="stage" id="stage">
             <canvas id="gl" width="1280" height="720"></canvas>
-            <div class="hint" id="hint">Rør skærmen for lys</div>
+            <div class="hint" id="hint">Touch the screen for light</div>
             <div class="loading" id="loading"><span>Kompilerer effekter</span><b><i id="loadbar"></i></b></div>
           </div>
         </div>
         <div class="stagebar">
           <div class="seg" id="mirror">
-            <button data-m="0" class="on">Spejl fra</button><button data-m="1">Sider</button><button data-m="2">Top/bund</button><button data-m="3">Quad</button><button data-m="4">Kaleido</button>
+            <button data-m="0" class="on">Mirror off</button><button data-m="1">Sides</button><button data-m="2">Top/bottom</button><button data-m="3">Quad</button><button data-m="4">Kaleido</button>
           </div>
-          <button class="chip" id="latchBtn" title="Hold output tændt uden fingre">Latch</button><button class="chip" id="wrapBtn" title="Kanterne hænger sammen: det, der går ud i den ene side, kommer ind i den anden">Rundt</button>
-          <button class="chip" id="blockBtn" title="Vis det pixelgrid der sendes">LED-blokke</button>
-          <button class="chip" id="focusBtn" title="Skjul lag og effekter – større scene (tast F)">Stor scene</button>
-          <div class="loopbox"><button class="chip" id="autoBtn" title="Virtuelle fingre der bevæger sig i takt – til når du har hænderne fulde">Auto</button><button class="chip small" id="autoSpd" title="Hvor hurtigt Auto bevæger sig">Rolig</button></div>
-          <div class="loopbox"><button class="chip" id="loopBtn" title="Optag dine bevægelser og loop dem i takt">Loop</button><button class="chip small" id="loopLen" title="Looplængde">4 beats</button></div>
+          <button class="chip" id="latchBtn" title="Keep output on without fingers">Latch</button><button class="chip" id="wrapBtn" title="Edges connect: what leaves one side comes in on the other">Wrap</button>
+          <button class="chip" id="blockBtn" title="Show the pixel grid being sent">LED blocks</button>
+          <button class="chip" id="focusBtn" title="Hide layers and effects – bigger stage (key F)">Big stage</button>
+          <div class="loopbox"><button class="chip" id="autoBtn" title="Virtual fingers moving in time – for when your hands are full">Auto</button><button class="chip small" id="autoSpd" title="How fast Auto moves">Calm</button></div>
+          <div class="loopbox"><button class="chip" id="loopBtn" title="Record your moves and loop them in time">Loop</button><button class="chip small" id="loopLen" title="Loop length">4 beats</button></div>
           <div class="bumps" id="bumps" title="Hold for fuld farve">
-            <button data-b="0">Low</button><button data-b="1">Mid</button><button data-b="2">High</button><button data-b="3">Hvid</button>
+            <button data-b="0">Low</button><button data-b="1">Mid</button><button data-b="2">High</button><button data-b="3">White</button>
           </div>
           <div class="scenes" id="scenes"></div>
         </div>
@@ -82,7 +82,7 @@
   <!-- COLOUR -->
   <section class="page" id="page-colour">
     <div class="wrap">
-      <div class="head"><h2>Farver</h2><p>Hele effektbiblioteket farves af tre farver: LOW, MID og HIGH. Skift palette, og alt skifter med.</p></div>
+      <div class="head"><h2>Colours</h2><p>The whole effect library is coloured by three colours: LOW, MID and HIGH. Change the palette and everything follows.</p></div>
       <div class="palnow" id="palnow"></div>
       <div class="card"><h3>Paletter</h3><div class="palgrid" id="palgrid"></div></div>
       <div class="card">
@@ -91,8 +91,8 @@
         <div class="row">
           <label class="fld"><span>Overgangstid</span><input type="range" id="palFade" min="0" max="4000" step="50"><output id="palFadeV"></output></label>
           <button class="btn" id="palRev">Vend LOW/HIGH</button>
-          <button class="btn" id="palSave">Gem som ny palette</button>
-          <label class="btn filebtn">Farver fra billede<input type="file" id="palImg" accept="image/*" hidden></label>
+          <button class="btn" id="palSave">Save as new palette</button>
+          <label class="btn filebtn">Colours from image<input type="file" id="palImg" accept="image/*" hidden></label>
         </div>
       </div>
     </div>
@@ -101,13 +101,13 @@
   <!-- PATCH -->
   <section class="page" id="page-patch">
     <div class="wrap">
-      <div class="head"><h2>Patch</h2><p>Hvor lyset skal hen: LED-pixels fra gridet, og tre farvefixtures der følger paletten.</p></div>
+      <div class="head"><h2>Patch</h2><p>Where the light goes: LED pixels from the grid, and three colour fixtures that follow the palette.</p></div>
       <div class="card" id="pxCard"></div>
-      <div class="card"><h3>Ekstra pixel-grupper <button class="btn small pri" id="addGrp">+ Tilføj gruppe</button></h3>
-        <p class="note">LED-barer, tape eller paneler et andet sted i billedet – hver gruppe sampler sit eget område. Se dem på LED-preview under Output.</p>
+      <div class="card"><h3>Extra pixel groups <button class="btn small pri" id="addGrp">+ Add group</button></h3>
+        <p class="note">LED bars, tape or panels somewhere else in the picture – each group samples its own area. See them in the LED preview under Output.</p>
         <div class="cards2" id="grpCards"></div></div>
       <div class="cards3" id="fixCards"></div>
-      <div class="card"><h3>DMX-monitor</h3><p class="note">Det der sendes lige nu. Vælg univers:</p>
+      <div class="card"><h3>DMX monitor</h3><p class="note">What is being sent right now. Pick universe:</p>
         <div class="row"><label class="fld" style="max-width:220px"><span>Univers</span><select id="monU"></select></label></div>
         <div class="dmxmon" id="dmxmon"></div></div>
     </div>
@@ -116,19 +116,19 @@
   <!-- OUTPUT -->
   <section class="page" id="page-output">
     <div class="wrap">
-      <div class="head"><h2>Output</h2><p>Opløsning, LED-grid og forbindelse til bridge (Art-Net/sACN).</p></div>
+      <div class="head"><h2>Output</h2><p>Resolution, LED grid and connection to the bridge (Art-Net/sACN).</p></div>
       <div class="cards2">
         <div class="card" id="outCard"></div>
-        <div class="card"><h3>LED-preview</h3><p class="note">Hver celle viser præcis den farve, den pixel får.</p><canvas id="ledprev" class="ledprev"></canvas></div>
+        <div class="card"><h3>LED preview</h3><p class="note">Each cell shows exactly the colour that pixel gets.</p><canvas id="ledprev" class="ledprev"></canvas></div>
       </div>
       <div class="cards2">
         <div class="card" id="bridgeCard"></div>
         <div class="card" id="safeCard"></div>
       </div>
-      <div class="card"><h3>Backup og flyt til anden maskine</h3>
-        <p class="note">Alle indstillinger, paletter, scener og MIDI-mapping som tekst. Kopiér, gem i en note, og indsæt på den anden maskine.</p>
-        <div class="row"><button class="btn" id="bkCopy">Kopiér indstillinger</button><button class="btn" id="bkLoad">Indlæs fra feltet</button><button class="btn" id="bkReset">Nulstil alt</button></div>
-        <textarea id="bkText" class="bk" rows="4" placeholder="Indsæt backup her" spellcheck="false"></textarea>
+      <div class="card"><h3>Backup and move to another machine</h3>
+        <p class="note">All settings, palettes, scenes and MIDI mapping as text. Copy, keep it in a note, and paste it on the other machine.</p>
+        <div class="row"><button class="btn" id="bkCopy">Copy settings</button><button class="btn" id="bkLoad">Load from field</button><button class="btn" id="bkReset">Reset everything</button></div>
+        <textarea id="bkText" class="bk" rows="4" placeholder="Paste backup here" spellcheck="false"></textarea>
       </div>
     </div>
   </section>
@@ -136,7 +136,7 @@
   <!-- INPUT -->
   <section class="page" id="page-input">
     <div class="wrap">
-      <div class="head"><h2>Input</h2><p>Lad pulten styre Lightpad: en kontrol-fixture på 14 kanaler over Art-Net eller sACN, plus tempo-kilde.</p></div>
+      <div class="head"><h2>Input</h2><p>Let your desk control Lightpad: a 14-channel control fixture over Art-Net or sACN, plus tempo source.</p></div>
       <div class="cards2">
         <div class="card" id="inCard"></div>
         <div class="card" id="tempoCard"></div>
@@ -145,35 +145,35 @@
         <div class="card" id="midiCard"></div>
         <div class="card" id="audioCard"></div>
       </div>
-      <div class="card"><h3>Kontrol-fixture</h3><table class="chtable" id="chtable"></table></div>
+      <div class="card"><h3>Control fixture</h3><table class="chtable" id="chtable"></table></div>
     </div>
   </section>
 </main>
 
 <div class="sheet" id="textSheet" hidden>
   <form class="sheet-in" id="textForm" role="dialog" aria-modal="true" aria-labelledby="textT">
-    <h2 id="textT">Tekst</h2>
-    <label class="fld"><span>Hvad skal der stå?</span><input type="text" id="textIn" maxlength="80" autocomplete="off"></label>
-    <p class="note" style="margin-top:8px">Size = højde, Density = antal linjer, Flow = bølge, Speed = rulle-fart.</p>
-    <div class="row"><button class="btn pri" type="submit">Brug teksten</button><button class="btn" type="button" id="textCancel">Annullér</button></div>
+    <h2 id="textT">Text</h2>
+    <label class="fld"><span>What should it say?</span><input type="text" id="textIn" maxlength="80" autocomplete="off"></label>
+    <p class="note" style="margin-top:8px">Size = height, Density = number of lines, Flow = wave, Speed = scroll speed.</p>
+    <div class="row"><button class="btn pri" type="submit">Use text</button><button class="btn" type="button" id="textCancel">Cancel</button></div>
   </form>
 </div>
 <input type="file" id="mediaFile" accept="image/*,video/*" hidden>
 <div class="toast" id="toast" role="status"></div>
 <div class="sheet" id="help" hidden>
   <div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="helpT">
-    <h2 id="helpT">Sådan spiller du</h2>
+    <h2 id="helpT">How to play</h2>
     <ol class="steps">
-      <li><b>Vælg et lag</b> nederst til venstre, og tryk på en effekt til højre. Op til 6 lag ovenpå hinanden.</li>
-      <li><b>Rør scenen.</b> Hver finger er en lyskilde. Slipper du, fader lyset til sort.</li>
-      <li><b>Faders</b> former det hele: Size, Heat, Trails, Flow, Speed, Density. Dobbelttryk = standard.</li>
-      <li><b>Tap</b> tempoet (eller mellemrum). Beat-effekter følger det.</li>
-      <li><b>Farve</b>-siden skifter palette for hele biblioteket på én gang.</li>
-      <li><b>Patch + Output</b> sender lyset til dine fixtures via bridgen (Art-Net/sACN).</li>
+      <li><b>Pick a layer</b> bottom left, then tap an effect on the right. Up to 6 layers on top of each other.</li>
+      <li><b>Touch the stage.</b> Every finger is a light source. Let go and the light fades to black.</li>
+      <li><b>Faders</b> shape everything: Size, Heat, Trails, Flow, Speed, Density. Each layer has its own. Double-tap = default. ♪ under a fader = the music drives it.</li>
+      <li><b>Tap</b> the tempo (or space bar). Beat effects follow it.</li>
+      <li>The <b>Colour</b> page changes the palette for the whole library at once.</li>
+      <li><b>Patch + Output</b> send the light to your fixtures via the bridge (Art-Net/sACN).</li>
     </ol>
-    <div class="keys"><span><kbd>Mellemrum</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scener</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> bump</span><span><kbd>F</kbd> stor scene</span></div>
-    <p class="note">HOLD på et lag = kun synligt mens du rører. Latch = lyset bliver efter slip. Loop = optag bevægelse og afspil i takt.</p>
-    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn pri" id="helpClose">Spil</button><span class="note" style="margin:0">Lightpad 1.1 · Ignition House</span></div>
+    <div class="keys"><span><kbd>Space</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scenes</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> bump</span><span><kbd>F</kbd> big stage</span></div>
+    <p class="note">HOLD on a layer = only visible while you touch. Latch = light stays after you let go. Loop = record moves and play them back in time.</p>
+    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn pri" id="helpClose">Play</button><span class="note" style="margin:0">Lightpad 1.1 · Ignition House</span></div>
   </div>
 </div>
 <script type="module" src="js/app.js"></script>

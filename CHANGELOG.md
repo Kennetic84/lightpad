@@ -38,3 +38,8 @@
 - Scener: lagets fadere sættes med det samme (ingen sidelæns ryk ved sceneskift).
 - ♪-knap under hver fader (i stedet for højreklik) + blå streg der viser lyden.
 - Ny "Rundt"-knap: kanterne hænger sammen, fingre nær en kant tegnes også i den modsatte side. Auto preller af kanten i stedet for at sætte sig fast.
+
+## English
+- The whole app, bridge messages, start scripts and README are now in English.
+- Wrap no longer draws lines across the screen on effects that join fingers (Polygon, Chain, Tunnel …) – those just skip Wrap's ghost fingers.
+- With Latch on and nothing lit, a new effect starts right away from the middle; a new effect also starts fresh (its own time and fader values).

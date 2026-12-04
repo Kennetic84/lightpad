@@ -1,9 +1,9 @@
 @echo off
-REM Lightpad - installer NDI-modulet (kun en gang). Kraever Node.js 20.19.5+ og internet.
-REM Installer ogsaa NDI Tools / NDI Runtime fra https://ndi.video foer du bruger NDI.
+REM Lightpad - installs the NDI module (only once). Needs Node.js 20.19.5+ and internet.
+REM Also install NDI Tools / NDI Runtime from https://ndi.video before using NDI.
 cd /d "%~dp0"
 call npm install grandi --no-audit --no-fund
-if errorlevel 1 (echo. & echo Installationen fejlede - se fejlen ovenfor. & pause & exit /b)
+if errorlevel 1 (echo. & echo The install failed - see the error above. & pause & exit /b)
 echo.
-echo NDI-modulet er installeret. Start Lightpad med start-lightpad.bat og slaa "Send NDI" til under Output.
+echo The NDI module is installed. Start Lightpad with start-lightpad.bat and turn on "Send NDI" under Output.
 pause

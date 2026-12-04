@@ -110,7 +110,7 @@ let tx = null;
 function startTx(){
   tx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   tx.bind(0, IFACE || undefined, () => { tx.setBroadcast(true); try { tx.setMulticastTTL(8); if(IFACE) tx.setMulticastInterface(IFACE); } catch(_){} });
-  tx.on('error', e => log('UDP send fejl:', e.message));
+  tx.on('error', e => log('UDP send error:', e.message));
 }
 
 let artRx = null, sacnRx = null, sacnJoined = null;
@@ -122,22 +122,22 @@ function startArtRx(){
       const ip = IFACE || (localIPv4()[0] || {}).address; if(ip) tx.send(artPollReply(ip), ARTNET_PORT, rinfo.address); return; }
     const p = parseArtDmx(msg); if(p) inputListeners.forEach(f => f('artnet', p.universe, p.data, rinfo.address));
   });
-  artRx.on('error', e => { log('Art-Net modtag fejl:', e.message); artRx = null; });
-  artRx.bind(ARTNET_PORT, () => { try { artRx.setBroadcast(true); } catch(_){} log('Lytter efter Art-Net på port', ARTNET_PORT); });
+  artRx.on('error', e => { log('Art-Net receive error:', e.message); artRx = null; });
+  artRx.bind(ARTNET_PORT, () => { try { artRx.setBroadcast(true); } catch(_){} log('Listening for Art-Net on port', ARTNET_PORT); });
 }
 function startSacnRx(universe){
   if(!sacnRx){
     sacnRx = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     sacnRx.on('message', (msg, rinfo) => { const p = parseSacn(msg); if(p) inputListeners.forEach(f => f('sacn', p.universe, p.data, rinfo.address)); });
-    sacnRx.on('error', e => { log('sACN modtag fejl:', e.message); sacnRx = null; });
-    sacnRx.bind(SACN_PORT, () => { joinSacn(universe); log('Lytter efter sACN på port', SACN_PORT); });
+    sacnRx.on('error', e => { log('sACN receive error:', e.message); sacnRx = null; });
+    sacnRx.bind(SACN_PORT, () => { joinSacn(universe); log('Listening for sACN on port', SACN_PORT); });
   } else joinSacn(universe);
 }
 function joinSacn(u){
   if(!sacnRx || sacnJoined === u) return;
   try { if(sacnJoined != null) sacnRx.dropMembership(sacnMulticast(sacnJoined), IFACE || undefined); } catch(_){}
-  try { sacnRx.addMembership(sacnMulticast(u), IFACE || undefined); sacnJoined = u; log('sACN: lytter på univers', u, sacnMulticast(u)); }
-  catch(e){ log('sACN multicast join fejlede:', e.message); }
+  try { sacnRx.addMembership(sacnMulticast(u), IFACE || undefined); sacnJoined = u; log('sACN: listening on universe', u, sacnMulticast(u)); }
+  catch(e){ log('sACN multicast join failed:', e.message); }
 }
 
 // ─────────────── sending ───────────────
@@ -155,7 +155,7 @@ function terminateOutput(cfg, universes){
 
 function sendUniverse(cfg, universe, data){
   if(cfg.proto === 'sacn'){
-    if(universe < 1 || universe > 63999){ if(!warned.has(universe)){ warned.add(universe); log(`sACN: univers ${universe} findes ikke (1–63999) – springes over. Ret patch.`); } return; }
+    if(universe < 1 || universe > 63999){ if(!warned.has(universe)){ warned.add(universe); log(`sACN: universe ${universe} doesn't exist (1–63999) – skipped. Fix the patch.`); } return; }
     const u = universe;
     const dest = !cfg.dest || cfg.dest === 'multicast' || cfg.dest === '255.255.255.255' ? sacnMulticast(u) : cfg.dest;
     tx.send(sacnPacket(u, data, cfg.sourceName || 'Lightpad'), SACN_PORT, dest);
@@ -173,7 +173,7 @@ async function loadGrandi(){
   if(grandi || grandiError) return grandi;
   if(process.env.LIGHTPAD_NDI_MOCK){ grandi = mockGrandi(); return grandi; }
   try { const m = await import('grandi'); grandi = m.default || m; }
-  catch(e){ grandiError = 'NDI-modulet mangler. Kør:  npm install grandi  i Lightpad-mappen, og installer NDI Tools/Runtime fra ndi.video'; log(grandiError, '(' + e.message + ')'); }
+  catch(e){ grandiError = 'NDI module missing. Run:  npm install grandi  in the Lightpad folder, and install NDI Tools/Runtime from ndi.video'; log(grandiError, '(' + e.message + ')'); }
   return grandi;
 }
 // stand-in used by the tests (no NDI SDK in the test machine)
@@ -183,7 +183,7 @@ function mockGrandi(){
 }
 async function ndiConfig(c, cfg){
   const want = cfg && cfg.on;
-  if(!want){ if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; log('NDI stoppet'); } c.send(JSON.stringify({ t: 'ndi', ok: false, on: false })); return; }
+  if(!want){ if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; log('NDI stopped'); } c.send(JSON.stringify({ t: 'ndi', ok: false, on: false })); return; }
   const g = await loadGrandi();
   if(!g){ c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: grandiError })); return; }
   const name = String(cfg.name || 'Lightpad').slice(0, 60);
@@ -191,9 +191,9 @@ async function ndiConfig(c, cfg){
   if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} }
   try {
     const sender = await g.send({ name, clockVideo: false, clockAudio: false });
-    c.ndi = { sender, name, busy: false, fps: cfg.fps || 30, frames: 0, dropped: 0 }; log('NDI-kilde startet:', name);
+    c.ndi = { sender, name, busy: false, fps: cfg.fps || 30, frames: 0, dropped: 0 }; log('NDI source started:', name);
     c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name }));
-  } catch(e){ c.ndi = null; c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: 'Kunne ikke starte NDI: ' + e.message })); log('NDI fejl:', e.message); }
+  } catch(e){ c.ndi = null; c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: 'Could not start NDI: ' + e.message })); log('NDI error:', e.message); }
 }
 function ndiFrame(c, buf){
   const n = c.ndi; if(!n) return;
@@ -206,11 +206,11 @@ function ndiFrame(c, buf){
   const frame = { xres: w, yres: h, frameRateN: n.fps * 1000, frameRateD: 1000, pictureAspectRatio: w / h,
     fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data: Buffer.from(data), timecode: grandi.TIMECODE_SYNTHESIZE };
   n.pending++; n.frames++;
-  if(n.frames === 1) log('NDI: første billede sendt (' + w + '×' + h + ')');
+  if(n.frames === 1) log('NDI: first frame sent (' + w + '×' + h + ')');
   let settled = false; const done = () => { if(!settled){ settled = true; n.pending--; } };
   setTimeout(done, 1000);   // a frame that never reports back must not block the stream
   Promise.resolve().then(() => n.sender.video(frame))
-    .catch(e => { n.errors = (n.errors || 0) + 1; if(n.errors === 1 || n.errors % 100 === 0) log('NDI send fejl:', e && e.message || e); })
+    .catch(e => { n.errors = (n.errors || 0) + 1; if(n.errors === 1 || n.errors % 100 === 0) log('NDI send error:', e && e.message || e); })
     .finally(done);
 }
 
@@ -284,10 +284,10 @@ server.on('upgrade', (req, sock) => {
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   sock.setNoDelay(true);
   const c = new WsConn(sock); c.cfg = { proto: 'artnet', dest: '255.255.255.255', fps: 40 }; c.frames = 0;
-  clients.add(c); log('App forbundet fra', sock.remoteAddress);
+  clients.add(c); log('App connected from', sock.remoteAddress);
   c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`), nets: localIPv4().map(i => ({ name: i.name, address: i.address, broadcast: broadcastFor(i.address) })) }));
   c.universes = new Set();
-  c.onclose = () => { clients.delete(c); log('App afbrudt'); if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; } if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output afsluttet for', c.universes.size, 'univers(er)'); } };
+  c.onclose = () => { clients.delete(c); log('App disconnected'); if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; } if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output terminated for', c.universes.size, 'universe(s)'); } };
   c.onmessage = (buf, isText) => {
     if(isText){
       let m; try { m = JSON.parse(buf.toString()); } catch(_){ return; }
@@ -297,7 +297,7 @@ server.on('upgrade', (req, sock) => {
       if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, errors: c.ndi ? c.ndi.errors || 0 : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
       if(m.t === 'config'){
         if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }
-        c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| ind: ${m.input.proto} univers ${m.input.universe}` : '');
+        c.cfg = m; log('Config:', m.proto, '→', m.dest, m.input ? `| in: ${m.input.proto} universe ${m.input.universe}` : '');
         if(m.input){ if(m.input.proto === 'sacn') startSacnRx(Math.max(1, m.input.universe)); else startArtRx(); }
       }
       return;
@@ -326,11 +326,11 @@ setInterval(() => { for(const c of clients){ if(c.frames){ if(!QUIET) process.st
 
 server.listen(PORT, BIND, () => {
   console.log(`\n  Lightpad bridge ${VERSION}`);
-  console.log(`  Åbn:   http://localhost:${PORT}`);
+  console.log(`  Open:  http://localhost:${PORT}`);
   for(const i of localIPv4()) console.log(`         http://${i.address}:${PORT}   (${i.name})`);
   console.log(`  Stop:  Ctrl+C\n`);
 });
-server.on('error', e => { console.error('Kunne ikke starte:', e.message); process.exit(1); });
+server.on('error', e => { console.error('Could not start:', e.message); process.exit(1); });
 }
 if(require.main === module) main();
 

@@ -53,7 +53,7 @@ function palAt(pal, t){
 
 export class FluidSim {
   constructor(E){
-    if(!E.floatOK) throw new Error('Fluid kræver float-render targets (EXT_color_buffer_float)');
+    if(!E.floatOK) throw new Error('Fluid needs float render targets (EXT_color_buffer_float)');
     this.E = E; const mk = fs => E.makeProgram(VERT, fs);
     this.P = { splat: mk(SPLAT), advect: mk(ADVECT), div: mk(DIVERGENCE), curl: mk(CURL), vort: mk(VORT), press: mk(PRESSURE), grad: mk(GRAD), scale: mk(SCALE), out: mk(DYE_OUT) };
     this.resize(E.W, E.H);
@@ -154,7 +154,7 @@ void main(){ vec2 c = gl_PointCoord - .5; float a = smoothstep(.5, .0, length(c)
 
 export class ParticleSim {
   constructor(E){
-    if(!E.floatOK) throw new Error('Particles kræver float-render targets (EXT_color_buffer_float)');
+    if(!E.floatOK) throw new Error('Particles needs float render targets (EXT_color_buffer_float)');
     this.E = E; const gl = E.gl;
     this.side = 256; this.count = this.side * this.side;
     this.update = E.makeProgram(VERT, P_UPDATE);
@@ -165,7 +165,7 @@ export class ParticleSim {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, this.side, this.side, 0, gl.RGBA, gl.FLOAT, data);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Float32 framebuffer ikke understøttet');
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Float32 framebuffer not supported');
       return { tex, fb, w: this.side, h: this.side }; };
     this.a = mk(); this.b = mk();
     this.emptyVao = gl.createVertexArray();

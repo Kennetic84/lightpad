@@ -2,10 +2,10 @@
 
 export const PIXEL_ORDERS = ['RGB', 'GRB', 'BGR', 'BRG', 'RGBW', 'GRBW'];
 export const LAYOUTS = [
-  { id: 'rows', name: 'Rækker (venstre→højre)' },
-  { id: 'snake', name: 'Slange (zigzag rækker)' },
-  { id: 'cols', name: 'Kolonner (bund→top)' },
-  { id: 'snakecols', name: 'Slange (zigzag kolonner)' },
+  { id: 'rows', name: 'Rows (left→right)' },
+  { id: 'snake', name: 'Snake (zigzag rows)' },
+  { id: 'cols', name: 'Columns (bottom→top)' },
+  { id: 'snakecols', name: 'Snake (zigzag columns)' },
 ];
 export const PROFILES = {
   'RGB': 3, 'RGBW': 4, 'RGBA': 4, 'RGBWA': 5, 'CMY': 3, 'RGB 16-bit': 6, 'Dim+RGB': 4, 'Dim+RGBW': 5, 'RGB+Dim': 4, 'Dim16+RGB': 5,
@@ -14,7 +14,7 @@ export const PROFILES = {
 // Control fixture (desk → Lightpad), 14 channels
 export const CONTROL_CHANNELS = [
   { ch: 1, key: 'master', name: 'Master' },
-  { ch: 2, key: 'effect', name: 'Effekt (lag 1)' },
+  { ch: 2, key: 'effect', name: 'Effect (layer 1)' },
   { ch: 3, key: 'palette', name: 'Palette' },
   { ch: 4, key: 'size', name: 'Size' },
   { ch: 5, key: 'heat', name: 'Heat' },
@@ -22,10 +22,10 @@ export const CONTROL_CHANNELS = [
   { ch: 7, key: 'flow', name: 'Flow' },
   { ch: 8, key: 'speed', name: 'Speed' },
   { ch: 9, key: 'density', name: 'Density' },
-  { ch: 10, key: 'mirror', name: 'Spejl (0–4 i 5 trin)' },
-  { ch: 11, key: 'bpm', name: 'BPM (værdi + 60)' },
-  { ch: 12, key: 'sync', name: 'Tempo-sync (>127)' },
-  { ch: 13, key: 'latch', name: 'Latch: output uden touch (>127)' },
+  { ch: 10, key: 'mirror', name: 'Mirror (0–4 in 5 steps)' },
+  { ch: 11, key: 'bpm', name: 'BPM (value + 60)' },
+  { ch: 12, key: 'sync', name: 'Tempo sync (>127)' },
+  { ch: 13, key: 'latch', name: 'Latch: output without touch (>127)' },
   { ch: 14, key: 'blackout', name: 'Blackout (>127)' },
 ];
 
