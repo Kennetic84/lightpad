@@ -175,7 +175,8 @@ const TWOSHOT = new Set(EFFECTS.filter(e => e.twoshot).map(e => e.id));
 // faders take the selected layer's own names where the effect defines them (fx Techno: "Dybde" instead of Density)
 function updateFaderLabels(){
   const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
-  FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; el.textContent = kn[f.k] || f.n; el.title = f.n; el.classList.toggle('custom', !!kn[f.k]); });
+  const off = kn.off || [];   // faders this effect doesn't use are dimmed
+  FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; const unused = off.includes(f.k); el.textContent = unused ? '—' : kn[f.k] || f.n; el.title = unused ? f.n + ' (bruges ikke af denne effekt)' : f.n; el.classList.toggle('custom', !!kn[f.k]); el.closest('.fader').classList.toggle('unused', unused); });
 }
 // per-layer sound control: '' = off, 'lys' = the layer's brightness, or one of the faders (named like the effect names it)
 const AUD = ['', 'lys', 'size', 'heat', 'flow', 'speed', 'density'];

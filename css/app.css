@@ -326,3 +326,4 @@ body.preview .stage{box-shadow:0 0 0 3px #f5b400}
 .scenes button.cur{box-shadow:inset 0 0 0 2px var(--ink)}
 
 .fader label.custom{color:var(--acc2);font-size:12px;white-space:nowrap;max-width:58px;overflow:hidden;text-overflow:ellipsis}
+.fader.unused{opacity:.3}

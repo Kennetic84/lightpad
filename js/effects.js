@@ -15,12 +15,12 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   float w = .004 + uSize * .012;                    // line width
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .001) continue; vec2 q = tp(i);
     for(int k = 0; k < 8; k++){ if(float(k) >= N) break;
-      float age = uBeat + float(k);                 // a new ring is born on every beat
-      float born = uBeatCount - float(k);
-      vec2 d = (p - q) * rot(FT * 1.5 + born * .35 * uFlow);
+      float age = gPh() + float(k);                 // a new ring is born at the Vækst rate (on the beat)
+      float born = gN() - float(k);
+      vec2 d = (p - q) * rot(uFR * 2. + born * .35 * (uFlow - .5));
       float r = shapeR(d, born) - age * gap;
       float line = exp(-abs(r) / w) + .35 * exp(-abs(r) / (w * 6.));
-      float fade = (1. - age / N) * (k == 0 ? 1. + 1.5 * kick(6.) : 1.);
+      float fade = (1. - age / N) * (k == 0 ? 1. + 1.5 * gKick(6.) : 1.);
       c += pal(1. - age / N * .8) * line * max(fade, 0.) * am; } }
   return c; }`;
 
@@ -43,12 +43,12 @@ const LOOP_L = `for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i
 const TARGET = (shape) => `
 float tShape(vec2 d){ return ${shape}; }
 vec3 pulses(vec2 p, vec2 o, float N, float w, float R, float spin){ vec3 c = vec3(0);
-  for(int k = 0; k < 12; k++){ if(float(k) >= N) break; float age = (uBeat + float(k)) / N;
-    vec2 d = (p - o) * rot(spin + (uBeatCount - float(k)) * .2 * uFlow);
-    float r = tShape(d) - age * R; c += pal(1. - age * .7) * beam(r, w * (1. + age)) * (k == 0 ? 1. + kick(6.) : 1.); }
+  for(int k = 0; k < 12; k++){ if(float(k) >= N) break; float age = (gPh() + float(k)) / N;
+    vec2 d = (p - o) * rot(spin + (gN() - float(k)) * .2 * (uFlow - .5));
+    float r = tShape(d) - age * R; c += pal(1. - age * .7) * beam(r, w * (1. + age)) * (k == 0 ? 1. + gKick(6.) : 1.); }
   return c; }
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 2. + floor(uDensity * 10.); float R = length(vec2(A * .5, .5)) * 1.15;
-  float spin = FT; vec3 c = pulses(p, vec2(A * .5, .5), N, lw(), R, spin) * (1. - anyTouch() * .85);
+  float spin = uFR * 2.; vec3 c = pulses(p, vec2(A * .5, .5), N, lw(), R, spin) * (1. - anyTouch() * .85);
   ${LOOP_L} c += pulses(p, q, N, lw(), R * 1.6, spin) * am; }      // fingers become the centre
   return c; }`;
 
@@ -529,12 +529,12 @@ vec3 fx(vec2 uv){
   vec3 n = nearest(p); float lit = mix(1., exp(-n.x * 2.), .5);
   return pal(.35 + .65 * m * lit + uv.x * .15) * m * lit * anyTouch() * 1.2; }` },
 // ───────────── shape ripples (rings of shapes, one born on every beat) ─────────────
-  { id: 'sqripple', name: 'Firkant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return max(abs(p.x), abs(p.y));`) },
-  { id: 'triripple', name: 'Trekant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return polyR(p, 3.);`) },
-  { id: 'hexripple', name: 'Sekskant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return polyR(p, 6.);`) },
-  { id: 'diaripple', name: 'Diamant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return abs(p.x) + abs(p.y);`) },
-  { id: 'starripple', name: 'Stjerne-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
-  { id: 'mixripple', name: 'Form-mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
+  { id: 'sqripple', knobs: { size: 'Afstand', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, name: 'Firkant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return max(abs(p.x), abs(p.y));`) },
+  { id: 'triripple', knobs: { size: 'Afstand', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, name: 'Trekant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return polyR(p, 3.);`) },
+  { id: 'hexripple', knobs: { size: 'Afstand', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, name: 'Sekskant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return polyR(p, 6.);`) },
+  { id: 'diaripple', knobs: { size: 'Afstand', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, name: 'Diamant-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return abs(p.x) + abs(p.y);`) },
+  { id: 'starripple', knobs: { size: 'Afstand', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, name: 'Stjerne-ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
+  { id: 'mixripple', knobs: { size: 'Afstand', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, name: 'Form-mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
 // ───────────── TECHNO (self-running, and fingers add to it) ─────────────
   { id: 't_tunnel', name: 'Tunnel', cat: 'techno', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Dybde' }, src: TK + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); float hold = anyTouch(); p *= rot(FT * .6 + hold * sin(T * 3.) * .15);
@@ -545,10 +545,10 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); float hold = anyTouch(); p *= rot(FT
   float id = floor(q); float k = kick(4.);
   return pal(fract(id * .37) * .7 + .3 + hold * .2) * line * (.35 + .65 * k * step(mod(id, 2.), .5) + .35 * (1. - step(mod(id, 2.), .5)) + hold * .5) * ss(.02, .25, d) * 1.4; }` },
 
-  { id: 't_circles', name: 'Cirkel-bølger', cat: 'techno', selfrun: true, knobs: { size: 'Afstand', flow: 'Drift', density: 'Kilder' }, src: TK + `
+  { id: 't_circles', name: 'Cirkel-bølger', cat: 'techno', selfrun: true, knobs: { size: 'Afstand', flow: 'Drift', speed: 'Vækst', density: 'Kilder' }, src: TK + `
 vec3 ringsAt(vec2 p, vec2 e, float off, float gap, float w, float gain){ vec3 c = vec3(0);
-  for(int k = 0; k < 6; k++){ float age = uBeat + float(k) + off; float r = length(p - e) - age * gap;
-    float l = exp(-abs(r) / w) + .3 * exp(-abs(r) / (w * 5.)); c += pal(1. - age / 6.) * l * max(0., 1. - age / 6.) * (k == 0 ? 1. + kick(6.) : 1.) * gain; }
+  for(int k = 0; k < 6; k++){ float age = gPh() + float(k) + off; float r = length(p - e) - age * gap;
+    float l = exp(-abs(r) / w) + .3 * exp(-abs(r) / (w * 5.)); c += pal(1. - age / 6.) * l * max(0., 1. - age / 6.) * (k == 0 ? 1. + gKick(6.) : 1.) * gain; }
   return c; }
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   float E = 1. + floor(uDensity * 5.); float gap = .05 + uSize * .3; float w = .004 + uSize * .01;
@@ -682,9 +682,9 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 1. + floor(uDens
     c += pal(1.) * beam(d, w * 1.3) * am * 1.4; }
   return c; }` },
 
-  { id: 'l_target_c', name: 'Target Pulse ●', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Pulser' }, src: LZ + TARGET('length(d)') },
-  { id: 'l_target_s', name: 'Target Pulse ■', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Pulser' }, src: LZ + TARGET('max(abs(d.x), abs(d.y))') },
-  { id: 'l_target_t', name: 'Target Pulse ▲', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Pulser' }, src: LZ + TARGET('polyR(d, 3.) * 1.6') },
+  { id: 'l_target_c', name: 'Target Pulse ●', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', speed: 'Vækst', density: 'Pulser', off: ['flow'] }, src: LZ + TARGET('length(d)') },
+  { id: 'l_target_s', name: 'Target Pulse ■', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', speed: 'Vækst', density: 'Pulser' }, src: LZ + TARGET('max(abs(d.x), abs(d.y))') },
+  { id: 'l_target_t', name: 'Target Pulse ▲', cat: 'laser', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', speed: 'Vækst', density: 'Pulser' }, src: LZ + TARGET('polyR(d, 3.) * 1.6') },
 
   { id: 'l_burst', name: 'Laser Burst', cat: 'laser', selfrun: true, knobs: { size: 'Længde', flow: 'Rotation', density: 'Stråler' }, src: LZ + `
 vec3 burst(vec2 p, vec2 o, float N, float w, float spin, float len){ vec2 d = p - o; float r = length(d); float a = atan(d.y, d.x) + spin;
@@ -751,11 +751,11 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw();
     if(s < .01) continue; c += pal(.4 + .6 * s / s0) * beam(owlD((p - q) / s), w / max(s, .05)) * am * ss(.01, .06, s) * (.8 + .4 * kick(4.)); }
   return c; }` },
 
-  { id: 'o_ripple', name: 'Ugle-ripple', cat: 'owl', knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Antal' }, src: OWLH + `
+  { id: 'o_ripple', name: 'Ugle-ripple', cat: 'owl', knobs: { size: 'Tykkelse', flow: 'Drej', speed: 'Vækst', density: 'Antal' }, src: OWLH + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float N = 2. + floor(uDensity * 5.);
-  ${LOOP_L} for(int k = 0; k < 7; k++){ if(float(k) >= N) break; float age = (uBeat + float(k)) / N;   // a new owl leaves your finger on every beat
-      float s = .08 + age * 1.2; vec2 d = (p - q) * rot((uFlow - .5) * age * 2.) / s;
-      c += pal(1. - age * .8) * beam(owlD(d), w / s) * (1. - age) * (k == 0 ? 1. + kick(6.) : 1.) * am; } }
+  ${LOOP_L} for(int k = 0; k < 7; k++){ if(float(k) >= N) break; float age = (gPh() + float(k)) / N;   // a new owl leaves your finger at the Vækst rate
+      float s = .08 + age * 1.2; vec2 d = (p - q) * rot(uFR * 2. + (uFlow - .5) * age) / s;
+      c += pal(1. - age * .8) * beam(owlD(d), w / s) * (1. - age) * (k == 0 ? 1. + gKick(6.) : 1.) * am; } }
   return c; }` },
 
   { id: 'o_trace', name: 'Uglen tegnes', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Tempo', density: 'Størrelse' }, src: OWLM(`
@@ -769,10 +769,10 @@ vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 q = (p - o) / s; q.
     if(f < 1.) c += pal(1.) * exp(-length(q - b) * 40.) * 1.5; }               // the bright laser "pen"
   return c * (1. - ss(.92, 1., ph)); }`) },
 
-  { id: 'o_pulse', name: 'Ugle-puls', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Størrelse' }, src: OWLM(`
+  { id: 'o_pulse', name: 'Ugle-puls', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', speed: 'Vækst', density: 'Størrelse' }, src: OWLM(`
 vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 p0 = (p - o) / s; float w = lw() / s; vec3 c = pal(.9) * beam(owlD(p0), w) * (1. + kick(5.));
-  for(int j = 0; j < 4; j++){ float ag = (uBeat + float(j)) / 4.;              // an echo leaves on every beat and grows past the edges
-    vec2 q = p0 * rot((uFlow - .5) * ag * 2.) / (1. + ag * 4.);
+  for(int j = 0; j < 4; j++){ float ag = (gPh() + float(j)) / 4.;             // an echo leaves at the Vækst rate and grows past the edges
+    vec2 q = p0 * rot(uFR * 2. + (uFlow - .5) * ag) / (1. + ag * 4.);
     c += pal(1. - ag * .8) * beam(owlD(q), w / (1. + ag * 4.)) * (1. - ag) * .8; }
   return c; }`) },
 

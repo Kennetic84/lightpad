@@ -184,3 +184,9 @@ Hvert lag har en **♪**-knap. Tryk for at vælge, hvad lyden styrer på netop d
 
 ## Bløde fadere
 Faderne glider nu et øjeblik (≈0,1 s), og tid/drejning regnes løbende, så Speed og Flow kan skrues live uden at billedet hopper.
+
+## Drej og Vækst på puls-effekterne
+På Target Pulse, form-ripples (Firkant, Trekant, Sekskant, Diamant, Stjerne, Form-mix), Cirkel-bølger, Ugle-puls og Ugle-ripple:
+- **Drej** (Flow): midt på = stille, op = drejer den ene vej, ned = den anden vej. Glider blødt.
+- **Vækst** (Speed): hvor tit en ny form fødes og hvor hurtigt den vokser – hver 4. / 2. / hvert / ½ / ¼ beat. Holder sig på beatet.
+Fadere en effekt ikke bruger, bliver grå med "—" (fx Drej på cirklen).

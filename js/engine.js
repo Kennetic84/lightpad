@@ -423,6 +423,12 @@ export class Engine {
       const dt = Math.min(Math.max(s.time - (this._lt ?? s.time), 0), .1); this._lt = s.time;
       const sm = this._sf || (this._sf = { ...s.faders }); const k = 1 - Math.exp(-dt / .12);
       for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (s.faders[key] - sm[key]) * (dt > 0 ? k : 1);
+      // Vækst: pulses are born every 2, 1, ½ … beats; integrated, then gently pulled back onto the beat so it never jumps
+      const bNow = (s.beatCount || 0) + (s.beat || 0), gr = [.25, .5, 1, 2, 4][Math.round(sm.speed * 4)];
+      if(this._gb == null || this._lb == null){ this._gb = bNow * gr; this._lb = bNow; }
+      const dB = bNow - this._lb; this._lb = bNow; this._gb += (dB > 0 && dB < 2 ? dB : 0) * gr;
+      let off = bNow * gr - this._gb; off -= Math.round(off); this._gb += off * Math.min(1, dt * 1.5);
+      this._fr = (this._fr || 0) + dt * (sm.flow - .5);
       const rate = .25 + sm.speed * 1.75; this._tS = (this._tS || 0) + dt * rate; this._fT = (this._fT || 0) + dt * rate * (sm.flow - .5); this._f1 = (this._f1 || 0) + dt * rate * sm.flow;
     }
     let f = this._sf || s.faders;
@@ -430,6 +436,7 @@ export class Engine {
       const d = s.audioDepth; f = { ...f }; f[at] = Math.min(1, Math.max(0, f[at] * (1 - d) + f[at] * d * s.audioEnv + d * s.audioEnv * .3)); }
     gl.uniform1f(u.uSize, f.size); gl.uniform1f(u.uHeat, f.heat); gl.uniform1f(u.uFlow, f.flow);
     gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
+    if(u.uGB){ gl.uniform1f(u.uGB, this._gb || 0); gl.uniform1f(u.uFR, this._fr || 0); }
     if(u.uTS){ gl.uniform1f(u.uTS, this._tS || 0); gl.uniform1f(u.uFT, this._fT || 0); gl.uniform1f(u.uF1, this._f1 || 0); }
     if(u.uSeed) gl.uniform1f(u.uSeed, 0);
   }

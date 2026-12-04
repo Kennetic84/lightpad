@@ -4,7 +4,7 @@ export const HEADER = /* glsl */`#version 300 es
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uBeat, uBar, uBpm, uBeatCount;
-uniform float uTS, uFT, uF1;   // time integrated on the CPU, so turning Speed/Flow glides instead of jumping
+uniform float uTS, uFT, uF1, uGB, uFR;   // uGB = beat clock at the Vækst rate (½…4× tempo), uFR = ∫(Flow − .5) dt for turning   // time integrated on the CPU, so turning Speed/Flow glides instead of jumping
 uniform vec4 uT[10];      // x, y (0..1, y up), amount 0..1, age seconds
 uniform vec2 uV[10];      // velocity per touch (uv/s)
 uniform vec2 uR[10];      // two-shot: x = seconds since release (-1 while held), y = hold length
@@ -27,6 +27,9 @@ vec3 pal(float t){
   return t < .5 ? mix(uLow, uMid, t * 2.) : mix(uMid, uHigh, t * 2. - 1.);
 }
 // smoothstep that is also defined when a > b (the GLSL builtin is undefined then)
+float gPh(){ return fract(uGB); }             // 0..1 between two new pulses
+float gN(){ return floor(uGB); }              // which pulse
+float gKick(float k){ return exp(-fract(uGB) * k); }
 float ss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
