@@ -178,3 +178,9 @@ Faderne skifter navn, når et Grid-lag er valgt:
 Tip: sæt Trails helt ned, så felterne holder sig skarpe.
 
 **Auto + Latch:** med Latch slået til tager Auto over de punkter, du slap, og bevæger dem roligt rundt der, hvor du satte dem. Rører du igen, har dine fingre forrang; når du slipper, overtager Auto de nye punkter.
+
+## Lyd pr. lag
+Hvert lag har en **♪**-knap. Tryk for at vælge, hvad lyden styrer på netop det lag: **LYS** (lagets lysstyrke) eller en af faderne – med effektens egne navne (fx ♪ DREJ, ♪ STØRRELSE). Andre lag påvirkes ikke. Mikrofonen startes under Input, og Dybde under "Lyd styrer" bestemmer hvor meget.
+
+## Bløde fadere
+Faderne glider nu et øjeblik (≈0,1 s), og tid/drejning regnes løbende, så Speed og Flow kan skrues live uden at billedet hopper.

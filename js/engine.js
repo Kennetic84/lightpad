@@ -264,12 +264,13 @@ export class Engine {
     this.target(this.flash); gl.clear(gl.COLOR_BUFFER_BIT);
     for(const L of s.layers){
       if(!L.on || L.opacity <= 0.001) continue;
-      const opacity = L.opacity * (L.hold ? s.anyDown : 1);
+      let opacity = L.opacity * (L.hold ? s.anyDown : 1);
+      if(L.audio === 'lys' && s.audioEnv != null) opacity *= 1 - s.audioDepth + s.audioDepth * s.audioEnv;   // this layer's light follows the sound
       if(opacity <= 0.001) continue;
       const dest = L.hold ? this.flash : this.accum;
       // which fingers drive this layer: all, only this device's ('local') or only the tablet's ('remote')
       const ta = L.src === 'local' ? s.touchLocal : L.src === 'remote' ? s.touchRemote : null;
-      s._ta = ta;
+      s._ta = ta; s._lay = L;
       if(L.fx === 'fluid' || L.fx === 'particles'){
         const sim = this.sim(L.fx); if(!sim) continue;
         const ls = ta ? { ...s, touchArr: ta } : s;
@@ -287,6 +288,7 @@ export class Engine {
       this.draw();
     }
     gl.disable(gl.BLEND);
+    s._lay = null;
     // 2) trails (feedback)
     const src = this.fbA, dst = this.fbB;
     this.target(dst); gl.useProgram(this.feedback.p);
@@ -416,9 +418,19 @@ export class Engine {
     if(u.uR && s.relArr) gl.uniform2fv(u.uR, s.relArr);
     gl.uniform1i(u.uTN, 10);
     gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
-    const f = s.faders;
+    // faders glide (≈0.12 s) and time is integrated once per frame, so moving Speed or Flow never makes the maths jump
+    if(s.time !== this._lt){
+      const dt = Math.min(Math.max(s.time - (this._lt ?? s.time), 0), .1); this._lt = s.time;
+      const sm = this._sf || (this._sf = { ...s.faders }); const k = 1 - Math.exp(-dt / .12);
+      for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (s.faders[key] - sm[key]) * (dt > 0 ? k : 1);
+      const rate = .25 + sm.speed * 1.75; this._tS = (this._tS || 0) + dt * rate; this._fT = (this._fT || 0) + dt * rate * (sm.flow - .5); this._f1 = (this._f1 || 0) + dt * rate * sm.flow;
+    }
+    let f = this._sf || s.faders;
+    const at = s._lay && s._lay.audio; if(at && at !== 'lys' && s.audioEnv != null){   // per-layer sound control: only this layer's fader moves with the music
+      const d = s.audioDepth; f = { ...f }; f[at] = Math.min(1, Math.max(0, f[at] * (1 - d) + f[at] * d * s.audioEnv + d * s.audioEnv * .3)); }
     gl.uniform1f(u.uSize, f.size); gl.uniform1f(u.uHeat, f.heat); gl.uniform1f(u.uFlow, f.flow);
     gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
+    if(u.uTS){ gl.uniform1f(u.uTS, this._tS || 0); gl.uniform1f(u.uFT, this._fT || 0); gl.uniform1f(u.uF1, this._f1 || 0); }
     if(u.uSeed) gl.uniform1f(u.uSeed, 0);
   }
 }

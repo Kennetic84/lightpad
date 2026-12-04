@@ -177,6 +177,9 @@ function updateFaderLabels(){
   const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
   FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; el.textContent = kn[f.k] || f.n; el.title = f.n; el.classList.toggle('custom', !!kn[f.k]); });
 }
+// per-layer sound control: '' = off, 'lys' = the layer's brightness, or one of the faders (named like the effect names it)
+const AUD = ['', 'lys', 'size', 'heat', 'flow', 'speed', 'density'];
+function audName(L){ if(!L.audio) return '♪'; if(L.audio === 'lys') return '♪ LYS'; const fx = EFFECTS.find(e => e.id === L.fx); const n = (fx && fx.knobs && fx.knobs[L.audio]) || (FADERS.find(f => f.k === L.audio) || {}).n || L.audio; return '♪ ' + n.toUpperCase(); }
 const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
 const SRCS = ['all', 'local', 'remote']; const SRC_N = { all: 'BEGGE', local: 'PC', remote: 'IPAD' };
@@ -186,7 +189,7 @@ function renderLayers(){
   $('#layers').innerHTML = S.layers.map((L, i) => !L.fx ? `<div class="slot empty ${i === S.sel ? 'sel' : ''}" data-i="${i}"><button class="sl-name" data-a="sel">${i === S.sel ? 'Vælg en effekt →' : '+ Tomt lag'}<small>${i + 1}</small></button></div>` : `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
     <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Tomt lag'}<small>${i + 1}</small></button>
     <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
-    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button>${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Hvem styrer laget: begge, kun PC'en eller kun iPad'en">${SRC_N[L.src || 'all']}</button>` : ''}</div>
+    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button><button data-a="aud" class="aud ${L.audio ? 'on' : ''}" title="Lyd styrer dette lag: tryk for at skifte">${audName(L)}</button>${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Hvem styrer laget: begge, kun PC'en eller kun iPad'en">${SRC_N[L.src || 'all']}</button>` : ''}</div>
   </div>`).join('');
 }
 $('#layers').addEventListener('click', e => {
@@ -196,6 +199,7 @@ $('#layers').addEventListener('click', e => {
   else if(a === 'on') L.on = !L.on;
   else if(a === 'blend') L.blend = BLENDS[(BLENDS.indexOf(L.blend) + 1) % BLENDS.length];
   else if(a === 'hold') L.hold = !L.hold;
+  else if(a === 'aud'){ const i = AUD.indexOf(L.audio || ''); L.audio = AUD[(i + 1) % AUD.length] || undefined; if(L.audio && !audio.ok) toast('Start mikrofonen under Input → Tempo-kilde'); }
   else if(a === 'src') L.src = SRCS[(SRCS.indexOf(L.src || 'all') + 1) % SRCS.length];
   else return;
   renderLayers(); renderFxGrid(); save();
@@ -847,8 +851,8 @@ function drawDmxMon(){
 // ───────────────────────── main loop ─────────────────────────
 let audioEnv = 0;
 function modFaders(){
+  if(audio.ok){ const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9); }
   const t = S.audioMod.target; if(t === 'none' || !audio.ok) return S.faders;
-  const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9);
   const f = { ...S.faders }; f[t] = clamp(f[t] * (1 - S.audioMod.depth) + f[t] * S.audioMod.depth * audioEnv + (t === 'master' ? 0 : S.audioMod.depth * audioEnv * .3)); return f;
 }
 // per-layer finger source: a layer can follow only this device's fingers or only the tablet's
@@ -901,7 +905,7 @@ function step(now){
   const st = {
     time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
     touchArr: touches.arr, relArr: touches.rel, touchLocal: maskTouches(false), touchRemote: maskTouches(true), velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
-    palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror,
+    palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror, audioEnv: audio.ok ? audioEnv : null, audioDepth: S.audioMod.depth,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',

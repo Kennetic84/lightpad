@@ -17,7 +17,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
     for(int k = 0; k < 8; k++){ if(float(k) >= N) break;
       float age = uBeat + float(k);                 // a new ring is born on every beat
       float born = uBeatCount - float(k);
-      vec2 d = (p - q) * rot(T * (uFlow - .5) * 1.5 + born * .35 * uFlow);
+      vec2 d = (p - q) * rot(FT * 1.5 + born * .35 * uFlow);
       float r = shapeR(d, born) - age * gap;
       float line = exp(-abs(r) / w) + .35 * exp(-abs(r) / (w * 6.));
       float fade = (1. - age / N) * (k == 0 ? 1. + 1.5 * kick(6.) : 1.);
@@ -48,7 +48,7 @@ vec3 pulses(vec2 p, vec2 o, float N, float w, float R, float spin){ vec3 c = vec
     float r = tShape(d) - age * R; c += pal(1. - age * .7) * beam(r, w * (1. + age)) * (k == 0 ? 1. + kick(6.) : 1.); }
   return c; }
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 2. + floor(uDensity * 10.); float R = length(vec2(A * .5, .5)) * 1.15;
-  float spin = (uFlow - .5) * T; vec3 c = pulses(p, vec2(A * .5, .5), N, lw(), R, spin) * (1. - anyTouch() * .85);
+  float spin = FT; vec3 c = pulses(p, vec2(A * .5, .5), N, lw(), R, spin) * (1. - anyTouch() * .85);
   ${LOOP_L} c += pulses(p, q, N, lw(), R * 1.6, spin) * am; }      // fingers become the centre
   return c; }`;
 
@@ -97,6 +97,15 @@ vec3 fx(vec2 uv){ float nx = 1. + floor(uSize * 15. + .5); float ny = 1. + floor
   vec2 cc = (gi + .5) / vec2(nx, ny);
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; vec2 ti = floor(uT[i].xy * vec2(nx, ny)); if(ti == gi) env = max(env, uT[i].z); }   // touch a cell to light it
   return mix(uMid, uHigh, env) * env * 1.2; }                       // cells sit edge to edge, no black between`;
+
+// Every finger gets its own owl right where it lands (nothing slides over); with no fingers one owl runs in the middle by itself.
+// The effect only defines  vec3 look(vec2 p, vec2 o, float s, float k, float age)  – p screen point, o owl centre, s size, k seed, age = seconds since touch (-1 = auto)
+const OWLM = (body) => OWLH + body + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float s = owlS(); vec3 c = vec3(0);
+  float at = anyTouch(); if(at < .99) c += look(p, vec2(A * .5, .5), s, 0., -1.) * (1. - at);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue;
+    c += look(p, tp(i), s * .7, float(i) + 1., uT[i].w) * am; }
+  return c; }`;
 
 // Two-shot: one look while you hold, another that fires when you let go
 const TS = `
@@ -180,7 +189,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float N = floor(3. + uDens
 
   { id: 'starburst', name: 'Starburst', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float N = floor(4. + uDensity * 28.);
-  ${LOOP(`vec2 d = p - q; float a = atan(d.y, d.x) + T * .3 * (uFlow - .5) * 4.; float r = length(d);
+  ${LOOP(`vec2 d = p - q; float a = atan(d.y, d.x) + FT * 1.2; float r = length(d);
     float ray = pow(abs(cos(a * N * .5)), 20. - uSize * 18.); c += pal(1. - r) * ray * exp(-r * (5. - uSize * 4.)) * am + pal(1.) * exp(-r * 30.) * am;`)}
   return c; }` },
 
@@ -194,7 +203,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float arms = floor(1. + uD
   { id: 'tunnel', name: 'Tunnel', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); float r = length(p); float a = atan(p.y, p.x);
   float z = 1. / (r + .05); float rings = fract(z * (.2 + uDensity * .6) + T * .8);
-  float segs = step(.5, fract(a / TAU * floor(4. + uDensity * 16.) + T * .1 * (uFlow - .5)));
+  float segs = step(.5, fract(a / TAU * floor(4. + uDensity * 16.) + FT * .1));
   float m = ss(.0, .15, rings) * ss(.5, .3, rings);
   return pal(rings) * mix(m, m * segs, uFlow) * ss(0., .1 + uSize * .3, r) * (1.2 - r) * anyTouch(); }` },
 
@@ -202,7 +211,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); float r = length(p); float a = a
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float pot = 0.;
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(uT[i].z < .01) continue; float s = mod(float(i), 2.) < .5 ? 1. : -1.;
     vec2 d = p - tp(i); pot += s * atan(d.y, d.x) * uT[i].z; }
-  float lines = abs(sin(pot * (2. + uDensity * 8.) + T * (uFlow - .5) * 6.));
+  float lines = abs(sin(pot * (2. + uDensity * 8.) + FT * 6.));
   float m = pow(1. - lines, 6. - uSize * 5.);
   vec3 n = nearest(p); return pal(1. - n.x) * m * anyTouch() * exp(-n.x * 1.5); }` },
 
@@ -323,7 +332,7 @@ vec3 fx(vec2 uv){ float N = 8. + uDensity * 48.; float col = floor(uv.x * N); fl
 
   { id: 'blocks', name: 'Blocks', cat: 'pixel', src: `
 vec3 fx(vec2 uv){ float N = 2. + floor(uDensity * 14.); vec2 g = floor(vec2(uv.x * N * A / max(A, 1.) * (A > 1. ? A : 1.), uv.y * N));
-  float t = floor(T * (1. + uSpeed * 6.)) + floor(uBeatCount * uFlow);
+  float t = floor(T * 3.5) + floor(uBeatCount * uFlow);
   float on = step(.55 - uSize * .4, h21(g + t * 7.31)); vec3 n = nearest(asp(uv));
   return pal(h21(g + t)) * on * (.4 + .6 * exp(-n.x * 2.)) * anyTouch(); }` },
 
@@ -359,7 +368,7 @@ vec3 fx(vec2 uv){ float N = 6. + floor(uDensity * 26.); vec2 g = floor(asp(uv) *
 
   // ───────────── WASH ─────────────
   { id: 'gradient', name: 'Gradient', cat: 'wash', src: `
-vec3 fx(vec2 uv){ vec2 c = tcenter(); vec2 p = asp(uv) - c; float a = T * .2 * (uFlow * 2. - 1.) + (c.x / A) * PI;
+vec3 fx(vec2 uv){ vec2 c = tcenter(); vec2 p = asp(uv) - c; float a = FT * .4 + (c.x / A) * PI;
   float g = dot(p, vec2(cos(a), sin(a))) * (1. + uDensity * 3.) + .5; g = mix(fract(g), .5 + .5 * sin(g * PI), .5);
   return pal(g) * (.6 + uSize * .6) * anyTouch(); }` },
 
@@ -388,7 +397,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv) * (1. + uDensity * 4.); float v = fbm(p + vec
   return pal(v + light * .3) * ss(.3, .7, v) * light * 1.6; }` },
 
   { id: 'prism', name: 'Prism', cat: 'wash', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); p *= rot(T * .1 * (uFlow * 2. - 1.)); float N = 2. + floor(uDensity * 10.);
+vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); p *= rot(FT * .2); float N = 2. + floor(uDensity * 10.);
   float b = fract(p.x * N * .5 + p.y * .3); float tri = abs(b * 2. - 1.); float m = ss(.4 - uSize * .3, .5, tri);
   return pal(fract(p.x * .5 + .5)) * m * exp(-length(p) * .8) * anyTouch() * 1.3; }` },
 
@@ -470,7 +479,7 @@ vec3 fx(vec2 uv){ float N = 4. + uDensity * 30.; vec2 g = (floor(asp(uv) * N) + 
   vec3 n = nearest(g); return pal(v + .2) * (.4 + .6 * exp(-n.x * (2.5 - uSize * 2.))) * anyTouch() * 1.2 * step(.08, fract(asp(uv).x * N)) * step(.08, fract(uv.y * N)); }` },
 
   { id: 'caustics', name: 'Caustics', cat: 'wash', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 8.) + tcenter(); float t = T * (.4 + uFlow * .6);
+vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 8.) + tcenter(); float t = (T * .4 + F1 * .6);
   vec2 w = p + vec2(fbm(p * .5 + t * .2), fbm(p * .5 - t * .2 + 4.)) * 2.;
   float v = abs(sin(w.x + t) + sin(w.y * 1.3 - t * .7) + sin((w.x + w.y) * .7 + t * .5)) / 3.;
   v = pow(1. - v, 6. - uSize * 4.); vec3 n = nearest(asp(uv));
@@ -478,13 +487,13 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv) * (3. + uDensity * 8.) + tcenter(); float t =
 
   { id: 'moire', name: 'Moiré', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float k = 30. + uDensity * 120.; float v = 0.; float cnt = 0.;
-  ${LOOP(`v += sin(length(p - q) * k - T * 2. * uFlow); cnt += 1.;`)}
+  ${LOOP(`v += sin(length(p - q) * k - F1 * 2.); cnt += 1.;`)}
   if(cnt < 2.) v += sin(length(p - tcenter() - vec2(.05 + uSize * .2, 0.)) * k);
   v = ss(.2, 1., v * .5 + .5); vec3 n = nearest(p); return pal(v) * v * exp(-n.x * (1.5 - uSize)) * anyTouch(); }` },
 
   { id: 'radial', name: 'Sunrise', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 c = tcenter(); float d = length(p - c); float r = .2 + uSize * 1.2;
-  float rays = .5 + .5 * sin(atan(p.y - c.y, p.x - c.x) * floor(6. + uDensity * 24.) + T * (uFlow - .5) * 3.);
+  float rays = .5 + .5 * sin(atan(p.y - c.y, p.x - c.x) * floor(6. + uDensity * 24.) + FT * 3.);
   float v = ss(r, 0., d); return pal(v) * (v * .9 + rays * v * .4 * uFlow + .05) * anyTouch(); }` },
 // ───────────── media ─────────────
   { id: 'media', name: 'Billede / video', cat: 'media', media: true, src: `
@@ -528,7 +537,7 @@ vec3 fx(vec2 uv){
   { id: 'mixripple', name: 'Form-mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
 // ───────────── TECHNO (self-running, and fingers add to it) ─────────────
   { id: 't_tunnel', name: 'Tunnel', cat: 'techno', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Dybde' }, src: TK + `
-vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); float hold = anyTouch(); p *= rot((uFlow - .5) * T * .6 + hold * sin(T * 3.) * .15);
+vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); float hold = anyTouch(); p *= rot(FT * .6 + hold * sin(T * 3.) * .15);
   float d = max(abs(p.x) / max(A * .5, .5), abs(p.y) / .5);                 // a frame that follows the screen's shape
   float N = 1.5 + uDensity * 4.; float q = log(max(d, 1e-3)) * N + beats() * (.5 + hold * 1.5);   // holding a finger = warp speed
   float f = fract(q); float w = .03 + uSize * .25;
@@ -544,7 +553,7 @@ vec3 ringsAt(vec2 p, vec2 e, float off, float gap, float w, float gain){ vec3 c 
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
   float E = 1. + floor(uDensity * 5.); float gap = .05 + uSize * .3; float w = .004 + uSize * .01;
   for(int i = 0; i < 6; i++){ if(float(i) >= E) break; float fi = float(i);
-    vec2 e = vec2((fi + .5) / E * A, .5 + sin(T * .3 * uFlow * 3. + fi * 2.) * .25 * uFlow);
+    vec2 e = vec2((fi + .5) / E * A, .5 + sin(F1 * .9 + fi * 2.) * .25 * uFlow);
     c += ringsAt(p, e, mod(fi, 2.) * .5, gap, w, 1. - anyTouch() * .5); }
   // every finger is its own source, brighter, with a fast ring born when you touch down
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; vec2 q = tp(i);
@@ -624,7 +633,7 @@ vec3 fx(vec2 uv){ float N = 2. + floor(uDensity * 8.); vec2 pa = asp(uv); vec2 p
   float flip = step(.5, h21(g + floor(beats() / 2. * (1. + near * 3.)) * 17.)); if(flip > .5) f.x = -f.x;
   vec2 a = f - vec2(.5, .5) * sign(f.x + f.y + 1e-4); float d = abs(length(a) - .5);
   float w = .02 + uSize * .12 + near * .04; float line = ss(w, w * .3, d);
-  float ang = atan(a.y, a.x); float dash = .5 + .5 * sin(ang * 8. - T * (6. * uFlow + near * 20.) + (g.x + g.y));
+  float ang = atan(a.y, a.x); float dash = .5 + .5 * sin(ang * 8. - (F1 * 6. + T * near * 20.) + (g.x + g.y));
   return pal(h21(g) * .6 + .4 * dash + near * .3) * line * mix(1., dash, uFlow * .8) * (.5 + .5 * kick(3.) + near) * 1.4; }` },
 
   { id: 't_speed', name: 'Speed-linjer', cat: 'techno', selfrun: true, knobs: { size: 'Længde', flow: 'Fart', density: 'Rækker' }, src: TK + `
@@ -684,7 +693,7 @@ vec3 burst(vec2 p, vec2 o, float N, float w, float spin, float len){ vec2 d = p 
   float fadeOut = ss(len, len * .4, r) * ss(0., .04, r);
   return pal(.4 + .6 * h11(k)) * beam(dist, w) * fadeOut * mix(1., on, .5); }
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 4. + floor(uDensity * 28.); float w = lw();
-  float spin = (uFlow - .5) * T * 2.; float len = (.3 + uSize * 1.5) * (.7 + .5 * kick(4.));
+  float spin = FT * 2.; float len = (.3 + uSize * 1.5) * (.7 + .5 * kick(4.));
   float strobe = mix(1., step(.5, fract(uBeat * 4.)), step(.85, uFlow));             // top of Rotation = strobe on 16ths
   vec3 c = burst(p, vec2(A * .5, .5), N, w, spin, len) * (1. - anyTouch() * .8);
   ${LOOP_L} c += burst(p, q, N, w * 1.2, spin + ag, len * (1. + min(ag, 2.) * .4)) * am * 1.3; }
@@ -749,33 +758,33 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float N = 
       c += pal(1. - age * .8) * beam(owlD(d), w / s) * (1. - age) * (k == 0 ? 1. + kick(6.) : 1.) * am; } }
   return c; }` },
 
-  { id: 'o_trace', name: 'Uglen tegnes', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Tempo', density: 'Størrelse' }, src: OWLH + `
-vec3 fx(vec2 uv){ float s = owlS(); vec2 q = owlP(asp(uv), s); q.x = -abs(q.x); float w = lw() / s;
+  { id: 'o_trace', name: 'Uglen tegnes', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Tempo', density: 'Størrelse' }, src: OWLM(`
+vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 q = (p - o) / s; q.x = -abs(q.x); float w = lw() / s;
   float len = uFlow < .33 ? 16. : uFlow < .66 ? 8. : 4.;                       // draws over 4, 2 or 1 bar
-  float ph = fract(beats() / len); float prog = min(ph * 1.35, 1.) * float(OWLN); float hold = ss(.74, .76, ph);
-  vec3 c = vec3(0);
-  for(int k = 0; k < OWLN; k++){ float f = clamp(prog - float(k), 0., 1.); if(f <= 0.) break;
-    vec2 a = OWL[k].xy, b = mix(a, OWL[k].zw, f); float d = sdSeg(q, a, b);
-    c += pal(.55 + .45 * float(k) / float(OWLN)) * beam(d, w) * (1. + hold * kick(4.) * 1.5);
+  float ph = age < 0. ? fract(beats() / len) : fract(age * uBpm / 60. / len);  // a finger starts its own drawing the moment it lands
+  float prog = min(ph * 1.35, 1.) * float(OWLN); float hold = ss(.74, .76, ph); vec3 c = vec3(0);
+  for(int j = 0; j < OWLN; j++){ float f = clamp(prog - float(j), 0., 1.); if(f <= 0.) break;
+    vec2 a = OWL[j].xy, b = mix(a, OWL[j].zw, f); float d = sdSeg(q, a, b);
+    c += pal(.55 + .45 * float(j) / float(OWLN)) * beam(d, w) * (1. + hold * kick(4.) * 1.5);
     if(f < 1.) c += pal(1.) * exp(-length(q - b) * 40.) * 1.5; }               // the bright laser "pen"
-  return c * (1. - ss(.92, 1., ph)); }` },
+  return c * (1. - ss(.92, 1., ph)); }`) },
 
-  { id: 'o_pulse', name: 'Ugle-puls', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Størrelse' }, src: OWLH + `
-vec3 fx(vec2 uv){ float s = owlS(); vec2 p0 = owlP(asp(uv), s); float w = lw() / s; vec3 c = vec3(0);
-  c += pal(.9) * beam(owlD(p0), w) * (1. + kick(5.));
-  for(int k = 0; k < 4; k++){ float age = (uBeat + float(k)) / 4.;            // an echo of the owl leaves on every beat and grows past the edges
-    vec2 p = p0 * rot((uFlow - .5) * age * 2.) / (1. + age * 4.);
-    c += pal(1. - age * .8) * beam(owlD(p), w / (1. + age * 4.)) * (1. - age) * .8; }
-  return c; }` },
+  { id: 'o_pulse', name: 'Ugle-puls', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', density: 'Størrelse' }, src: OWLM(`
+vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 p0 = (p - o) / s; float w = lw() / s; vec3 c = pal(.9) * beam(owlD(p0), w) * (1. + kick(5.));
+  for(int j = 0; j < 4; j++){ float ag = (uBeat + float(j)) / 4.;              // an echo leaves on every beat and grows past the edges
+    vec2 q = p0 * rot((uFlow - .5) * ag * 2.) / (1. + ag * 4.);
+    c += pal(1. - ag * .8) * beam(owlD(q), w / (1. + ag * 4.)) * (1. - ag) * .8; }
+  return c; }`) },
 
-  { id: 'o_explode', name: 'Ugle-eksplosion', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Spræng', density: 'Størrelse' }, src: OWLH + `
-vec3 fx(vec2 uv){ float s = owlS(); vec2 p0 = owlP(asp(uv), s); float w = lw() / s; vec3 c = vec3(0);
-  float bar = mod(uBeatCount, 4.); float blow = (uFlow * .6 + .1) * (bar > 2.5 ? 1. - ss(0., 1., uBeat) : kick(2.5)) + anyTouch() * .25;   // beat 4 drifts apart and snaps back
-  for(int side = 0; side < 2; side++){ float sx = side == 0 ? 1. : -1.; vec2 p = vec2(p0.x * sx, p0.y);
-    for(int k = 0; k < OWLN; k++){ vec2 a = OWL[k].xy, b = OWL[k].zw; vec2 m = (a + b) * .5; vec2 dir = normalize(m + vec2(-.001, .0001));
-      float r = (h11(float(k) + float(side) * 31.) - .5) * blow * 3.; vec2 off = dir * blow * (.4 + h11(float(k)) * .6);
-      vec2 q = (p - m - off) * rot(r) + m; c += pal(.5 + .5 * h11(float(k))) * beam(sdSeg(q, a, b), w); } }
-  return c * .8; }` },
+  { id: 'o_explode', name: 'Ugle-eksplosion', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Spræng', density: 'Størrelse' }, src: OWLM(`
+vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 p0 = (p - o) / s; float w = lw() / s; vec3 c = vec3(0);
+  float bar = mod(uBeatCount, 4.); float blow = (uFlow * .6 + .1) * (bar > 2.5 ? 1. - ss(0., 1., uBeat) : kick(2.5));   // beat 4 drifts apart and snaps back
+  if(age >= 0.) blow = max(blow, exp(-age * 2.) * .8);                          // a new owl bursts out of your finger and assembles
+  for(int side = 0; side < 2; side++){ float sx = side == 0 ? 1. : -1.; vec2 pp = vec2(p0.x * sx, p0.y);
+    for(int j = 0; j < OWLN; j++){ vec2 a = OWL[j].xy, b = OWL[j].zw; vec2 m = (a + b) * .5; vec2 dir = normalize(m + vec2(-.001, .0001));
+      float r = (h11(float(j) + float(side) * 31. + k * 7.) - .5) * blow * 3.; vec2 off = dir * blow * (.4 + h11(float(j) + k) * .6);
+      vec2 q = (pp - m - off) * rot(r) + m; c += pal(.5 + .5 * h11(float(j))) * beam(sdSeg(q, a, b), w); } }
+  return c * .8; }`) },
 
   { id: 'o_grid', name: 'Ugle-grid', cat: 'owl', selfrun: true, knobs: { size: 'Stroke', flow: 'Celle-fase', density: 'Repeat' }, src: OWLH + `
 vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 4. + .5); float nx = max(1., floor(n * A + .5)); vec2 g = uv * vec2(nx, n); vec2 gi = floor(g);
@@ -784,21 +793,21 @@ vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 4. + .5); float nx = max(1., f
   float boost = 0.; vec2 cc = (gi + .5) / vec2(nx, n); for(int i = 0; i < 10; i++){ if(i >= uTN) break; boost = max(boost, exp(-length(asp(cc) - tp(i)) * 5.) * uT[i].z); }
   return pal(.3 + .7 * sz + boost * .3) * beam(owlD(d), w) * (.7 + .3 * kick(4.) + boost) * ss(0., .05, sz); }` },
 
-  { id: 'o_scan', name: 'Ugle-scan', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Fart', density: 'Størrelse' }, src: OWLH + `
-vec3 fx(vec2 uv){ float s = owlS(); vec2 q = owlP(asp(uv), s); float w = lw() / s; float d = owlD(q);
-  float sp = uFlow < .5 ? 4. : 2.; float y = .55 - fract(beats() / sp) * 1.1;   // a scan line runs down the owl
+  { id: 'o_scan', name: 'Ugle-scan', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Fart', density: 'Størrelse' }, src: OWLM(`
+vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 q = (p - o) / s; float w = lw() / s; float d = owlD(q);
+  float sp = uFlow < .5 ? 4. : 2.; float y = .55 - fract((beats() + k * .5) / sp) * 1.1;   // a scan line runs down the owl
   float near = exp(-abs(q.y - y) * 14.); float lit = beam(d, w);
   vec3 c = pal(.8) * lit * (.12 + near * 1.6) + pal(1.) * beam(q.y - y, w * .6) * ss(.75, .6, abs(q.x)) * .5;
   c += pal(.6) * lit * kick(6.) * step(3.5, mod(uBeatCount, 4.) + 1.);          // full flash on every 4th beat
-  return c; }` },
+  return c; }`) },
 
-  { id: 'o_glitch', name: 'Ugle-glitch', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Kaos', density: 'Størrelse' }, src: OWLH + `
-vec3 fx(vec2 uv){ float s = owlS(); vec2 p = asp(uv); float w = lw() / s; float t = uBeatCount + floor(uBeat * 4.);
-  float rows = 18.; float r = floor(uv.y * rows); float hit = step(1. - uFlow * .7 - anyTouch() * .3, h21(vec2(r, t)));   // some slices jump sideways
-  p.x += (h21(vec2(t, r)) - .5) * .25 * hit;
+  { id: 'o_glitch', name: 'Ugle-glitch', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Kaos', density: 'Størrelse' }, src: OWLM(`
+vec3 look(vec2 p, vec2 o, float s, float k, float age){ float w = lw() / s; float t = uBeatCount + floor(uBeat * 4.);
+  float r = floor(p.y * 18.); float hit = step(1. - uFlow * .7, h21(vec2(r, t + k)));   // some slices jump sideways
+  p.x += (h21(vec2(t + k, r)) - .5) * .25 * hit * s;
   float sp = (.004 + uFlow * .03) * (kick(3.) + hit);                             // RGB split
-  float dr = owlD(owlP(p + vec2(sp, 0), s)), dg = owlD(owlP(p, s)), db = owlD(owlP(p - vec2(sp, 0), s));
-  vec3 base = pal(.8); return vec3(base.r * beam(dr, w), base.g * beam(dg, w), base.b * beam(db, w)) * 1.2 + pal(1.) * beam(dg, w) * .3; }` },
+  float dr = owlD((p + vec2(sp, 0) - o) / s), dg = owlD((p - o) / s), db = owlD((p - vec2(sp, 0) - o) / s);
+  vec3 base = pal(.8); return vec3(base.r * beam(dr, w), base.g * beam(dg, w), base.b * beam(db, w)) * 1.2 + pal(1.) * beam(dg, w) * .3; }`) },
 
   // ───────────── GRID (cells for mapping lamps) ─────────────
   { id: 'g_chase', name: 'Grid Chase', cat: 'grid', selfrun: true, knobs: { size: 'Kolonner', heat: 'Rækker', density: 'Mængde', flow: 'Fase', speed: 'Fade' }, src: GRID('gi.x / nx', 'nx', false) },
@@ -871,7 +880,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
 
   { id: 'shapes', name: 'Former', cat: 'touch', knobs: { size: 'Størrelse', flow: 'Rotation', density: 'Hjørner' }, src: TS + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float n = 3. + floor(uDensity * 5.);
-  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; vec2 d = (p - tp(i)) * rot(uTime * (uFlow - .5) * 3. + float(i));
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; vec2 d = (p - tp(i)) * rot(FT * 3. + float(i));
     float R = (.05 + uSize * .3) * (1. + .15 * kick(5.)); float pd = polyD(d, n);
     float edge = exp(-abs(pd - R) * 70.); float fill = ss(R, R * .7, pd) * .35; float inner = exp(-abs(pd - R * .55) * 90.) * .6;
     c += pal(.4 + .6 * float(i) / 5.) * (edge * 1.4 + fill + inner) * am; }

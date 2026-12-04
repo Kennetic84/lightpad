@@ -24,3 +24,6 @@
 - Ugler hvor du trykker: Ugle-tryk, Ugle-vokser, Ugle-krymper, Ugle-ripple.
 - Ny Grid-fane til mapping af lamper: Chase, Slange, Bølge, Ringe, Random med Kolonner/Rækker/Mængde/Fase/Fade.
 - Grid: felter kant i kant, Rækker flyttet ved siden af Kolonner. Auto overtager de punkter, Latch holder.
+- Odeology: alle ugle-effekter laver en ny ugle der, hvor du rører (ingen hop); én ugle kører i midten uden fingre.
+- Fadere glider, og Speed/Flow-drejning integreres løbende → ingen hop, når man skruer (fx Tunnel).
+- ♪-knap pr. lag: lyd styrer kun det lags lys eller én af dets fadere.

@@ -110,6 +110,8 @@ main{flex:1;position:relative;overflow:hidden}
 .sl-row button{flex:1;height:32px;border-radius:7px;background:var(--panel);border:1px solid var(--line);font:600 12px/1 var(--cond);color:var(--dim)}
 .sl-row button.on{color:#120800;background:var(--acc2);border-color:transparent}
 .sl-row button.hold.on{background:var(--acc)}
+.sl-row button.aud{flex:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.sl-row button.aud.on{background:#7fd6ff}
 .browser{display:flex;flex-direction:column;gap:6px;min-height:0}
 .cats{display:flex;gap:4px;flex-wrap:wrap;flex:none}
 .cats button{height:36px;padding:0 14px;border-radius:9px;background:var(--case);border:1px solid var(--line);font:600 14px/1 var(--cond);color:var(--dim);flex:none}

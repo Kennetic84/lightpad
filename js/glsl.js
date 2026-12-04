@@ -4,6 +4,7 @@ export const HEADER = /* glsl */`#version 300 es
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uBeat, uBar, uBpm, uBeatCount;
+uniform float uTS, uFT, uF1;   // time integrated on the CPU, so turning Speed/Flow glides instead of jumping
 uniform vec4 uT[10];      // x, y (0..1, y up), amount 0..1, age seconds
 uniform vec2 uV[10];      // velocity per touch (uv/s)
 uniform vec2 uR[10];      // two-shot: x = seconds since release (-1 while held), y = hold length
@@ -18,6 +19,8 @@ out vec4 outColor;
 #define TAU 6.2831853
 float A;          // aspect ratio
 float T;          // scaled time
+float FT;         // ∫(Flow − .5) dT: use instead of (uFlow - .5) * T
+float F1;         // ∫Flow dT: use instead of uFlow * T
 
 vec3 pal(float t){
   t = clamp(t + (uHeat - .5) * .7, 0., 1.);
@@ -59,7 +62,7 @@ vec2 tcenter(){
 vec3 fx(vec2 uv);
 void main(){
   A = uRes.x / uRes.y;
-  T = uTime * (.25 + uSpeed * 1.75);
+  T = uTS; FT = uFT; F1 = uF1;
   vec3 c = max(fx(vUv), 0.); if(uClamp > .5) c = min(c, 1.);   // screen/mask need 0..1
   outColor = vec4(c * uOpacity, 1.);
 }
