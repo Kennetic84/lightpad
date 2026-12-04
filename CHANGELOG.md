@@ -46,3 +46,5 @@
 - Smoke (Density) and Fire (Flow) get a **Gravity** fader: up = rises as before, down = drifts/bursts out in every direction.
 - Cells: Size is now the cell size and Density the edge between cells.
 - Turning Latch off also stops Auto and clears its points.
+- Shockwave: Speed is now **Rate** (a wave every 8 / 4 / 2 / 1 beat, default every 2), and each finger keeps its own timing – its wave starts on the ¼ beat nearest to when you touched.
+- Stepped faders show their beat value instead of 0–100 (Rate, Growth).

@@ -264,9 +264,13 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .01 + uSize * .0
   return c; }` },
 
   // ───────────── BEAT ─────────────
-  { id: 'shock', name: 'Shockwave', cat: 'beat', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float R = uBeat * (.3 + uSize * 1.5);
-  ${LOOP(`float d = length(p - q); float ring = exp(-abs(d - R) * (30. + uDensity * 60.)); c += pal(1. - uBeat) * ring * am * (1. - uBeat * .7);`)}
+  { id: 'shock', name: 'Shockwave', cat: 'beat', knobs: { speed: 'Rate' }, steps: { speed: [[.2, '8 beats'], [.4, '4 beats'], [.7, '2 beats'], [1.01, '1 beat']] }, src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  float P = uSpeed < .2 ? 8. : uSpeed < .4 ? 4. : uSpeed < .7 ? 2. : 1.;   /* Rate: a wave every 8, 4, 2 or 1 beat */
+  float bt = uBeatCount + uBeat;
+  ${LOOP(`float t0 = floor((bt - ag * uBpm / 60.) * 4. + .5) / 4.;   /* each finger keeps its own timing: the wave starts on the ¼ beat nearest to when you touched */
+    float ph = fract((bt - t0) / P); float R = ph * (.3 + uSize * 1.5);
+    float d = length(p - q); float ring = exp(-abs(d - R) * (30. + uDensity * 60.)); c += pal(1. - ph) * ring * am * (1. - ph * .7);`)}
   return c * 1.3; }` },
 
   { id: 'kick', name: 'Kick', cat: 'beat', flash: true, src: `
@@ -926,5 +930,8 @@ EFFECTS.forEach(e => { const kn = e.knobs || (e.knobs = {}); const off = new Set
 // effects that join fingers up (lines between them, a shared centre) don't get Wrap's ghost fingers – a ghost would pull lines across the screen
 const JOINS = /tcenter\(|uT\[j\]|tp\(j\)|ctr\(\)/;
 export const NOWRAP = new Set(EFFECTS.filter(e => JOINS.test((e.src || '').replace(/vec2 ctr\(\)\{[^\n]*\n/, '').replace(/vec2 owlP[^\n]*\n/, ''))).map(e => e.id).concat(['lightning', 'magnet']));
+
+// Growth faders step through fixed beat rates – show those instead of 0–100
+EFFECTS.forEach(e => { if(e.knobs && e.knobs.speed === 'Growth' && !(e.steps && e.steps.speed)) e.steps = { ...(e.steps || {}), speed: [[.125, '4 beats'], [.375, '2 beats'], [.625, '1 beat'], [.875, '½ beat'], [1.01, '¼ beat']] }; });
 
 export function allEffects(){ return [...EFFECTS, ...SIMS]; }

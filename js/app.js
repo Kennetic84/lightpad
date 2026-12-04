@@ -176,7 +176,8 @@ const audKeys = L => !L || !L.audio ? [] : Array.isArray(L.audio) ? L.audio : [L
 function updateFader(k){
   const el = $(`.fader[data-k="${k}"]`); if(!el) return; const v = S.faders[k];
   el.querySelector('.fill').style.height = v * 100 + '%'; el.querySelector('.cap').style.bottom = v * 100 + '%';
-  el.querySelector('.val').textContent = Math.round(v * 100); el.querySelector('.track').setAttribute('aria-valuenow', Math.round(v * 100));
+  const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const st = fx && fx.steps && fx.steps[k];   // stepped faders show their beat value
+  el.querySelector('.val').textContent = st ? (st.find(([lim]) => v < lim) || st[st.length - 1])[1] : Math.round(v * 100); el.querySelector('.track').setAttribute('aria-valuenow', Math.round(v * 100));
 }
 
 // ───────────────────────── layers ─────────────────────────
@@ -187,7 +188,7 @@ function updateFaderLabels(){
   const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
   const off = kn.off || [];   // faders this effect doesn't use are dimmed
   FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; const unused = off.includes(f.k); el.textContent = unused ? '—' : kn[f.k] || f.n; el.title = unused ? f.n + ' (not used by this effect)' : f.n; el.classList.toggle('custom', !!kn[f.k]); el.closest('.fader').classList.toggle('unused', unused);
-    const aud = audKeys(S.layers[S.sel]).includes(f.k); el.closest('.fader').classList.toggle('aud', aud); });
+    const aud = audKeys(S.layers[S.sel]).includes(f.k); el.closest('.fader').classList.toggle('aud', aud); updateFader(f.k); });
 }
 const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
