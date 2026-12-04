@@ -29,7 +29,7 @@ vec3 pal(float t){
 // smoothstep that is also defined when a > b (the GLSL builtin is undefined then)
 float gPh(){ return fract(uGB); }             // 0..1 between two new pulses
 float gN(){ return floor(uGB); }              // which pulse
-float gKick(float k){ return exp(-fract(uGB) * k); }
+float gKick(float k){ return exp(-fract(uGB) * k) * uPulse; }
 float ss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -47,7 +47,8 @@ float tage(int i){ return uT[i].w; }
 float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0., 1.); return length(pa - ba * h); }
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // beat envelope: 1 at the beat, decays
-float kick(float k){ return exp(-uBeat * k); }
+uniform float uPulse;   // how hard the beat flash hits (the Puls fader on effects that don't use Speed; 1 elsewhere)
+float kick(float k){ return exp(-uBeat * k) * uPulse; }
 // nearest touch: returns distance and index amount in .y
 vec3 nearest(vec2 p){
   float d = 1e3, am = 0., id = 0.;

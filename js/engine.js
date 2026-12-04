@@ -447,6 +447,7 @@ export class Engine {
       const d = s.audioDepth; f = { ...f }; for(const k of ak) if(k !== 'master' && k in f) f[k] = f[k] * (1 - d + d * s.audioEnv); }
     gl.uniform1f(u.uSize, f.size); gl.uniform1f(u.uHeat, f.heat); gl.uniform1f(u.uFlow, f.flow);
     gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
+    if(u.uPulse){ this._pulse = this._pulse || new Set(EFFECTS.filter(x => x.pulse).map(x => x.id)); gl.uniform1f(u.uPulse, s._lay && this._pulse.has(s._lay.fx) ? f.speed * 2 : 1); }
     if(u.uGB){ gl.uniform1f(u.uGB, st.gb || 0); gl.uniform1f(u.uFR, st.fr || 0); }
     if(u.uTS){ gl.uniform1f(u.uTS, st.tS || 0); gl.uniform1f(u.uFT, st.fT || 0); gl.uniform1f(u.uF1, st.f1 || 0); }
     if(u.uSeed) gl.uniform1f(u.uSeed, 0);

@@ -193,3 +193,5 @@ Fadere en effekt ikke bruger, bliver grå med "—" (fx Drej på cirklen).
 
 ## Fadere pr. lag
 Size, Heat, Flow, Speed og Density hører til det valgte lag: vælg et lag, og faderne viser og ændrer kun det lag. Master og Trails er fælles. Gemte scener husker hvert lags fadere.
+- **Puls**: på effekter, der ikke bruger Speed, hedder Speed-faderen "Puls" og styrer, hvor hårdt beat-flashet slår igennem (helt nede = ingen puls).
+- Fadere, en effekt ikke bruger, bliver grå med "—".

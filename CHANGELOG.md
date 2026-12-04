@@ -32,3 +32,4 @@
 - Puls-effekter: Drej og Vækst på hver sin fader; ubrugte fadere bliver grå.
 - Lyd flyttet ud på faderne: tryk på faderens navn (eller højreklik) → ♪, pr. lag, faderen er loftet. ♪-lagknappen og globalt lydmål er fjernet.
 - Fadere pr. lag: Size/Heat/Flow/Speed/Density gemmes på hvert lag; Master og Trails fælles.
+- Fadere en effekt ikke bruger, gråes automatisk ud. Effekter uden brug af Speed får Speed som 'Puls' (hvor hårdt beatet slår igennem).

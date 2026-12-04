@@ -770,7 +770,7 @@ vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 q = (p - o) / s; q.
   return c * (1. - ss(.92, 1., ph)); }`) },
 
   { id: 'o_pulse', name: 'Ugle-puls', cat: 'owl', selfrun: true, knobs: { size: 'Tykkelse', flow: 'Drej', speed: 'Vækst', density: 'Størrelse' }, src: OWLM(`
-vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 p0 = (p - o) / s; float w = lw() / s; vec3 c = pal(.9) * beam(owlD(p0), w) * (1. + kick(5.));
+vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 p0 = (p - o) / s; float w = lw() / s; vec3 c = pal(.9) * beam(owlD(p0), w) * (1. + gKick(5.));   // flashes with each new echo, so Vækst slows the whole pulse
   for(int j = 0; j < 4; j++){ float ag = (gPh() + float(j)) / 4.;             // an echo leaves at the Vækst rate and grows past the edges
     vec2 q = p0 * rot(uFR * 2. + (uFlow - .5) * ag) / (1. + ag * 4.);
     c += pal(1. - ag * .8) * beam(owlD(q), w / (1. + ag * 4.)) * (1. - ag) * .8; }
@@ -905,5 +905,16 @@ export const CATS = [
   { id: 'twoshot', name: 'Two-shot' },
   { id: 'sim', name: 'Sim' },
 ];
+
+// faders an effect never reads are greyed out ("—") so you can see what does something
+const USES = {
+  size: src => /uSize|lw\(/.test(src), density: src => /uDensity|owlS\(/.test(src), heat: src => /pal\(|uHeat/.test(src),
+  flow: src => /uFlow|\bFT\b|\bF1\b|uFR/.test(src), speed: src => /uSpeed|(^|[^A-Za-z_.])T([^A-Za-z_0-9]|$)|\bFT\b|\bF1\b|gPh\(|gN\(|gKick\(/.test(src),
+};
+EFFECTS.forEach(e => { const kn = e.knobs || (e.knobs = {}); const off = new Set(kn.off || []);
+  for(const k in USES) if(!kn[k] && !USES[k](e.src || '')) off.add(k);
+  // an effect with a beat flash but no use for Speed gets Speed as 'Puls': how hard it hits on the beat (0 = none)
+  if(off.has('speed') && /kick\(|gKick\(/.test(e.src || '')){ off.delete('speed'); kn.speed = 'Puls'; e.pulse = true; }
+  if(off.size) kn.off = [...off]; });
 
 export function allEffects(){ return [...EFFECTS, ...SIMS]; }
