@@ -107,9 +107,9 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float s = owlS(); vec3 c = vec3(0);
     c += look(p, tp(i), s * .7, float(i) + 1., uT[i].w) * am; }
   return c; }`;
 
-// Dark techno: mostly black, white light (Heat tints it towards the palette), hard on the kick
+// Dark techno: mostly black, palette-coloured light, hard on the kick
 const DK = TK + `
-vec3 ink(){ return mix(vec3(1.), pal(1.), uHeat); }
+vec3 ink(){ return pal(.85); }   /* same palette as everything else; Heat works as usual */
 float fog(vec2 p){ return fbm(p * 2.5 + vec2(T * .05, -T * .03)); }
 `;
 

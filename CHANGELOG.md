@@ -60,3 +60,4 @@
 - Dark techno in the Techno tab: Dark beam, Pulse in the dark, Static, Industrial, Smoke beams – mostly black, white light (Heat tints it towards the palette), hard on the kick, fingers join in.
 - Techno: Ridgelines, Machine, Eye, Squares (Fill = from edges only to filled squares).
 - Hex pulse: Flow is now Size (how far a wave travels), Speed is Rate (a wave every 1 / 2 / 4 / 8 / 16 beats).
+- Dark techno effects use the palette colours like everything else.
