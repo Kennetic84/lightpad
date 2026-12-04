@@ -148,7 +148,7 @@ addEventListener('resize', fitStage);
 // ───────────────────────── faders ─────────────────────────
 function buildFaders(){
   $('#faders').innerHTML = FADERS.map(f => `<div class="fader ${f.k === 'master' ? 'master' : ''}" data-k="${f.k}">
-    <span class="val"></span><div class="track" role="slider" aria-label="${f.n}" tabindex="0"><div class="fill"></div><div class="cap"></div></div><label>${f.n}</label></div>`).join('');
+    <span class="val"></span><div class="track" role="slider" aria-label="${f.n}" tabindex="0"><div class="fill"></div><div class="cap"></div><div class="lvl"></div></div><label>${f.n}</label>${f.k === 'trails' ? '<span class="fa off"></span>' : '<button class="fa" title="Lyd styrer denne fader på det valgte lag (faderen er loftet)">♪</button>'}</div>`).join('');
   $$('.fader').forEach(el => {
     const k = el.dataset.k, tr = el.querySelector('.track'); let last = 0, y0 = 0, v0 = 0;
     // relative drag: touching a fader never makes the level jump (safe for Master in a live show)
@@ -164,10 +164,14 @@ function buildFaders(){
     const toggleAud = e => { e.preventDefault(); if(k === 'trails') return toast('Trails kan ikke styres af lyd'); const L = S.layers[S.sel]; if(!L || !L.fx) return toast('Vælg et lag først');
       const ks = audKeys(L); L.audio = ks.includes(k) ? ks.filter(x => x !== k) : [...ks, k]; if(!L.audio.length) delete L.audio;
       if(L.audio && !audio.ok) toast('Start mikrofonen under Input → Tempo-kilde'); updateFaderLabels(); save(); };
-    el.querySelector('label').addEventListener('click', toggleAud); el.addEventListener('contextmenu', toggleAud);
+    const fa = el.querySelector('button.fa'); if(fa) fa.addEventListener('click', toggleAud);
     updateFader(k);
   });
 }
+// while sound drives a fader, a thin line inside it shows where the music has it right now
+function showAudLevels(){ const ks = audKeys(S.layers[S.sel]); const on = ks.length && audio.ok;
+  FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] .lvl`); if(!el) return; const act = on && ks.includes(f.k);
+    el.style.display = act ? 'block' : 'none'; if(act){ const d = S.audioMod.depth; el.style.bottom = (S.faders[f.k] * (1 - d + d * audioEnv) * 100) + '%'; } }); }
 const audKeys = L => !L || !L.audio ? [] : Array.isArray(L.audio) ? L.audio : [L.audio === 'lys' ? 'master' : L.audio];
 function updateFader(k){
   const el = $(`.fader[data-k="${k}"]`); if(!el) return; const v = S.faders[k];
@@ -183,7 +187,7 @@ function updateFaderLabels(){
   const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
   const off = kn.off || [];   // faders this effect doesn't use are dimmed
   FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; const unused = off.includes(f.k); el.textContent = unused ? '—' : kn[f.k] || f.n; el.title = unused ? f.n + ' (bruges ikke af denne effekt)' : f.n; el.classList.toggle('custom', !!kn[f.k]); el.closest('.fader').classList.toggle('unused', unused);
-    const aud = audKeys(S.layers[S.sel]).includes(f.k); el.closest('.fader').classList.toggle('aud', aud); if(aud) el.textContent = '♪ ' + el.textContent; });
+    const aud = audKeys(S.layers[S.sel]).includes(f.k); el.closest('.fader').classList.toggle('aud', aud); });
 }
 const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
@@ -292,9 +296,10 @@ function makeThumbs(){
 // ───────────────────────── stage bar ─────────────────────────
 function renderStageBar(){
   $$('#mirror button').forEach(b => b.classList.toggle('on', +b.dataset.m === S.mirror));
-  $('#latchBtn').classList.toggle('on', S.latch); $('#blockBtn').classList.toggle('on', S.blockView);
+  $('#latchBtn').classList.toggle('on', S.latch); $('#wrapBtn').classList.toggle('on', !!S.wrap); $('#blockBtn').classList.toggle('on', S.blockView);
 }
 $('#mirror').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.mirror = +b.dataset.m; touches.mirror = S.mirror; renderStageBar(); save(); });
+$('#wrapBtn').addEventListener('click', () => { S.wrap = !S.wrap; renderStageBar(); save(); toast(S.wrap ? 'Rundt: kanterne hænger sammen' : 'Rundt fra'); });
 $('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch) releaseLatched(); renderStageBar(); save(); });
 $('#blockBtn').addEventListener('click', () => { S.blockView = !S.blockView; renderStageBar(); save(); });
 function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; s.anchor = null; } }); }
@@ -353,8 +358,10 @@ function autoTick(){
       // the path is shifted so it starts exactly where your finger let go: no jump, it just slowly starts to drift from there
       if(sl.autoFor !== sl.anchor){ sl.autoFor = sl.anchor; sl.autoB0 = tempo.beats(); sl.autoP0 = [px, py]; }
       const e = Math.min(1, (tempo.beats() - sl.autoB0) / 2), ease = e * e * (3 - 2 * e);
-      const x = Math.min(1, Math.max(0, sl.anchor[0] + r * ease * (px - sl.autoP0[0]))), y = Math.min(1, Math.max(0, sl.anchor[1] + r * .9 * ease * (py - sl.autoP0[1])));
-      sl.vx = (x - sl.rx) * 60; sl.vy = (y - sl.ry) * 60; sl.rx = x; sl.ry = y; });
+      const edge = v => S.wrap ? v - Math.floor(v) : 1 - Math.abs(1 - Math.abs(v) % 2);   // Rundt: come in on the other side; else bounce back, never stick
+      const x = edge(sl.anchor[0] + r * ease * (px - sl.autoP0[0])), y = edge(sl.anchor[1] + r * .9 * ease * (py - sl.autoP0[1]));
+      let dvx = x - sl.rx, dvy = y - sl.ry; if(S.wrap){ dvx -= Math.round(dvx); dvy -= Math.round(dvy); }   // crossing the edge is not a jump
+      sl.vx = dvx * 60; sl.vy = dvy * 60; sl.rx = x; sl.ry = y; });
     return; }
   LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
     const ph = b * Math.PI * 2 + k * 2.1;
@@ -727,7 +734,7 @@ document.addEventListener('click', e => {
 // ── audio → fader modulation ──
 function renderAudioMod(){
   const el = $('#audioCard'); if(!el) return;
-  el.innerHTML = `<h3>Lyd styrer fadere</h3><p class="note">Tryk på en faders navn (eller højreklik på faderen) for at lade musikken styre den på det valgte lag – der kommer en ♪ på. Faderen sætter, hvor højt lyden må tage den: Master på 50 % = fuld lyd giver 50 %. Tryk igen for at slå fra.</p>
+  el.innerHTML = `<h3>Lyd styrer fadere</h3><p class="note">Tryk på ♪ under en fader for at lade musikken styre den på det valgte lag – knappen lyser, og en tynd streg i faderen viser lyden. Faderen sætter, hvor højt lyden må tage den: Master på 50 % = fuld lyd giver 50 %. Tryk igen for at slå fra.</p>
     <div class="row">${field('Dybde (hvor langt ned den går i stille passager)', 'audioMod.depth', 'range', { min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
     <p class="note" style="margin-top:8px">${audio.ok ? 'Mikrofon kører' : 'Start mikrofonen under Tempo-kilde først.'}</p>`;
 }
@@ -866,6 +873,18 @@ function modFaders(){
 const maskBufs = [new Float32Array(40), new Float32Array(40)];
 function maskTouches(remote){ const b = maskBufs[remote ? 1 : 0]; b.set(touches.arr);
   touches.slots.forEach((sl, i) => { if(!!sl.remote !== remote) b[i * 4 + 2] = 0; }); return b; }
+// "Rundt": the stage wraps around – a finger near one edge also appears just past the opposite edge (a ghost in a free slot),
+// so a look drifting off the side comes back in on the other side without a seam
+const gBufs = {}; let gMap = [];
+function buildGhosts(){
+  gMap = []; if(!S.wrap) return; const a = touches.arr; const free = [];
+  for(let i = 0; i < 10; i++) if(a[i * 4 + 2] <= .001 && !touches.slots[i].down && !touches.slots[i].reserved) free.push(i);
+  for(let i = 0; i < 10 && free.length; i++){ const amt = a[i * 4 + 2]; if(amt <= .001) continue; const x = a[i * 4], y = a[i * 4 + 1];
+    const dx = x < .35 ? 1 : x > .65 ? -1 : 0, dy = y < .2 ? 1 : y > .8 ? -1 : 0;
+    if(dx) gMap.push([free.shift(), i, dx, 0]); if(dy && free.length) gMap.push([free.shift(), i, 0, dy]); }
+}
+function ghosted(arr, key, stride){ if(!gMap.length) return arr; const b = gBufs[key] || (gBufs[key] = new Float32Array(arr.length)); b.set(arr);
+  for(const [j, i, dx, dy] of gMap){ for(let c = 0; c < stride; c++) b[j * stride + c] = arr[i * stride + c]; if(stride === 4){ b[j * 4] += dx; b[j * 4 + 1] += dy; } } return b; }
 let slowSecs = 0, slowWarned = false, thumbLit = 0;
 let last = performance.now(), envV = 0, frames = 0, fpsT = last, lastSend = 0, hintOff = false;
 const t0 = performance.now();
@@ -896,7 +915,7 @@ function step(now){
   if(now - last < 4) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
-  syncLayerFaders(); loopTick(); autoTick();
+  syncLayerFaders(); showAudLevels(); loopTick(); autoTick();
   remoteSend(now);
   // remote safety: if the tablet goes quiet, let go of its fingers so nothing stays lit
   if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } if(sl.reserved && !auto && loop.mode === 'off') sl.reserved = false; });
@@ -921,7 +940,7 @@ function step(now){
   const bridgeOn = bridge.status === 'online';
   const st = {
     time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
-    touchArr: touches.arr, relArr: touches.rel, touchLocal: maskTouches(false), touchRemote: maskTouches(true), velArr: touches.vel, touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
+    touchArr: (buildGhosts(), ghosted(touches.arr, 'a', 4)), relArr: ghosted(touches.rel, 'r', 2), touchLocal: ghosted(maskTouches(false), 'l', 4), touchRemote: ghosted(maskTouches(true), 'm', 4), velArr: ghosted(touches.vel, 'v', 2), touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror, audioEnv: audio.ok ? audioEnv : null, audioDepth: S.audioMod.depth,
     env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),

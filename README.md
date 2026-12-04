@@ -180,7 +180,7 @@ Tip: sæt Trails helt ned, så felterne holder sig skarpe.
 **Auto + Latch:** med Latch slået til tager Auto over de punkter, du slap, og bevæger dem roligt rundt der, hvor du satte dem. Rører du igen, har dine fingre forrang; når du slipper, overtager Auto de nye punkter.
 
 ## Lyd på faderne
-Tryk på en faders **navn** (eller højreklik på faderen) → der kommer en **♪**, og musikken styrer den fader på det valgte lag. Faderen er loftet: Master på 50 % betyder, at fuld lyd giver 50 %. Tryk igen for at slå fra. Hvert lag husker sine egne ♪, så Tunnel kan pumpe på Drej, mens et andet lag pumper på Master. Lagknappen viser en lille ♪, når laget har lyd på. Mikrofonen startes under Input; Dybde dér bestemmer, hvor langt ned det går i stille passager.
+Tryk på **♪** under en fader → knappen lyser, og musikken styrer den fader på det valgte lag (en tynd blå streg i faderen viser, hvor lyden har den lige nu). Faderen er loftet: Master på 50 % betyder, at fuld lyd giver 50 %. Tryk igen for at slå fra. Hvert lag husker sine egne ♪, så Tunnel kan pumpe på Drej, mens et andet lag pumper på Master. Lagknappen viser en lille ♪, når laget har lyd på. Mikrofonen startes under Input; Dybde dér bestemmer, hvor langt ned det går i stille passager.
 
 ## Bløde fadere
 Faderne glider nu et øjeblik (≈0,1 s), og tid/drejning regnes løbende, så Speed og Flow kan skrues live uden at billedet hopper.
@@ -195,3 +195,6 @@ Fadere en effekt ikke bruger, bliver grå med "—" (fx Drej på cirklen).
 Size, Heat, Flow, Speed og Density hører til det valgte lag: vælg et lag, og faderne viser og ændrer kun det lag. Master og Trails er fælles. Gemte scener husker hvert lags fadere.
 - **Puls**: på effekter, der ikke bruger Speed, hedder Speed-faderen "Puls" og styrer, hvor hårdt beat-flashet slår igennem (helt nede = ingen puls).
 - Fadere, en effekt ikke bruger, bliver grå med "—".
+
+## Rundt
+Knappen **Rundt** ved Latch får kanterne til at hænge sammen: det, der går ud i den ene side, kommer ind i den anden (fingre tæt på en kant tegnes også på den modsatte side). Auto kører så hele vejen rundt; uden Rundt preller Auto af kanten i stedet for at sætte sig fast.

@@ -36,3 +36,5 @@
 - Lyd-tempo: mikrofonen nulstiller ikke længere beatet ved hver lyd (tale fik billedet til at hoppe); tempo tages kun fra et stabilt beat, og fasen skubbes blødt.
 - Rain/Chase/EQ/Ping-pong: hver finger lyser sit eget område op (ikke midt imellem). Rain kan blive meget tættere.
 - Scener: lagets fadere sættes med det samme (ingen sidelæns ryk ved sceneskift).
+- ♪-knap under hver fader (i stedet for højreklik) + blå streg der viser lyden.
+- Ny "Rundt"-knap: kanterne hænger sammen, fingre nær en kant tegnes også i den modsatte side. Auto preller af kanten i stedet for at sætte sig fast.

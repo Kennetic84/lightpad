@@ -916,7 +916,7 @@ const USES = {
 EFFECTS.forEach(e => { const kn = e.knobs || (e.knobs = {}); const off = new Set(kn.off || []);
   for(const k in USES) if(!kn[k] && !USES[k](e.src || '')) off.add(k);
   // an effect with a beat flash but no use for Speed gets Speed as 'Puls': how hard it hits on the beat (0 = none)
-  if(off.has('speed') && /kick\(|gKick\(/.test(e.src || '')){ off.delete('speed'); kn.speed = 'Puls'; e.pulse = true; }
+  if(off.has('speed') && /kick\(|gKick\(/.test(e.src || '') && !Object.values(kn).some(v => /puls/i.test(String(v)))){ off.delete('speed'); kn.speed = 'Puls'; e.pulse = true; }
   if(off.size) kn.off = [...off]; });
 
 export function allEffects(){ return [...EFFECTS, ...SIMS]; }

@@ -111,7 +111,6 @@ main{flex:1;position:relative;overflow:hidden}
 .sl-row button.on{color:#120800;background:var(--acc2);border-color:transparent}
 .sl-row button.hold.on{background:var(--acc)}
 .audmark{align-self:center;font-style:normal;color:#7fd6ff;font:700 14px/1 var(--cond);padding:0 4px}
-.fader label{cursor:pointer}
 .fader.aud label,.fader.aud label.custom{color:#7fd6ff}
 .fader.aud .fill{background:linear-gradient(to top,#1d6f99,#7fd6ff)}
 .browser{display:flex;flex-direction:column;gap:6px;min-height:0}
@@ -329,3 +328,8 @@ body.preview .stage{box-shadow:0 0 0 3px #f5b400}
 
 .fader label.custom{color:var(--acc2);font-size:12px;white-space:nowrap;max-width:58px;overflow:hidden;text-overflow:ellipsis}
 .fader.unused{opacity:.3}
+
+.fader .fa{margin-top:4px;height:24px;width:100%;border-radius:6px;background:var(--panel);border:1px solid var(--line);color:var(--dim);font:700 13px/1 var(--cond)}
+.fader .fa.off{display:block;visibility:hidden}
+.fader.aud .fa{background:#7fd6ff;color:#06202c;border-color:transparent}
+.fader .lvl{display:none;position:absolute;left:0;right:0;height:3px;background:#7fd6ff;box-shadow:0 0 8px #7fd6ff;pointer-events:none}
