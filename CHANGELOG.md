@@ -63,3 +63,4 @@
 - Dark techno effects use the palette colours like everything else.
 - Squares: fingers make their own square where they touch (no more jumping); Size, Fill, Rate (one in-and-out every 1–16 beats), Count.
 - Smoke beams: a fixed rig of 4–24 lamps along the top that fade softly in and out with the music; lamps near your finger light up and turn to point at it.
+- Trails no longer drift up/down – they stay where the light was.

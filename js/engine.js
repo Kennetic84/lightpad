@@ -303,7 +303,7 @@ export class Engine {
         this.target(LT.b); gl.useProgram(this.feedback.p); this.tex(0, LT.s.tex); this.tex(1, LT.a.tex);
         gl.uniform1i(this.feedback.u.uCur, 0); gl.uniform1i(this.feedback.u.uPrev, 1);
         const pf = Math.pow(trL, 0.12) * 0.995; gl.uniform1f(this.feedback.u.uDecay, Math.pow(pf, Math.min(4, (s.dt || 1 / 60) * 60)));   // same trail length at 60, 120 or 144 Hz
-        const lflow = L.f && L.f.flow != null ? L.f.flow : s.faders.flow; gl.uniform1f(this.feedback.u.uDrift, (lflow - 0.5) * 0.004 * trL);
+        gl.uniform1f(this.feedback.u.uDrift, 0);   /* pure feedback: trails stay where the light was, no drifting */
         this.draw(); const t = LT.a; LT.a = LT.b; LT.b = t;
         this.target(dest); this.setBlend(L.blend); gl.useProgram(this.blit.p); this.tex(0, LT.a.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1); this.draw();
       }
