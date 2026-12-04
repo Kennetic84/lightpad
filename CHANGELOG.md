@@ -61,3 +61,4 @@
 - Techno: Ridgelines, Machine, Eye, Squares (Fill = from edges only to filled squares).
 - Hex pulse: Flow is now Size (how far a wave travels), Speed is Rate (a wave every 1 / 2 / 4 / 8 / 16 beats).
 - Dark techno effects use the palette colours like everything else.
+- Squares: fingers make their own square where they touch (no more jumping); Size, Fill, Rate (one in-and-out every 1–16 beats), Count.

@@ -792,16 +792,21 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 o = vec2(A * .5, .5); float s = .25 + u
   float a = atan(iq.y, iq.x); float rays = pow(abs(sin(a * 12. + T * .5)), 20.) * step(.45, r) * exp(-(r - .45) * 2.5) * uFlow * (.4 + k);   /* light pouring out */
   return ink() * (outline + (rings * .5 + rim) * inside + rays * (1. - inside * .8)) * 1.1; }` },
 
-  { id: 'd_squares', name: 'Squares', cat: 'techno', selfrun: true, knobs: { size: 'Edge', flow: 'Fill', density: 'Count' }, src: DK + `
+  { id: 'd_squares', name: 'Squares', cat: 'techno', selfrun: true, knobs: { size: 'Size', flow: 'Fill', speed: 'Rate', density: 'Count' },
+    steps: { speed: [[.2, '16 beats'], [.4, '8 beats'], [.6, '4 beats'], [.8, '2 beats'], [1.01, '1 beat']] }, src: DK + `
+float sq(vec2 p, vec2 o, float sz){ vec2 d = abs(p - o); float m = max(d.x, d.y); float w = .004 + sz * .02;
+  return exp(-abs(m - sz) / w) + step(m, sz) * uFlow * .8; }                         /* Fill: edges only … filled */
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 2. + floor(uDensity * 8.); vec3 c = vec3(0); float bt = uBeatCount + uBeat;
+  float P = uSpeed < .2 ? 16. : uSpeed < .4 ? 8. : uSpeed < .6 ? 4. : uSpeed < .8 ? 2. : 1.;   /* Rate: one in-and-out every 1 … 16 beats */
+  float big = .08 + uSize * .4; float v = 0.; float at = anyTouch();
   for(int j = 0; j < 10; j++){ if(float(j) >= N) break; float fj = float(j);
     vec2 o = vec2((.15 + .7 * h11(fj * 3.1)) * A, .2 + .6 * h11(fj * 7.7));
-    for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(float(i) == fj) o = mix(o, tp(i), uT[i].z); }   /* fingers grab squares */
-    float sz = .06 + .2 * (.5 + .5 * sin(bt * PI * .5 + fj * 1.3));                   /* in and out with the music */
-    vec2 d = abs(p - o); float m = max(d.x, d.y); float w = .003 + uSize * .02;
-    float edge = exp(-abs(m - sz) / w); float fill = step(m, sz);
-    c = max(c, ink() * (edge + fill * uFlow * .8) * (.5 + .5 * kick(3.))); }
-  return c; }` },
+    float sz = big * (.25 + .75 * (.5 - .5 * cos((bt / P + h11(fj * 5.3)) * TAU)));  /* grows and shrinks, each a little out of step */
+    v = max(v, sq(p, o, sz) * (1. - at * .6)); }
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue;   /* each finger: its own square, right where you touch */
+    float t0 = floor((bt - uT[i].w * uBpm / 60.) * 4. + .5) / 4.;
+    float sz = big * (.25 + .75 * (.5 - .5 * cos((bt - t0) / P * TAU))); v = max(v, sq(p, tp(i), sz) * am); }
+  return ink() * v * (.6 + .4 * kick(3.)); }` },
 
   // ───────────── LASER (thin scanner-style lines on black; runs by itself, fingers take over) ─────────────
   { id: 'l_sweep', name: 'Scanner Sweep', cat: 'laser', selfrun: true, knobs: { size: 'Thickness', flow: 'Angle', density: 'Lines' }, src: LZ + `
