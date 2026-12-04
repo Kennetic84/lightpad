@@ -58,3 +58,5 @@
 - Wrap is sideways only; top and bottom bounce.
 - Fluid: Speed reaches much slower (down to under 1 % of normal – almost frozen); the top is now ¼ of the old top speed.
 - Dark techno in the Techno tab: Dark beam, Pulse in the dark, Static, Industrial, Smoke beams – mostly black, white light (Heat tints it towards the palette), hard on the kick, fingers join in.
+- Techno: Ridgelines, Machine, Eye, Squares (Fill = from edges only to filled squares).
+- Hex pulse: Flow is now Size (how far a wave travels), Speed is Rate (a wave every 1 / 2 / 4 / 8 / 16 beats).

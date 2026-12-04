@@ -680,16 +680,18 @@ vec3 fx(vec2 uv){ float rows = 6. + floor(uDensity * 50.); float r = floor(uv.y 
   float streak = ss(len, 0., 1. - fx_) * on; float lane = ss(.5, .2, abs(fract(uv.y * rows) - .5));
   return pal(.3 + .7 * (1. - fx_) + boost * .2) * streak * lane * (1.5 + boost); }` },
 
-  { id: 't_hex', name: 'Hex pulse', cat: 'techno', selfrun: true, knobs: { size: 'Edge', flow: 'Wave speed', density: 'Cells' }, src: TK + `
+  { id: 't_hex', name: 'Hex pulse', cat: 'techno', selfrun: true, knobs: { size: 'Edge', flow: 'Size', speed: 'Rate', density: 'Cells' }, steps: { speed: [[.2, '16 beats'], [.4, '8 beats'], [.6, '4 beats'], [.8, '2 beats'], [1.01, '1 beat']] }, src: TK + `
 vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 16.); vec2 p = asp(uv) * N; const vec2 s = vec2(1., 1.7320508);
   vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 h = vec4(p - hc.xy * s, p - (hc.zw + .5) * s);
   vec4 hx = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, hc.xy) : vec4(h.zw, hc.zw + .5);
-  vec2 c = hx.zw * s / N; float sp = .6 + uFlow * 1.5; float dist = length(c - vec2(A * .5, .5));
-  float wave = (exp(-abs(dist - uBeat * sp) * 6.) + exp(-abs(dist - (uBeat + 1.) * sp) * 6.) * .4) * (1. - anyTouch());
+  vec2 c = hx.zw * s / N; float sp = .6 + uFlow * 1.5; float dist = length(c - vec2(A * .5, .5));   /* Size: how far a wave travels */
+  float P = uSpeed < .2 ? 16. : uSpeed < .4 ? 8. : uSpeed < .6 ? 4. : uSpeed < .8 ? 2. : 1.;          /* Rate: a wave every 1 … 16 beats */
+  float ph = fract((uBeatCount + uBeat) / P);
+  float wave = (exp(-abs(dist - ph * sp) * 6.) + exp(-abs(dist - (ph + 1.) * sp) * 6.) * .4) * (1. - anyTouch());
   // every finger sends its own wave when it lands, and keeps pulsing from there on the beat while held
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; float d = length(c - tp(i));
     wave += exp(-abs(d - uT[i].w * sp * 1.5) * 6.) * exp(-uT[i].w * .6) * am * 1.5
-          + (exp(-abs(d - uBeat * sp) * 6.) + exp(-abs(d - (uBeat + 1.) * sp) * 6.) * .4) * am + exp(-d * 18.) * am; }
+          + (exp(-abs(d - ph * sp) * 6.) + exp(-abs(d - (ph + 1.) * sp) * 6.) * .4) * am + exp(-d * 18.) * am; }
   vec2 q = abs(hx.xy); float edge = max(dot(q, s * .5), q.x); float rim = ss(.5 - (.02 + uSize * .12), .5, edge);
   return pal(clamp(wave, 0., 1.)) * (wave * (1. - rim * .6) + rim * .15) * 1.4; }` },
 
@@ -751,6 +753,55 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 1. + floor(uDens
     c += cone(p, src, normalize(vec2(sin(a), -cos(a))), .01) * (.5 + .5 * kick(2.)) * (1. - anyTouch() * .6); }
   ${LOOP(`vec2 src = vec2(q.x, 1.05); c += cone(p, src, normalize(q - src + vec2(0., -.001)), .012) * 1.2 * am;`)}   /* a cone points at your finger */
   return c * .9; }` },
+
+  { id: 'd_ridge', name: 'Ridgelines', cat: 'techno', selfrun: true, knobs: { size: 'Height', flow: 'Ring', density: 'Lines' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 8. + floor(uDensity * 40.); vec3 c = vec3(0); float k = kick(4.);
+  vec2 ctr0 = vec2(A * .5, .5); float ring = abs(length(p - ctr0) - .3) ; c += ink() * exp(-ring * 60.) * uFlow * (.4 + .8 * k);   /* a glowing ring behind */
+  for(int j = 0; j < 48; j++){ if(float(j) >= N) break; float fj = float(j);
+    float base = .9 - fj / N * .8;                                                  /* back (top) to front (bottom) */
+    float mid = exp(-pow((p.x - A * .5) / max(.35, A * .12), 2.));                          /* the peaks gather in the middle */
+    float n = fbm(vec2(p.x * 6., fj * 1.7 + T * .3)); float hgt = (.03 + uSize * .35) * mid * n * n * (.6 + .9 * k);
+    for(int i = 0; i < 10; i++){ if(i >= uTN) break; hgt += uT[i].z * .12 * exp(-pow((p.x - tp(i).x) * 8., 2.)) * exp(-abs(base - uT[i].y) * 8.) * (1. + k); }
+    float y = base + hgt;
+    c *= step(y, p.y);                                                              /* each line hides what is behind it */
+    c += ink() * exp(-abs(p.y - y) * 900.) * (.5 + .5 * mid); }
+  return c * 1.2; }` },
+
+  { id: 'd_machine', name: 'Machine', cat: 'techno', selfrun: true, knobs: { size: 'Edge', flow: 'Glow', density: 'Lanes' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float L = 3. + floor(uDensity * 9.); float lane = floor(uv.y * L); float fy = fract(uv.y * L);
+  float bt = uBeatCount + uBeat; float step_ = floor(bt) + ss(0., .25, fract(bt));   /* moves in mechanical jumps on the beat */
+  float dir = mod(lane, 2.) < 1. ? 1. : -1.; float sp = .15 + h11(lane) * .35;
+  float x = p.x * (2. + h11(lane * 3.) * 3.) + dir * step_ * sp;
+  float cell = floor(x); float fx_ = fract(x); float wid = .35 + .6 * h11(cell + lane * 17.);
+  float panel = step(fx_, wid) * step(.12, fy) * step(fy, .88);
+  float ew = .01 + uSize * .05; float edge = panel * (1. - step(ew, fx_) * step(fx_, wid - ew) * step(.12 + ew * 3., fy) * step(fy, .88 - ew * 3.));
+  float lit = step(.8, h21(vec2(cell, lane + floor(bt / 4.)))) * panel;          /* a few panels glow */
+  float near = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; near = max(near, exp(-length(p - tp(i)) * 4.) * uT[i].z); }
+  return ink() * (edge * (.5 + .5 * kick(3.)) + lit * uFlow * .5 * (.6 + .4 * kick(2.)) + panel * near * .8); }` },
+
+  { id: 'd_eye', name: 'Eye', cat: 'techno', selfrun: true, knobs: { size: 'Size', flow: 'Rays', density: 'Iris' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 o = vec2(A * .5, .5); float s = .25 + uSize * .5; vec2 q0 = (p - o) / s; float k = kick(4.);
+  vec2 look = vec2(sin(T * .4), sin(T * .27) * .5) * .25;                          /* the iris wanders… */
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; look = mix(look, clamp((tp(i) - o) / s, -.4, .4), uT[i].z); }   /* …or watches your finger */
+  float lid = abs(q0.y) - .55 * (1. - pow(abs(q0.x), 2.));                         /* almond outline */
+  float outline = exp(-abs(lid) * 80.) * step(abs(q0.x), 1.);
+  float inside = step(lid, 0.) * step(abs(q0.x), 1.);
+  vec2 iq = q0 - look; float r = length(iq); float pupil = .12 + .1 * k;          /* the pupil opens on the kick */
+  float N = 2. + floor(uDensity * 8.); float rings = exp(-abs(fract(r * N * 2.2) - .5) * 14.) * step(r, .45) * step(pupil, r);
+  float rim = exp(-abs(r - .45) * 60.) + exp(-abs(r - pupil) * 80.);
+  float a = atan(iq.y, iq.x); float rays = pow(abs(sin(a * 12. + T * .5)), 20.) * step(.45, r) * exp(-(r - .45) * 2.5) * uFlow * (.4 + k);   /* light pouring out */
+  return ink() * (outline + (rings * .5 + rim) * inside + rays * (1. - inside * .8)) * 1.1; }` },
+
+  { id: 'd_squares', name: 'Squares', cat: 'techno', selfrun: true, knobs: { size: 'Edge', flow: 'Fill', density: 'Count' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 2. + floor(uDensity * 8.); vec3 c = vec3(0); float bt = uBeatCount + uBeat;
+  for(int j = 0; j < 10; j++){ if(float(j) >= N) break; float fj = float(j);
+    vec2 o = vec2((.15 + .7 * h11(fj * 3.1)) * A, .2 + .6 * h11(fj * 7.7));
+    for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(float(i) == fj) o = mix(o, tp(i), uT[i].z); }   /* fingers grab squares */
+    float sz = .06 + .2 * (.5 + .5 * sin(bt * PI * .5 + fj * 1.3));                   /* in and out with the music */
+    vec2 d = abs(p - o); float m = max(d.x, d.y); float w = .003 + uSize * .02;
+    float edge = exp(-abs(m - sz) / w); float fill = step(m, sz);
+    c = max(c, ink() * (edge + fill * uFlow * .8) * (.5 + .5 * kick(3.))); }
+  return c; }` },
 
   // ───────────── LASER (thin scanner-style lines on black; runs by itself, fingers take over) ─────────────
   { id: 'l_sweep', name: 'Scanner Sweep', cat: 'laser', selfrun: true, knobs: { size: 'Thickness', flow: 'Angle', density: 'Lines' }, src: LZ + `
