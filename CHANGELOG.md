@@ -31,3 +31,4 @@
 - Auto starter præcis der, hvor fingeren slap, og driver roligt derfra (intet hop).
 - Puls-effekter: Drej og Vækst på hver sin fader; ubrugte fadere bliver grå.
 - Lyd flyttet ud på faderne: tryk på faderens navn (eller højreklik) → ♪, pr. lag, faderen er loftet. ♪-lagknappen og globalt lydmål er fjernet.
+- Fadere pr. lag: Size/Heat/Flow/Speed/Density gemmes på hvert lag; Master og Trails fælles.

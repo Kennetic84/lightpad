@@ -190,3 +190,6 @@ På Target Pulse, form-ripples (Firkant, Trekant, Sekskant, Diamant, Stjerne, Fo
 - **Drej** (Flow): midt på = stille, op = drejer den ene vej, ned = den anden vej. Glider blødt.
 - **Vækst** (Speed): hvor tit en ny form fødes og hvor hurtigt den vokser – hver 4. / 2. / hvert / ½ / ¼ beat. Holder sig på beatet.
 Fadere en effekt ikke bruger, bliver grå med "—" (fx Drej på cirklen).
+
+## Fadere pr. lag
+Size, Heat, Flow, Speed og Density hører til det valgte lag: vælg et lag, og faderne viser og ændrer kun det lag. Master og Trails er fælles. Gemte scener husker hvert lags fadere.

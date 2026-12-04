@@ -880,11 +880,21 @@ function frame(now){
   lastRaf = performance.now();
   step(lastRaf);
 }
+// every layer keeps its own Size/Heat/Flow/Speed/Density: the faders show and edit the selected layer only (Master and Trails stay shared)
+const PER = ['size', 'heat', 'flow', 'speed', 'density'];
+let selShown = null;
+function syncLayerFaders(){
+  if(OUTPUT_ONLY) return;   // the output view just renders what it is sent
+  S.layers.forEach(L => { if(L.fx && !L.f) L.f = Object.fromEntries(PER.map(k => [k, S.faders[k]])); });   // old layers/scenes start from the current faders
+  const L = S.layers[S.sel];
+  if(L !== selShown){ selShown = L; if(L && L.f){ PER.forEach(k => { S.faders[k] = L.f[k]; updateFader(k); }); } return; }
+  if(L && L.f) PER.forEach(k => { L.f[k] = S.faders[k]; });   // whatever moved the fader (touch, MIDI, keys) edits the selected layer
+}
 function step(now){
   if(now - last < 4) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   touches.attack = S.out.fadeIn / 1000; touches.release = S.out.fadeOut / 1000; touches.mirror = S.mirror;
-  loopTick(); autoTick();
+  syncLayerFaders(); loopTick(); autoTick();
   remoteSend(now);
   // remote safety: if the tablet goes quiet, let go of its fingers so nothing stays lit
   if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } if(sl.reserved && !auto && loop.mode === 'off') sl.reserved = false; });

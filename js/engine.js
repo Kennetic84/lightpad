@@ -262,7 +262,7 @@ export class Engine {
     // 1) layers → accum / flash
     this.target(this.accum); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     this.target(this.flash); gl.clear(gl.COLOR_BUFFER_BIT);
-    for(const L of s.layers){
+    for(const [li, L] of s.layers.entries()){
       if(!L.on || L.opacity <= 0.001) continue;
       let opacity = L.opacity * (L.hold ? s.anyDown : 1);
       const ak = !L.audio ? [] : Array.isArray(L.audio) ? L.audio : [L.audio === 'lys' ? 'master' : L.audio];
@@ -271,10 +271,10 @@ export class Engine {
       const dest = L.hold ? this.flash : this.accum;
       // which fingers drive this layer: all, only this device's ('local') or only the tablet's ('remote')
       const ta = L.src === 'local' ? s.touchLocal : L.src === 'remote' ? s.touchRemote : null;
-      s._ta = ta; s._lay = L;
+      s._ta = ta; s._lay = L; s._li = li;
       if(L.fx === 'fluid' || L.fx === 'particles'){
         const sim = this.sim(L.fx); if(!sim) continue;
-        const ls = ta ? { ...s, touchArr: ta } : s;
+        const ls = { ...s, ...(ta ? { touchArr: ta } : {}), ...(L.f ? { faders: { ...s.faders, ...L.f } } : {}) };
         sim.step(ls);
         this.target(dest); this.setBlend(L.blend);
         sim.drawTo(dest, opacity, ls);
@@ -409,6 +409,26 @@ export class Engine {
     x.putImageData(img, 0, 0); return c.toDataURL('image/jpeg', .8);
   }
 
+  // one clock per layer (by slot index, so it survives layers being re-sent from the tablet)
+  layerClock(s){
+    const key = s._lay ? s._li : 'g'; this._ls = this._ls || {}; const st = this._ls[key] || (this._ls[key] = {});
+    const src = s._lay && s._lay.f ? { ...s.faders, ...s._lay.f } : s.faders;
+    // faders glide (≈0.12 s) and time is integrated once per frame, so moving Speed or Flow never makes the maths jump
+    if(s.time !== st.lt){
+      const dt = Math.min(Math.max(s.time - (st.lt ?? s.time), 0), .1); st.lt = s.time;
+      const sm = st.sm || (st.sm = { ...src }); const k = 1 - Math.exp(-dt / .12);
+      for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (src[key] - sm[key]) * (dt > 0 ? k : 1);
+      // Vækst: pulses are born every 2, 1, ½ … beats; integrated, then gently pulled back onto the beat so it never jumps
+      const bNow = (s.beatCount || 0) + (s.beat || 0), gr = [.25, .5, 1, 2, 4][Math.round(sm.speed * 4)];
+      if(st.gb == null || st.lb == null){ st.gb = bNow * gr; st.lb = bNow; }
+      const dB = bNow - st.lb; st.lb = bNow; st.gb += (dB > 0 && dB < 2 ? dB : 0) * gr;
+      let off = bNow * gr - st.gb; off -= Math.round(off); st.gb += off * Math.min(1, dt * 1.5);
+      st.fr = (st.fr || 0) + dt * (sm.flow - .5);
+      const rate = .25 + sm.speed * 1.75; st.tS = (st.tS || 0) + dt * rate; st.fT = (st.fT || 0) + dt * rate * (sm.flow - .5); st.f1 = (st.f1 || 0) + dt * rate * sm.flow;
+    }
+    return st;
+  }
+
   setCommon(u, s){
     const gl = this.gl;
     gl.uniform2f(u.uRes, this.W, this.H);
@@ -419,27 +439,16 @@ export class Engine {
     if(u.uR && s.relArr) gl.uniform2fv(u.uR, s.relArr);
     gl.uniform1i(u.uTN, 10);
     gl.uniform3fv(u.uLow, s.palette[0]); gl.uniform3fv(u.uMid, s.palette[1]); gl.uniform3fv(u.uHigh, s.palette[2]);
-    // faders glide (≈0.12 s) and time is integrated once per frame, so moving Speed or Flow never makes the maths jump
-    if(s.time !== this._lt){
-      const dt = Math.min(Math.max(s.time - (this._lt ?? s.time), 0), .1); this._lt = s.time;
-      const sm = this._sf || (this._sf = { ...s.faders }); const k = 1 - Math.exp(-dt / .12);
-      for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (s.faders[key] - sm[key]) * (dt > 0 ? k : 1);
-      // Vækst: pulses are born every 2, 1, ½ … beats; integrated, then gently pulled back onto the beat so it never jumps
-      const bNow = (s.beatCount || 0) + (s.beat || 0), gr = [.25, .5, 1, 2, 4][Math.round(sm.speed * 4)];
-      if(this._gb == null || this._lb == null){ this._gb = bNow * gr; this._lb = bNow; }
-      const dB = bNow - this._lb; this._lb = bNow; this._gb += (dB > 0 && dB < 2 ? dB : 0) * gr;
-      let off = bNow * gr - this._gb; off -= Math.round(off); this._gb += off * Math.min(1, dt * 1.5);
-      this._fr = (this._fr || 0) + dt * (sm.flow - .5);
-      const rate = .25 + sm.speed * 1.75; this._tS = (this._tS || 0) + dt * rate; this._fT = (this._fT || 0) + dt * rate * (sm.flow - .5); this._f1 = (this._f1 || 0) + dt * rate * sm.flow;
-    }
-    let f = this._sf || s.faders;
+    // every layer has its own faders: they glide (≈0.12 s) and its time is integrated once per frame, so turning Speed or Flow never makes the maths jump
+    const st = this.layerClock(s);
+    let f = st.sm;
     const la = s._lay && s._lay.audio; const ak = !la ? [] : Array.isArray(la) ? la : [la === 'lys' ? 'master' : la];
     if(ak.length && s.audioEnv != null){   // per-layer sound: the fader is the ceiling, the music moves it between (1 − depth) and full
       const d = s.audioDepth; f = { ...f }; for(const k of ak) if(k !== 'master' && k in f) f[k] = f[k] * (1 - d + d * s.audioEnv); }
     gl.uniform1f(u.uSize, f.size); gl.uniform1f(u.uHeat, f.heat); gl.uniform1f(u.uFlow, f.flow);
     gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
-    if(u.uGB){ gl.uniform1f(u.uGB, this._gb || 0); gl.uniform1f(u.uFR, this._fr || 0); }
-    if(u.uTS){ gl.uniform1f(u.uTS, this._tS || 0); gl.uniform1f(u.uFT, this._fT || 0); gl.uniform1f(u.uF1, this._f1 || 0); }
+    if(u.uGB){ gl.uniform1f(u.uGB, st.gb || 0); gl.uniform1f(u.uFR, st.fr || 0); }
+    if(u.uTS){ gl.uniform1f(u.uTS, st.tS || 0); gl.uniform1f(u.uFT, st.fT || 0); gl.uniform1f(u.uF1, st.f1 || 0); }
     if(u.uSeed) gl.uniform1f(u.uSeed, 0);
   }
 }
