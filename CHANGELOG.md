@@ -33,3 +33,6 @@
 - Lyd flyttet ud på faderne: tryk på faderens navn (eller højreklik) → ♪, pr. lag, faderen er loftet. ♪-lagknappen og globalt lydmål er fjernet.
 - Fadere pr. lag: Size/Heat/Flow/Speed/Density gemmes på hvert lag; Master og Trails fælles.
 - Fadere en effekt ikke bruger, gråes automatisk ud. Effekter uden brug af Speed får Speed som 'Puls' (hvor hårdt beatet slår igennem).
+- Lyd-tempo: mikrofonen nulstiller ikke længere beatet ved hver lyd (tale fik billedet til at hoppe); tempo tages kun fra et stabilt beat, og fasen skubbes blødt.
+- Rain/Chase/EQ/Ping-pong: hver finger lyser sit eget område op (ikke midt imellem). Rain kan blive meget tættere.
+- Scener: lagets fadere sættes med det samme (ingen sidelæns ryk ved sceneskift).

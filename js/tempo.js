@@ -22,6 +22,21 @@ export class Tempo {
     }
     this.origin = t;          // the tap is a downbeat
   }
+  // a kick from the microphone: never resets the beat. Tempo is only taken from a steady run of kicks, and the phase is
+  // nudged a little towards each kick that lands near a beat – so talking or a random noise can't make the picture jump
+  onset(){
+    const t = this.now(); const on = this.onsets || (this.onsets = []);
+    if(on.length && t - on[on.length - 1] > 3) on.length = 0;
+    on.push(t); if(on.length > 12) on.shift();
+    if(on.length >= 6){
+      const iv = []; for(let i = 1; i < on.length; i++){ let d = on[i] - on[i - 1]; while(d > 0 && 60 / d < 80) d /= 2; while(60 / d > 170) d *= 2; iv.push(d); }
+      iv.sort((a, b) => a - b); const med = iv[Math.floor(iv.length / 2)];
+      const steady = iv.filter(d => Math.abs(d - med) / med < .08).length >= iv.length * .7;   // most kicks agree = real music
+      if(steady){ const est = 60 / med; if(Math.abs(est - this.bpm) / this.bpm > .15) this.setBpm(est); else this.setBpm(this.bpm * .85 + est * .15); }
+    }
+    const b = this.beats(t), err = b - Math.round(b);
+    if(Math.abs(err) < .2) this.origin += err * 60 / this.bpm * .25;   // gentle phase pull, no jump
+  }
   sync(){ this.origin = this.now(); }
   nudge(ms){ this.origin += ms / 1000; }
   double(){ this.setBpm(this.bpm * 2); }

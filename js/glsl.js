@@ -56,6 +56,9 @@ vec3 nearest(vec2 p){
     float di = length(p - tp(i)); if(di < d){ d = di; am = uT[i].z; id = float(i); } }
   return vec3(d, am, id);
 }
+// how close x (or y, in aspect units) is to the nearest finger, 0..1 – every finger lights its own area instead of the middle between them
+float nearX(float x, float k){ float v = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; v = max(v, exp(-abs(x - uT[i].x * A) * k) * uT[i].z); } return v; }
+float nearY(float y, float k){ float v = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; v = max(v, exp(-abs(y - uT[i].y) * k) * uT[i].z); } return v; }
 float anyTouch(){ float s = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; s = max(s, uT[i].z); } return s; }
 // centroid of active touches (aspect space); falls back to centre
 vec2 tcenter(){

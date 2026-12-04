@@ -93,7 +93,7 @@ E.resize(S.out.w, S.out.h); E.setGrid(S.out.cols, S.out.rows);
 const touches = new Touches(canvas);
 const tempo = new Tempo(S.tempo.bpm);
 const bridge = new BridgeClient();
-const audio = new AudioBeat(() => { if(S.tempo.source === 'lyd') tempo.tap(); });
+const audio = new AudioBeat(() => { if(S.tempo.source === 'lyd') tempo.onset(); });   // follows the music gently, never hard-resets the beat
 
 let palNow = S.palette.map(hexToRgb), palFrom = palNow, palTo = palNow, palT = 1;
 function setPalette(hexes, idx){

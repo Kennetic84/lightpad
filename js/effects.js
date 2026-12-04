@@ -277,7 +277,7 @@ vec3 fx(vec2 uv){ float k = kick(2. + uFlow * 14.); vec3 n = nearest(asp(uv)); f
 vec3 fx(vec2 uv){ float N = floor(2. + uDensity * 14.); float pos = fract(uBar) * N; float x = uv.x * N;
   float d = abs(fract(x - pos + .5) - .5); float b = ss(.1 + uSize * .5, 0., d);
   float tailx = fract((pos - x) / N); float tail = exp(-tailx * 30. * (1. - uFlow * .9));
-  vec3 n = nearest(asp(uv)); float vy = mix(1., exp(-abs(asp(uv).y - tcenter().y) * 3.), uFlow * .7);
+  float vy = mix(1., nearY(uv.y, 3.) / max(anyTouch(), .001), uFlow * .7);
   return pal(floor(x) / N) * max(b, tail * .6) * vy * anyTouch(); }` },
 
   { id: 'bounce', name: 'Bounce', cat: 'beat', src: `
@@ -306,15 +306,17 @@ vec3 fx(vec2 uv){ float div = uDensity > .66 ? 4. : uDensity > .33 ? 2. : 1.; di
 
   { id: 'eq', name: 'EQ bars', cat: 'beat', src: `
 vec3 fx(vec2 uv){ float N = floor(6. + uDensity * 26.); float col = floor(uv.x * N); vec2 c = tcenter();
-  float base = .25 + .75 * h21(vec2(col, uBeatCount)); float near = exp(-abs((col + .5) / N * A - c.x) * (3. - uSize * 2.5));
+  float base = .25 + .75 * h21(vec2(col, uBeatCount)); float near = nearX((col + .5) / N * A, 3. - uSize * 2.5) / max(anyTouch(), .001);
   float lvl = base * (.35 + .65 * kick(1.5 + uFlow * 4.)) * (.3 + .9 * near);
   float gap = step(.15, fract(uv.x * N)); float cell = step(.25, fract(uv.y * N * .6));
   return pal(uv.y / max(lvl, .01)) * step(uv.y, lvl) * gap * mix(1., cell, uFlow) * anyTouch() * 1.2; }` },
 
   { id: 'ping', name: 'Ping-pong', cat: 'beat', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); float b = fract(uBar * .5) * 2.; float x = b < 1. ? b : 2. - b; vec2 c = tcenter();
-  vec2 pos = vec2(x * A, c.y); float d = length(p - pos); float r = .02 + uSize * .2;
-  return (pal(x) * exp(-d * d / (r * r)) + pal(.2) * exp(-abs(p.y - c.y) * 40.) * .3 * uFlow) * anyTouch() * 1.5; }` },
+  float r = .02 + uSize * .2; vec3 col = vec3(0);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; float y = uT[i].y;   // one ball per finger, on its own height
+    float d = length(p - vec2(x * A, y)); col += (pal(x) * exp(-d * d / (r * r)) + pal(.2) * exp(-abs(p.y - y) * 40.) * .3 * uFlow) * am; }
+  return col * 1.5; }` },
 
   // ───────────── PIXEL ─────────────
   { id: 'sparkle', name: 'Sparkle', cat: 'pixel', src: `
@@ -324,10 +326,10 @@ vec3 fx(vec2 uv){ float N = 8. + uDensity * 56.; vec2 g = floor(asp(uv) * N); fl
   return pal(h21(g + 3.)) * (1. - tw) * step(.001, tw) * near * anyTouch() * 1.5; }` },
 
   { id: 'rain', name: 'Rain', cat: 'pixel', src: `
-vec3 fx(vec2 uv){ float N = 8. + uDensity * 48.; float col = floor(uv.x * N); float sp = .3 + h11(col) * .8;
+vec3 fx(vec2 uv){ float N = 8. + uDensity * 48. + pow(uDensity, 3.) * 110.; float col = floor(uv.x * N); float sp = .3 + h11(col) * .8;   // up to ~165 columns
   float y = fract(uv.y + T * sp * .5 + h11(col * 3.1)); float len = .1 + uSize * .6;
   float drop = ss(len, 0., y) * step(0., y); float head = ss(.03, .0, y);
-  vec3 n = nearest(asp(uv)); float near = mix(1., exp(-abs(asp(uv).x - (n.y > 0. ? tcenter().x : 0.)) * 4.), uFlow);
+  float near = mix(1., nearX(asp(uv).x, 7.) / max(anyTouch(), .001), uFlow);   // Flow: rain only around each finger
   return (pal(1. - y / len) * drop + pal(1.) * head) * step(.15, fract(uv.x * N)) * near * anyTouch(); }` },
 
   { id: 'blocks', name: 'Blocks', cat: 'pixel', src: `
