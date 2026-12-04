@@ -78,6 +78,27 @@ vec2 owlP(vec2 p, float s){ vec2 c = ctr(); return (p - c) / (s * (1. + anyTouch
 float owlS(){ return .35 + uDensity * .6; }
 `;
 
+// Grid bank for mapping lamps: crisp cells with black between, fading in and out on the beat.
+// Faders: Size = Kolonner, Density = Rækker, Heat = Mængde (how many are lit), Flow = Fase (in order → random), Speed = Fade (pop → soft)
+const GRID = (order, steps, random) => `
+float beatsG(){ return uBeatCount + uBeat; }
+vec3 fx(vec2 uv){ float nx = 1. + floor(uSize * 15. + .5); float ny = 1. + floor(uDensity * 15. + .5);
+  vec2 g = uv * vec2(nx, ny); vec2 gi = floor(g); vec2 f = fract(g); float gy = ny - 1. - gi.y;   // gy counts rows from the top
+  float S = max(1., ${steps});                                          // distinct steps in one cycle
+  float spb = max(1., ceil(S / 8.)); float C = S / spb;                // steps per beat, cycle length in beats (≈ 2 bars at most)
+  float cyc = floor(beatsG() / C);
+  float o = fract(${order});                                            // 0..1 position in the sequence
+  float r = h21(gi * 1.7 + ${random ? 'cyc * 7.3' : '0.'} + 3.1);
+  o = mix(o, r, uFlow);                                                 // Fase: 0 = strict order, 1 = every cell on its own beat
+  float start = floor(o * S + .5) / spb; float e_ = mod(beatsG() - start, C);
+  float hm = pow(uHeat, 1.6); float dur = max(1. / spb, hm * (C - 1. / spb) + 1. / spb * (1. - hm));   // Mængde: one step lit … almost all
+  float att = .02 + uSpeed * min(dur, 1.) * .5, rel = .02 + uSpeed * max(C - dur, .25) * .8;
+  float env = ss(0., att, e_) * (1. - ss(dur, dur + rel, e_));
+  vec2 cc = (gi + .5) / vec2(nx, ny);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; vec2 ti = floor(uT[i].xy * vec2(nx, ny)); if(ti == gi) env = max(env, uT[i].z); }   // touch a cell to light it
+  float gap = .08; float cell = step(gap * .5, f.x) * step(f.x, 1. - gap * .5) * step(gap * .5, f.y) * step(f.y, 1. - gap * .5);
+  return mix(uMid, uHigh, env) * env * cell * 1.2; }`;
+
 // Two-shot: one look while you hold, another that fires when you let go
 const TS = `
 bool tsActive(int i){ return (uR[i].x < 0. && uT[i].z > .01) || (uR[i].x >= 0. && uR[i].x < 1.8); }
@@ -780,6 +801,13 @@ vec3 fx(vec2 uv){ float s = owlS(); vec2 p = asp(uv); float w = lw() / s; float 
   float dr = owlD(owlP(p + vec2(sp, 0), s)), dg = owlD(owlP(p, s)), db = owlD(owlP(p - vec2(sp, 0), s));
   vec3 base = pal(.8); return vec3(base.r * beam(dr, w), base.g * beam(dg, w), base.b * beam(db, w)) * 1.2 + pal(1.) * beam(dg, w) * .3; }` },
 
+  // ───────────── GRID (cells for mapping lamps) ─────────────
+  { id: 'g_chase', name: 'Grid Chase', cat: 'grid', selfrun: true, knobs: { size: 'Kolonner', density: 'Rækker', heat: 'Mængde', flow: 'Fase', speed: 'Fade' }, src: GRID('gi.x / nx', 'nx', false) },
+  { id: 'g_snake', name: 'Grid Slange', cat: 'grid', selfrun: true, knobs: { size: 'Kolonner', density: 'Rækker', heat: 'Mængde', flow: 'Fase', speed: 'Fade' }, src: GRID('(gy * nx + (mod(gy, 2.) < .5 ? gi.x : nx - 1. - gi.x)) / (nx * ny)', 'nx * ny', false) },
+  { id: 'g_wave', name: 'Grid Bølge', cat: 'grid', selfrun: true, knobs: { size: 'Kolonner', density: 'Rækker', heat: 'Mængde', flow: 'Fase', speed: 'Fade' }, src: GRID('(gi.x + gy) / (nx + ny - 1.)', 'nx + ny - 1.', false) },
+  { id: 'g_rings', name: 'Grid Ringe', cat: 'grid', selfrun: true, knobs: { size: 'Kolonner', density: 'Rækker', heat: 'Mængde', flow: 'Fase', speed: 'Fade' }, src: GRID('floor(max(abs(gi.x + .5 - nx * .5), abs(gi.y + .5 - ny * .5))) / ceil(max(nx, ny) * .5)', 'ceil(max(nx, ny) * .5)', false) },
+  { id: 'g_random', name: 'Grid Random', cat: 'grid', selfrun: true, knobs: { size: 'Kolonner', density: 'Rækker', heat: 'Mængde', flow: 'Fase', speed: 'Fade' }, src: GRID('h21(gi + cyc * 7.3)', 'nx * ny', true) },
+
   // ───────────── TWO-SHOT (hold builds, release fires) ─────────────
   { id: 'nova', name: 'Nova', cat: 'twoshot', twoshot: true, knobs: { size: 'Størrelse', flow: 'Stråler', density: 'Gnister' }, src: TS + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
@@ -865,6 +893,7 @@ export const CATS = [
   { id: 'techno', name: 'Techno' },
   { id: 'laser', name: 'Laser' },
   { id: 'owl', name: 'Odeology' },
+  { id: 'grid', name: 'Grid' },
   { id: 'twoshot', name: 'Two-shot' },
   { id: 'sim', name: 'Sim' },
 ];

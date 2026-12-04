@@ -166,3 +166,13 @@ Uglen fra Odeology-logoet, lagt ind som laserlinjer (ingen billedfil nødvendig)
 - **Ugle-grid** – mange ugler, der zoomer 1 → 0 som BlingBling, med celle-fase.
 - **Ugle-scan** – en scanlinje løber ned over uglen, fuld flash på hvert 4. beat.
 - **Ugle-glitch** – skiver hopper og RGB-split på beatet. Kaos = hvor meget.
+
+## Grid-fanen (til at mappe lamper)
+Skarpe felter med sort imellem – map én lampe pr. felt i dit lysprogram (via Art-Net/sACN eller NDI). Felterne fader ind og ud på beatet, og du kan tænde et felt ved at røre ved det.
+Mønstre: **Chase** (kolonne for kolonne), **Slange** (felt for felt, frem og tilbage), **Bølge** (diagonal), **Ringe** (fra midten og ud), **Random** (ny rækkefølge hver runde).
+Faderne skifter navn, når et Grid-lag er valgt:
+- **Kolonner / Rækker** – 1–16 hver vej (midt på = 8 × 8).
+- **Mængde** – nede: kun et par felter tændt ad gangen. Oppe: næsten alle tændt, kun lidt ind og ud.
+- **Fase** – nede: ren chase i rækkefølge. Oppe: hvert felt på sit eget beat (stadig i takt).
+- **Fade** – nede: hårdt pop. Oppe: bløde fades.
+Tip: sæt Trails helt ned, så felterne holder sig skarpe.
