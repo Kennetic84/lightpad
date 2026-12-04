@@ -23,3 +23,4 @@
 - Ny Odeology-fane: uglen som laserlinjer (tegnes, puls, eksplosion, grid, scan, glitch).
 - Ugler hvor du trykker: Ugle-tryk, Ugle-vokser, Ugle-krymper, Ugle-ripple.
 - Ny Grid-fane til mapping af lamper: Chase, Slange, Bølge, Ringe, Random med Kolonner/Rækker/Mængde/Fase/Fade.
+- Grid: felter kant i kant, Rækker flyttet ved siden af Kolonner. Auto overtager de punkter, Latch holder.

@@ -289,10 +289,10 @@ function renderStageBar(){
 $('#mirror').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.mirror = +b.dataset.m; touches.mirror = S.mirror; renderStageBar(); save(); });
 $('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch) releaseLatched(); renderStageBar(); save(); });
 $('#blockBtn').addEventListener('click', () => { S.blockView = !S.blockView; renderStageBar(); save(); });
-function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; } }); }
+function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; s.anchor = null; } }); }
 touches.listeners.push((type, s) => {
-  if(type === 'up' && S.latch){ s.down = true; s.latched = true; }  // keep the look when you lift your finger
-  if(type === 'down'){ touches.slots.forEach(o => { if(o !== s && o.latched && S.latch){ o.down = false; o.latched = false; } }); }
+  if(type === 'up' && S.latch){ s.down = true; s.latched = true; s.anchor = [s.rx, s.ry]; }  // keep the look when you lift your finger (Auto takes these points over)
+  if(type === 'down'){ s.anchor = null; touches.slots.forEach(o => { if(o !== s && o.latched && S.latch){ o.down = false; o.latched = false; o.anchor = null; } }); }
 });
 
 // focus mode: hide the dock so the stage gets the whole screen
@@ -333,6 +333,18 @@ function autoTick(){
   if(!auto) return;
   const spd = AUTO_SPEEDS.find(a => a.id === S.autoSpeed) || AUTO_SPEEDS[1];
   const b = tempo.beats() / spd.beats, n = 1 + Math.round(S.faders.density * 2), amp = spd.amp;
+  // Latch + Auto: Auto takes over the points your fingers left behind and moves them around where you put them.
+  // Your fingers always win: while one is down, nothing moves; when you let go, Auto continues with the new points.
+  const held = touches.slots.filter((s, i) => s.latched && s.anchor && !LOOP_SLOTS.includes(i));
+  const fingerDown = touches.slots.some((s, i) => s.down && !s.latched && !LOOP_SLOTS.includes(i));
+  if(S.latch && (held.length || fingerDown)){
+    LOOP_SLOTS.forEach(si => touches.slots[si].down = false); if(fingerDown) return;
+    held.forEach((sl, k) => { if(sl.autoB0 == null || sl.autoFor !== sl.anchor){ sl.autoB0 = tempo.beats(); sl.autoFor = sl.anchor; }
+      const ease = Math.min(1, (tempo.beats() - sl.autoB0) / 4);      // glides out from where your finger was over one bar
+      const ph = b * Math.PI * 2 + k * 2.1, r = amp * .55 * ease * ease * (3 - 2 * ease);
+      const x = Math.min(1, Math.max(0, sl.anchor[0] + r * Math.sin(ph * (1 + k * .25) + k))), y = Math.min(1, Math.max(0, sl.anchor[1] + r * .9 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3)));
+      sl.vx = (x - sl.rx) * 60; sl.vy = (y - sl.ry) * 60; sl.rx = x; sl.ry = y; });
+    return; }
   LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
     const ph = b * Math.PI * 2 + k * 2.1;
     const x = .5 + amp * Math.sin(ph * (1 + k * .25) + k), y = .5 + amp * .9 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
