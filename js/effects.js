@@ -743,15 +743,24 @@ vec3 fx(vec2 uv){ float N = 2. + floor(uDensity * 10.); float r = floor(uv.y * N
   ${LOOP(`if(floor(uT[i].y * N) == r) body = max(body, am);`)}                     /* the row under your finger stays lit */
   return ink() * body * edge * (.35 + .65 * kick(3.)) * 1.1; }` },
 
-  { id: 'd_cones', name: 'Smoke beams', cat: 'techno', selfrun: true, knobs: { size: 'Width', flow: 'Swing', density: 'Cones' }, src: DK + `
+  { id: 'd_cones', name: 'Smoke beams', cat: 'techno', selfrun: true, knobs: { size: 'Width', flow: 'Swing', density: 'Lamps' }, src: DK + `
 vec3 cone(vec2 p, vec2 src, vec2 dir, float w){ vec2 d = p - src; float along = dot(d, dir); if(along <= 0.) return vec3(0);
-  float across = abs(d.x * dir.y - d.y * dir.x); float spread = w + along * (.05 + uSize * .25);
+  float across = abs(d.x * dir.y - d.y * dir.x); float spread = w + along * (.04 + uSize * .2);
   return ink() * exp(-across * across / (spread * spread)) * exp(-along * .6) * (.35 + .9 * fog(p)); }
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 1. + floor(uDensity * 5.);
-  for(int i = 0; i < 6; i++){ if(float(i) >= M) break; float fi = float(i);       /* slow cones from the rig through haze */
-    vec2 src = vec2((fi + .5) / M * A, 1.05); float a = sin(F1 * .12 + fi * 1.9) * (.2 + uFlow * .6);
-    c += cone(p, src, normalize(vec2(sin(a), -cos(a))), .01) * (.5 + .5 * kick(2.)) * (1. - anyTouch() * .6); }
-  ${LOOP(`vec2 src = vec2(q.x, 1.05); c += cone(p, src, normalize(q - src + vec2(0., -.001)), .012) * 1.2 * am;`)}   /* a cone points at your finger */
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 4. + floor(uDensity * 20.); float at = anyTouch();
+  for(int k = 0; k < 24; k++){ if(float(k) >= M) break; float fk = float(k);
+    vec2 src = vec2((fk + .5) / M * A, 1.02);                                       /* a fixed rig of lamps along the top */
+    float idleA = sin(F1 * .12 + fk * .7) * (.15 + uFlow * .5);                     /* no fingers: a slow, dim sweep */
+    vec2 dir = vec2(sin(idleA), -cos(idleA)); float sw = .5 - .5 * cos(((uBeatCount + uBeat) / 2. + fk / M) * TAU);   /* soft fade in and out with the music, rolling along the rig */
+    float lvl = .45 * sw * (1. - at);
+    float best = 0.; vec2 aim = vec2(0);
+    for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue;
+      float near = exp(-abs(tp(i).x - src.x) * 2.5) * am;                           /* lamps close to your finger light up… */
+      if(near > best){ best = near; aim = tp(i); } }
+    if(best > .01){ dir = normalize(mix(dir, normalize(aim - src), ss(0., .3, best))); lvl += best * (.45 + .4 * sw); }   /* …and turn to point at it */
+    c += cone(p, src, dir, .01) * lvl;
+    c += ink() * exp(-length(p - vec2(src.x, .985)) * 90.) * (.3 + lvl);             /* the lamp itself */
+  }
   return c * .9; }` },
 
   { id: 'd_ridge', name: 'Ridgelines', cat: 'techno', selfrun: true, knobs: { size: 'Height', flow: 'Ring', density: 'Lines' }, src: DK + `
