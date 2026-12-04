@@ -265,7 +265,8 @@ export class Engine {
     for(const L of s.layers){
       if(!L.on || L.opacity <= 0.001) continue;
       let opacity = L.opacity * (L.hold ? s.anyDown : 1);
-      if(L.audio === 'lys' && s.audioEnv != null) opacity *= 1 - s.audioDepth + s.audioDepth * s.audioEnv;   // this layer's light follows the sound
+      const ak = !L.audio ? [] : Array.isArray(L.audio) ? L.audio : [L.audio === 'lys' ? 'master' : L.audio];
+      if(ak.includes('master') && s.audioEnv != null) opacity *= 1 - s.audioDepth + s.audioDepth * s.audioEnv;   // Master on this layer follows the sound (the fader is the ceiling)
       if(opacity <= 0.001) continue;
       const dest = L.hold ? this.flash : this.accum;
       // which fingers drive this layer: all, only this device's ('local') or only the tablet's ('remote')
@@ -432,8 +433,9 @@ export class Engine {
       const rate = .25 + sm.speed * 1.75; this._tS = (this._tS || 0) + dt * rate; this._fT = (this._fT || 0) + dt * rate * (sm.flow - .5); this._f1 = (this._f1 || 0) + dt * rate * sm.flow;
     }
     let f = this._sf || s.faders;
-    const at = s._lay && s._lay.audio; if(at && at !== 'lys' && s.audioEnv != null){   // per-layer sound control: only this layer's fader moves with the music
-      const d = s.audioDepth; f = { ...f }; f[at] = Math.min(1, Math.max(0, f[at] * (1 - d) + f[at] * d * s.audioEnv + d * s.audioEnv * .3)); }
+    const la = s._lay && s._lay.audio; const ak = !la ? [] : Array.isArray(la) ? la : [la === 'lys' ? 'master' : la];
+    if(ak.length && s.audioEnv != null){   // per-layer sound: the fader is the ceiling, the music moves it between (1 − depth) and full
+      const d = s.audioDepth; f = { ...f }; for(const k of ak) if(k !== 'master' && k in f) f[k] = f[k] * (1 - d + d * s.audioEnv); }
     gl.uniform1f(u.uSize, f.size); gl.uniform1f(u.uHeat, f.heat); gl.uniform1f(u.uFlow, f.flow);
     gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
     if(u.uGB){ gl.uniform1f(u.uGB, this._gb || 0); gl.uniform1f(u.uFR, this._fr || 0); }

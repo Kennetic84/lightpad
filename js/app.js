@@ -160,9 +160,15 @@ function buildFaders(){
     tr.addEventListener('pointermove', e => { if(!tr.hasPointerCapture(e.pointerId)) return; const h = tr.getBoundingClientRect().height;
       S.faders[k] = clamp(v0 + (y0 - e.clientY) / h); updateFader(k); save(); });
     tr.addEventListener('keydown', e => { const d = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05 }[e.key]; if(d){ e.preventDefault(); S.faders[k] = clamp(S.faders[k] + d); updateFader(k); save(); } });
+    // sound on a fader: tap its name (or right-click the fader) → the music drives it on the selected layer, the fader sets how high it may go
+    const toggleAud = e => { e.preventDefault(); if(k === 'trails') return toast('Trails kan ikke styres af lyd'); const L = S.layers[S.sel]; if(!L || !L.fx) return toast('Vælg et lag først');
+      const ks = audKeys(L); L.audio = ks.includes(k) ? ks.filter(x => x !== k) : [...ks, k]; if(!L.audio.length) delete L.audio;
+      if(L.audio && !audio.ok) toast('Start mikrofonen under Input → Tempo-kilde'); updateFaderLabels(); save(); };
+    el.querySelector('label').addEventListener('click', toggleAud); el.addEventListener('contextmenu', toggleAud);
     updateFader(k);
   });
 }
+const audKeys = L => !L || !L.audio ? [] : Array.isArray(L.audio) ? L.audio : [L.audio === 'lys' ? 'master' : L.audio];
 function updateFader(k){
   const el = $(`.fader[data-k="${k}"]`); if(!el) return; const v = S.faders[k];
   el.querySelector('.fill').style.height = v * 100 + '%'; el.querySelector('.cap').style.bottom = v * 100 + '%';
@@ -176,11 +182,9 @@ const TWOSHOT = new Set(EFFECTS.filter(e => e.twoshot).map(e => e.id));
 function updateFaderLabels(){
   const fx = EFFECTS.find(e => e.id === (S.layers[S.sel] || {}).fx); const kn = (fx && fx.knobs) || {};
   const off = kn.off || [];   // faders this effect doesn't use are dimmed
-  FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; const unused = off.includes(f.k); el.textContent = unused ? '—' : kn[f.k] || f.n; el.title = unused ? f.n + ' (bruges ikke af denne effekt)' : f.n; el.classList.toggle('custom', !!kn[f.k]); el.closest('.fader').classList.toggle('unused', unused); });
+  FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; const unused = off.includes(f.k); el.textContent = unused ? '—' : kn[f.k] || f.n; el.title = unused ? f.n + ' (bruges ikke af denne effekt)' : f.n; el.classList.toggle('custom', !!kn[f.k]); el.closest('.fader').classList.toggle('unused', unused);
+    const aud = audKeys(S.layers[S.sel]).includes(f.k); el.closest('.fader').classList.toggle('aud', aud); if(aud) el.textContent = '♪ ' + el.textContent; });
 }
-// per-layer sound control: '' = off, 'lys' = the layer's brightness, or one of the faders (named like the effect names it)
-const AUD = ['', 'lys', 'size', 'heat', 'flow', 'speed', 'density'];
-function audName(L){ if(!L.audio) return '♪'; if(L.audio === 'lys') return '♪ LYS'; const fx = EFFECTS.find(e => e.id === L.fx); const n = (fx && fx.knobs && fx.knobs[L.audio]) || (FADERS.find(f => f.k === L.audio) || {}).n || L.audio; return '♪ ' + n.toUpperCase(); }
 const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
 const BLENDS = ['add', 'screen', 'max', 'mask'];
 const SRCS = ['all', 'local', 'remote']; const SRC_N = { all: 'BEGGE', local: 'PC', remote: 'IPAD' };
@@ -190,7 +194,7 @@ function renderLayers(){
   $('#layers').innerHTML = S.layers.map((L, i) => !L.fx ? `<div class="slot empty ${i === S.sel ? 'sel' : ''}" data-i="${i}"><button class="sl-name" data-a="sel">${i === S.sel ? 'Vælg en effekt →' : '+ Tomt lag'}<small>${i + 1}</small></button></div>` : `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
     <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Tomt lag'}<small>${i + 1}</small></button>
     <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
-    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button><button data-a="aud" class="aud ${L.audio ? 'on' : ''}" title="Lyd styrer dette lag: tryk for at skifte">${audName(L)}</button>${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Hvem styrer laget: begge, kun PC'en eller kun iPad'en">${SRC_N[L.src || 'all']}</button>` : ''}</div>
+    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Kun mens du rører">HOLD</button>${audKeys(L).length ? '<i class="audmark" title="Lyd styrer fadere på dette lag">♪</i>' : ''}${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Hvem styrer laget: begge, kun PC'en eller kun iPad'en">${SRC_N[L.src || 'all']}</button>` : ''}</div>
   </div>`).join('');
 }
 $('#layers').addEventListener('click', e => {
@@ -200,7 +204,6 @@ $('#layers').addEventListener('click', e => {
   else if(a === 'on') L.on = !L.on;
   else if(a === 'blend') L.blend = BLENDS[(BLENDS.indexOf(L.blend) + 1) % BLENDS.length];
   else if(a === 'hold') L.hold = !L.hold;
-  else if(a === 'aud'){ const i = AUD.indexOf(L.audio || ''); L.audio = AUD[(i + 1) % AUD.length] || undefined; if(L.audio && !audio.ok) toast('Start mikrofonen under Input → Tempo-kilde'); }
   else if(a === 'src') L.src = SRCS[(SRCS.indexOf(L.src || 'all') + 1) % SRCS.length];
   else return;
   renderLayers(); renderFxGrid(); save();
@@ -722,9 +725,8 @@ document.addEventListener('click', e => {
 // ── audio → fader modulation ──
 function renderAudioMod(){
   const el = $('#audioCard'); if(!el) return;
-  el.innerHTML = `<h3>Lyd styrer</h3><p class="note">Mikrofonens lydniveau kan skubbe en fader – fx Size eller Master på bassen.</p>
-    <div class="row">${field('Mål', 'audioMod.target', 'select', { options: [['none', 'Intet'], ['master', 'Master'], ['size', 'Size'], ['heat', 'Heat'], ['flow', 'Flow'], ['speed', 'Speed'], ['density', 'Density']] })}
-    ${field('Dybde', 'audioMod.depth', 'range', { min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
+  el.innerHTML = `<h3>Lyd styrer fadere</h3><p class="note">Tryk på en faders navn (eller højreklik på faderen) for at lade musikken styre den på det valgte lag – der kommer en ♪ på. Faderen sætter, hvor højt lyden må tage den: Master på 50 % = fuld lyd giver 50 %. Tryk igen for at slå fra.</p>
+    <div class="row">${field('Dybde (hvor langt ned den går i stille passager)', 'audioMod.depth', 'range', { min: 0, max: 1, step: .01, fmt: v => Math.round(v * 100) + '%' })}</div>
     <p class="note" style="margin-top:8px">${audio.ok ? 'Mikrofon kører' : 'Start mikrofonen under Tempo-kilde først.'}</p>`;
 }
 
@@ -856,8 +858,7 @@ function drawDmxMon(){
 let audioEnv = 0;
 function modFaders(){
   if(audio.ok){ const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9); }
-  const t = S.audioMod.target; if(t === 'none' || !audio.ok) return S.faders;
-  const f = { ...S.faders }; f[t] = clamp(f[t] * (1 - S.audioMod.depth) + f[t] * S.audioMod.depth * audioEnv + (t === 'master' ? 0 : S.audioMod.depth * audioEnv * .3)); return f;
+  return S.faders;   // sound now works per layer, set on the faders themselves (see buildFaders)
 }
 // per-layer finger source: a layer can follow only this device's fingers or only the tablet's
 const maskBufs = [new Float32Array(40), new Float32Array(40)];
