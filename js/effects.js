@@ -150,8 +150,12 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float r = .04 + uSize * .4
   ${LOOP(`float d = length(p - q); float s = ss(r, r * (.97 - uFlow * .5), d); c += mix(pal(1.), pal(.5), d / r) * s * am;`)}
   return c; }` },
 
-  { id: 'lightning', name: 'Lightning', cat: 'touch', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float t = floor(T * (6. + uSpeed * 20.));
+  { id: 'lightning', name: 'Lightning', cat: 'touch', knobs: { flow: 'Hold' }, src: `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
+  /* Hold: down = crawling, flickering bolts; up = each bolt strikes on the beat, freezes in its shape and fades (Speed = how often) */
+  float slow = (uBeatCount + uBeat) * (uSpeed < .33 ? .5 : uSpeed < .66 ? 1. : 2.); float held = step(.5, uFlow);
+  float t = held > .5 ? floor(slow) : floor(T * (6. + uSpeed * 20.));
+  float env = held > .5 ? exp(-fract(slow) * (1.5 + (1. - uFlow) * 16.)) * (fract(slow) < .06 ? .6 + .6 * step(.5, h11(floor(uTime * 40.))) : 1.) * 1.4 : 1.;
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(uT[i].z < .01) continue;
     vec2 a = tp(i); vec2 b = (i + 1 < uTN && uT[i+1].z > .01) ? tp(i + 1) : vec2(a.x + (h11(t + float(i)) - .5) * .6, 0.);
     vec2 ab = b - a; float L = length(ab); vec2 n = vec2(-ab.y, ab.x) / max(L, 1e-4);
@@ -159,7 +163,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float t = floor(T * (6. + 
     float off = (fbm(vec2(h * 6. * (1. + uDensity * 3.), t)) - .5) * L * .5 * sin(h * PI);
     float d = abs(dot(p - a, n) - off); float w = .004 + uSize * .03;
     float core = w / (d + w); c += (pal(1. - h * .5) * core + pal(1.) * pow(core, 3.)) * uT[i].z * (h < 1. && h > 0. ? 1. : .15);
-  } return c * 2.2; }` },
+  } return c * 2.2 * env; }` },
 
   { id: 'chain', name: 'Chain', cat: 'touch', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = .003 + uSize * .03;
@@ -293,8 +297,9 @@ vec3 fx(vec2 uv){ float N = floor(2. + uDensity * 14.); float pos = fract(uBar) 
   return pal(floor(x) / N) * max(b, tail * .6) * vy * anyTouch(); }` },
 
   { id: 'bounce', name: 'Bounce', cat: 'beat', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float h = abs(sin(uBeat * PI)) * (.2 + uSize * .7);
-  ${LOOP(`vec2 b = vec2(q.x, q.y - .05 + h * .0 + (1. - abs(cos(uBeat * PI))) * (.1 + uSize * .5) - (.1 + uSize * .5) * .5);
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float bt = uBeatCount + uBeat;
+  ${LOOP(`float t0 = floor((bt - ag * uBpm / 60.) * 4. + .5) / 4.; float ph = fract(bt - t0);   /* each finger bounces in its own time, from the ¼ beat you touched on */
+    vec2 b = vec2(q.x, q.y - .05 + (1. - abs(cos(ph * PI))) * (.1 + uSize * .5) - (.1 + uSize * .5) * .5);
     float d = length(p - b); c += pal(1. - d * 3.) * exp(-d * (25. - uDensity * 15.)) * am * 1.5;`)}
   return c; }` },
 
@@ -304,12 +309,19 @@ vec3 fx(vec2 uv){ float ph = fract(uBar * (uDensity > .5 ? 2. : 1.)); vec2 c = t
   float m = mix(step(s, .5), ss(.5, 0., s), uFlow);
   return pal(s) * m * (.4 + uSize * .6) * anyTouch() * 1.4; }` },
 
-  { id: 'steps', name: 'Steps', cat: 'beat', src: `
+  { id: 'steps', name: 'Steps', cat: 'beat', knobs: { density: 'Amount' }, src: `
 vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 4.) * 4.; float st = floor(fract(uBar) * N); float col = floor(uv.x * N);
   float on = step(abs(col - st), .5) + step(h21(vec2(col, uBeatCount)), uFlow * .4);
   float f = fract(uv.x * N); float bar = ss(0., .04, f) * ss(1., .96, f);
   vec3 n = nearest(asp(uv)); float k = mix(1., .4 + .6 * kick(2.), uSize);
   return pal(col / N) * min(on, 1.) * bar * k * (.6 + .4 * exp(-n.x * 2.)) * anyTouch() * 1.3; }` },
+
+  { id: 'strobe_hard', name: 'Strobe (hard)', cat: 'beat', flash: true, knobs: { speed: 'Frequency', size: 'High', density: 'Mid', off: ['heat', 'flow'] },
+    steps: { speed: Array.from({ length: 25 }, (_, i) => [(i + .5) / 24, (i + 1) + ' Hz']) }, src: `
+vec3 fx(vec2 uv){ float hz = 1. + floor(uSpeed * 24. + .5);         /* not limited: 1–25 Hz */
+  float cyc = floor(uTime * hz);                                     /* alternates High / Mid; a colour turned down = black in its turn */
+  vec3 col = mod(cyc, 2.) < 1. ? uHigh * uSize * 2. : uMid * uDensity * 2.;
+  return col * anyTouch(); }` },
 
   { id: 'strobe', name: 'Strobe (safe)', cat: 'beat', flash: true, src: `
 vec3 fx(vec2 uv){ float div = uDensity > .66 ? 4. : uDensity > .33 ? 2. : 1.; div = max(1., min(div, floor(600. / max(uBpm, 1.)))); /* never faster than 10 Hz */ float ph = fract(uBeat * div);
@@ -324,9 +336,10 @@ vec3 fx(vec2 uv){ float N = floor(6. + uDensity * 26.); float col = floor(uv.x *
   return pal(uv.y / max(lvl, .01)) * step(uv.y, lvl) * gap * mix(1., cell, uFlow) * anyTouch() * 1.2; }` },
 
   { id: 'ping', name: 'Ping-pong', cat: 'beat', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); float b = fract(uBar * .5) * 2.; float x = b < 1. ? b : 2. - b; vec2 c = tcenter();
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float bt = uBeatCount + uBeat;
   float r = .02 + uSize * .2; vec3 col = vec3(0);
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; float y = uT[i].y;   // one ball per finger, on its own height
+    float t0 = floor((bt - uT[i].w * uBpm / 60.) * 4. + .5) / 4.; float b = fract((bt - t0) / 8. + uT[i].x * .5) * 2.; float x = b < 1. ? b : 2. - b;   /* starts from where and when you touched */
     float d = length(p - vec2(x * A, y)); col += (pal(x) * exp(-d * d / (r * r)) + pal(.2) * exp(-abs(p.y - y) * 40.) * .3 * uFlow) * am; }
   return col * 1.5; }` },
 
@@ -476,9 +489,11 @@ vec3 fx(vec2 uv){ float N = uDensity > .5 ? 3. : 2.; vec2 g = floor(uv * N); flo
   vec2 f = fract(uv * N); float edge = ss(0., .02, f.x) * ss(0., .02, f.y);
   return pal(id / cells) * on * edge * anyTouch() * 1.3; }` },
 
-  { id: 'breathe', name: 'Breathe', cat: 'beat', src: `
+  { id: 'breathe', name: 'Breathe', cat: 'beat', knobs: { size: 'Size', flow: 'Strength', density: 'Rate' }, src: `
 vec3 fx(vec2 uv){ float ph = .5 - .5 * cos(uBar * TAU * (uDensity > .5 ? 2. : 1.)); vec3 n = nearest(asp(uv));
-  float sp = mix(1., exp(-n.x * (4. - uSize * 3.5)), uFlow); return mix(pal(.1), pal(.9), ph) * (.25 + .75 * ph) * sp * anyTouch(); }` },
+  float sp = exp(-n.x * mix(14., .3, uSize));                        /* Size: small glow around the fingers … the whole picture */
+  float lvl = mix(1., .25 + .75 * ph, uFlow);                          /* Strength: how deep it breathes */
+  return mix(pal(.1), pal(.9), ph) * lvl * sp * anyTouch(); }` },
 
   { id: 'glitch', name: 'Glitch', cat: 'pixel', src: `
 vec3 fx(vec2 uv){ float N = 8. + uDensity * 60.; float row = floor(uv.y * N); float t = floor(T * (4. + uSpeed * 12.)) + uBeatCount;

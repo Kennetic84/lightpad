@@ -52,13 +52,14 @@ Touch screen on another computer/tablet? Open `http://<pc-ip>:8090` on it – th
 - **Loop:** press *Loop*, play for 1–16 beats (tap the length to change it), and the movement plays back in time while you play on top. Press again to stop.
 - **Scenes:** the buttons get a small picture of the scene. 8 ready-made scenes are included. Press *Save* and then a number. Press a number to recall (keys `1`–`8`). Each layer keeps its own faders; Master is never touched by scenes.
 - With Latch on and nothing lit, picking a new effect starts it right away from the middle.
+- **Every effect remembers its own faders** from last time you used it. **↺** (top right of the faders) resets the selected effect to its defaults.
 
 ## Effects
 
 ![All effects](docs/effects.jpg)
 
 - **Touch:** Glow, Rings, Beams, Horizon, Cross, Spot, Lightning, Chain, Polygon, Orbit, Starburst, Spiral, Tunnel, Magnet, Smoke, Fire, Aurora, Cells, Touch plasma, Comet, Ripple, Lasers, Beam fan, Halo, Warp grid
-- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (max 4 flashes per beat), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe, Square/Triangle/Hexagon/Diamond/Star ripple and Shape mix (shapes growing out of your fingers – Spacing, Turn, Growth, Count)
+- **Beat:** Shockwave, Kick, Pulse, Chase, Bounce, Wipe, Steps, Strobe (safe: max 10 Hz), Strobe (hard: 1–25 Hz, alternates High/Mid – turn one down to strobe against black), EQ bars, Ping-pong, Radar sweep, Quad flash, Breathe, Square/Triangle/Hexagon/Diamond/Star ripple and Shape mix (shapes growing out of your fingers – Spacing, Turn, Growth, Count)
 - **Pixel:** Sparkle, Rain (up to ~165 columns; Flow = rain only around each finger), Blocks, Checker, Scanner, Noise grid, Starfield, Pixel walk, Halftone, Glitch, Mosaic
 - **Wash:** Gradient, Waves, Liquid, Kaleido plasma, Clouds, Prism, Solid, Split, Caustics, Moiré, Sunrise
 - **Image:** Text (scrolling text – tap the effect again to type), Image/video (logo, photo or video loop – Heat goes from original colours to the palette, Size zooms, Density tiles), Image spot (the image seen through your fingers). Tap the effect again to change file.

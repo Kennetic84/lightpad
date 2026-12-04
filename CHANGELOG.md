@@ -48,3 +48,8 @@
 - Turning Latch off also stops Auto and clears its points.
 - Shockwave: Speed is now **Rate** (a wave every 8 / 4 / 2 / 1 beat, default every 2), and each finger keeps its own timing – its wave snaps to the nearest ⅛ of the Rate from when you touched. Kick gets the same (Rate 4 beats … ¼ beat).
 - Stepped faders show their beat value instead of 0–100 (Rate, Growth).
+- Every effect remembers its own faders from last time; ↺ (top right of the faders) resets the selected effect to its defaults.
+- Lightning: new **Hold** fader – up = each bolt strikes on the beat, freezes and fades (Speed = how often); down = crawling bolts as before.
+- New **Strobe (hard)**: no safety limit, 1–25 Hz (**Frequency**), alternates High and Mid colour; turn one colour down to strobe the other against black.
+- Bounce and Ping-pong: every finger starts in its own time from when you touched.
+- Breathe: Size (glow around the fingers ↔ whole picture), Strength (how deep it breathes), Rate. Steps: Density is now Amount.

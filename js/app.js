@@ -39,7 +39,7 @@ const DEFAULT = () => ({
   sel: 0,
   faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
   mirror: 0, latch: false, blockView: false, markers: true,
-  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [],
+  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [], fxMem: {},
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
@@ -167,6 +167,9 @@ function buildFaders(){
     const fa = el.querySelector('button.fa'); if(fa) fa.addEventListener('click', toggleAud);
     updateFader(k);
   });
+  // ↺ puts the selected layer's effect back to its default faders
+  $('#faders').insertAdjacentHTML('beforeend', '<button class="freset" id="fReset" title="Reset this effect\'s faders to default">↺</button>');
+  $('#fReset').addEventListener('click', () => { const L = S.layers[S.sel]; if(!L || !L.fx) return; const d = FDEF(); PER.forEach(k => { S.faders[k] = d[k]; updateFader(k); }); toast('Faders reset'); save(); });
 }
 // while sound drives a fader, a thin line inside it shows where the music has it right now
 function showAudLevels(){ const ks = audKeys(S.layers[S.sel]); const on = ks.length && audio.ok;
@@ -246,6 +249,9 @@ $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx');
   if(fx.media && (!mediaLoaded || L.fx === fx.id)) $('#mediaFile').click();
   if(fx.textfx && L.fx === fx.id) openTextSheet();
   if(!L.fx) L.on = true;
+  // each effect remembers its own faders from last time (or starts at the defaults)
+  if(L.fx && L.f) S.fxMem[L.fx] = { ...L.f };
+  if(L.fx !== fx.id){ L.f = { ...(S.fxMem[fx.id] || FDEF()) }; selShown = null; }
   L.fx = fx.id; L.hold = !!fx.flash;
   // with Latch on and nothing lit, a new effect starts right away from the middle instead of waiting for a touch
   if(S.latch && !SELFRUN.has(fx.id) && !touches.slots.some(s => s.down || s.latched)){ touches.inject(0, .5, .5, true); Object.assign(touches.slots[0], { latched: true, anchor: [.5, .5] }); }
@@ -906,13 +912,14 @@ function frame(now){
 }
 // every layer keeps its own Size/Heat/Flow/Speed/Density: the faders show and edit the selected layer only (Master and Trails stay shared)
 const PER = ['size', 'heat', 'flow', 'speed', 'density'];
+const FDEF = () => Object.fromEntries(PER.map(k => [k, FADERS.find(f => f.k === k).d]));
 let selShown = null;
 function syncLayerFaders(){
   if(OUTPUT_ONLY) return;   // the output view just renders what it is sent
   S.layers.forEach(L => { if(L.fx && !L.f) L.f = Object.fromEntries(PER.map(k => [k, S.faders[k]])); });   // old layers/scenes start from the current faders
   const L = S.layers[S.sel];
   if(L !== selShown){ selShown = L; if(L && L.f){ PER.forEach(k => { S.faders[k] = L.f[k]; updateFader(k); }); } return; }
-  if(L && L.f) PER.forEach(k => { L.f[k] = S.faders[k]; });   // whatever moved the fader (touch, MIDI, keys) edits the selected layer
+  if(L && L.f){ PER.forEach(k => { L.f[k] = S.faders[k]; }); if(L.fx) S.fxMem[L.fx] = { ...L.f }; }   // whatever moved the fader (touch, MIDI, keys) edits the selected layer, and the effect remembers it
 }
 function step(now){
   if(now - last < 4) return;
