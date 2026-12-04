@@ -107,6 +107,12 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float s = owlS(); vec3 c = vec3(0);
     c += look(p, tp(i), s * .7, float(i) + 1., uT[i].w) * am; }
   return c; }`;
 
+// Dark techno: mostly black, white light (Heat tints it towards the palette), hard on the kick
+const DK = TK + `
+vec3 ink(){ return mix(vec3(1.), pal(1.), uHeat); }
+float fog(vec2 p){ return fbm(p * 2.5 + vec2(T * .05, -T * .03)); }
+`;
+
 // Two-shot: one look while you hold, another that fires when you let go
 const TS = `
 bool tsActive(int i){ return (uR[i].x < 0. && uT[i].z > .01) || (uR[i].x >= 0. && uR[i].x < 1.8); }
@@ -695,6 +701,56 @@ vec3 fx(vec2 uv){ float N = 10. + floor(uDensity * 50.); vec2 p = asp(uv) * N; v
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; float dd = length(cp - tp(i)); v = max(v, exp(-dd * dd * 40.) * am * 1.3); }
   float r = length(p - g); float rad = min(v, 1.3) * (.25 + uSize * .45);
   return pal(min(v, 1.)) * ss(rad, rad - .08, r) * 1.4; }` },
+
+  // ── dark techno ──
+  { id: 'd_beam', name: 'Dark beam', cat: 'techno', selfrun: true, knobs: { size: 'Width', flow: 'Sweep', density: 'Beams' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float M = 1. + floor(uDensity * 3.); float w = .004 + uSize * .05; vec3 c = vec3(0);
+  float k = kick(5.);                                                    /* slow sweep through the dark, hard hit on the kick */
+  for(int i = 0; i < 4; i++){ if(float(i) >= M) break; float fi = float(i);
+    float x = (.5 + .5 * sin(F1 * .15 + fi * 2.4)) * A; float d = abs(p.x - x);
+    c += ink() * (exp(-d / w) * (.25 + 1.3 * k) + exp(-d / (w * 8.)) * .08 * fog(p)); }
+  ${LOOP(`float d = abs(p.x - q.x); c += ink() * (exp(-d / w) * (.5 + k) + exp(-d / (w * 6.)) * .12) * am;`)}   /* your finger holds a beam where it is */
+  return c * (1. - anyTouch() * .4 * step(.5, M)); }` },
+
+  { id: 'd_pulse', name: 'Pulse in the dark', cat: 'techno', selfrun: true, knobs: { size: 'Flash length', density: 'Every' }, steps: { density: [[.33, '4 beats'], [.66, '2 beats'], [1.01, '1 beat']] }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float bt = uBeatCount + uBeat; float P = uDensity < .33 ? 4. : uDensity < .66 ? 2. : 1.;
+  float ph = fract(bt / P) * P; float fl = exp(-ph * (30. - uSize * 26.)) * uPulse;   /* black, then one short hard white hit */
+  float vig = .03 * exp(-length(p - vec2(A * .5, .5)) * 2.);
+  vec3 c = ink() * (fl * (1. - anyTouch() * .7) + vig);
+  ${LOOP(`float t0 = floor((bt - ag * uBpm / 60.) * 2. + .5) / 2.; float pf = fract((bt - t0) / P) * P; float f2 = exp(-pf * (30. - uSize * 26.)) * uPulse;
+    c += ink() * f2 * exp(-length(p - q) * 2.5) * 1.4 * am;`)}    /* each finger: its own hit, around where you touch */
+  return c; }` },
+
+  { id: 'd_static', name: 'Static', cat: 'techno', selfrun: true, knobs: { size: 'Grain', flow: 'Scanlines', density: 'Amount' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float t = floor(uTime * 24.);
+  float g = h21(floor(uv * uRes / (1. + uSize * 5.)) + t * 13.7);                 /* film grain at 24 fps */
+  float lines = mix(1., .55 + .45 * step(.5, fract(uv.y * uRes.y / 3.)), uFlow);
+  float roll = exp(-abs(fract(uv.y + uTime * .07) - .5) * 30.) * .6;               /* a slow rolling bar, like an old CCTV feed */
+  float tear = step(.985, h11(floor(uv.y * 40.) + t)) * kick(3.);
+  float v = step(1. - uDensity * .3, g) * (.25 + .75 * kick(4.)) + roll * g + tear;
+  ${LOOP(`v += exp(-length(p - q) * 6.) * g * 1.5 * am;`)}
+  return ink() * v * lines * .8; }` },
+
+  { id: 'd_blocks', name: 'Industrial', cat: 'techno', selfrun: true, knobs: { size: 'Gap', density: 'Rows' }, src: DK + `
+vec3 fx(vec2 uv){ float N = 2. + floor(uDensity * 10.); float r = floor(uv.y * N); float f = fract(uv.y * N); float bt = uBeatCount + uBeat;
+  float on = step(.62, h21(vec2(r, uBeatCount)));                                  /* a few heavy rows slam in on each beat */
+  float slide = ss(0., .12, uBeat);                                                /* pushed in from the side */
+  float side = h11(r + uBeatCount * 7.) < .5 ? uv.x : 1. - uv.x;
+  float body = step(side, slide) * on;
+  float gap = .04 + uSize * .3; float edge = step(gap * .5, f) * step(f, 1. - gap * .5);
+  ${LOOP(`if(floor(uT[i].y * N) == r) body = max(body, am);`)}                     /* the row under your finger stays lit */
+  return ink() * body * edge * (.35 + .65 * kick(3.)) * 1.1; }` },
+
+  { id: 'd_cones', name: 'Smoke beams', cat: 'techno', selfrun: true, knobs: { size: 'Width', flow: 'Swing', density: 'Cones' }, src: DK + `
+vec3 cone(vec2 p, vec2 src, vec2 dir, float w){ vec2 d = p - src; float along = dot(d, dir); if(along <= 0.) return vec3(0);
+  float across = abs(d.x * dir.y - d.y * dir.x); float spread = w + along * (.05 + uSize * .25);
+  return ink() * exp(-across * across / (spread * spread)) * exp(-along * .6) * (.35 + .9 * fog(p)); }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 1. + floor(uDensity * 5.);
+  for(int i = 0; i < 6; i++){ if(float(i) >= M) break; float fi = float(i);       /* slow cones from the rig through haze */
+    vec2 src = vec2((fi + .5) / M * A, 1.05); float a = sin(F1 * .12 + fi * 1.9) * (.2 + uFlow * .6);
+    c += cone(p, src, normalize(vec2(sin(a), -cos(a))), .01) * (.5 + .5 * kick(2.)) * (1. - anyTouch() * .6); }
+  ${LOOP(`vec2 src = vec2(q.x, 1.05); c += cone(p, src, normalize(q - src + vec2(0., -.001)), .012) * 1.2 * am;`)}   /* a cone points at your finger */
+  return c * .9; }` },
 
   // ───────────── LASER (thin scanner-style lines on black; runs by itself, fingers take over) ─────────────
   { id: 'l_sweep', name: 'Scanner Sweep', cat: 'laser', selfrun: true, knobs: { size: 'Thickness', flow: 'Angle', density: 'Lines' }, src: LZ + `
