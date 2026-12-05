@@ -340,3 +340,9 @@ body.preview .stage{box-shadow:0 0 0 3px #f5b400}
 .brand .ver{font:600 11px/1 var(--cond);color:var(--dim);margin-left:4px}
 
 a.tbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+
+#cfxIn{width:100%;margin:10px 0 4px;background:#0f1114;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px;user-select:text;-webkit-user-select:text}
+#cfxErr{white-space:pre-wrap;font:12px/1.4 ui-monospace,Consolas,monospace;color:#ff7b7b;margin:0 0 8px;max-height:140px;overflow:auto}
+.cfx{justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+.cfx .bad{color:#ff7b7b;font-style:normal}
+.fx.addfx{border:1px dashed var(--line2);background:transparent;color:var(--acc2)}

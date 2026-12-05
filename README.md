@@ -74,7 +74,9 @@ Touch screen on another computer/tablet? Open `http://<pc-ip>:8090` on it – th
 - **Shapes:** one shape per finger (3–8 corners) turning and pulsing on the beat.
 - **Sim:** Fluid (real fluid simulation), Particles (65,000 GPU particles)
 
-New effect: add an object in `js/effects.js` with a GLSL function `vec3 fx(vec2 uv)`. Helpers: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `nearX/nearY`, `tcenter()`, `kick(k)`, `gPh()/gKick(k)` (Growth clock), `noise`, `fbm`, `T` (time), `FT`/`F1` (integrated Flow), `A` (aspect).
+**Your own effects (no coding):** Custom tab → **+ New effect** → *Copy prompt for Claude*, describe the effect, paste Claude's JSON answer back and press *Add effect*. Saved in the browser; share them as .json files (*Load file…*). The prompt is in `docs/make-an-effect-prompt.txt`.
+
+New built-in effect: add an object in `js/effects.js` with a GLSL function `vec3 fx(vec2 uv)`. Helpers: `pal(t)`, `tp(i)`, `tamt(i)`, `nearest(p)`, `nearX/nearY`, `tcenter()`, `kick(k)`, `gPh()/gKick(k)` (Growth clock), `noise`, `fbm`, `T` (time), `FT`/`F1` (integrated Flow), `A` (aspect).
 
 ## Sound
 

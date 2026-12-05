@@ -1060,6 +1060,7 @@ export const CATS = [
   { id: 'laser', name: 'Laser' },
   { id: 'owl', name: 'Odeology' },
   { id: 'grid', name: 'Grid' },
+  { id: 'custom', name: 'Custom' },
   { id: 'twoshot', name: 'Two-shot' },
   { id: 'sim', name: 'Sim' },
 ];
@@ -1081,5 +1082,25 @@ export const NOWRAP = new Set(EFFECTS.filter(e => JOINS.test((e.src || '').repla
 
 // Growth faders step through fixed beat rates – show those instead of 0–100
 EFFECTS.forEach(e => { if(e.knobs && e.knobs.speed === 'Growth' && !(e.steps && e.steps.speed)) e.steps = { ...(e.steps || {}), speed: [[.125, '4 beats'], [.375, '2 beats'], [.625, '1 beat'], [.875, '½ beat'], [1.01, '¼ beat']] }; });
+
+// ── custom effects: packages made with Claude (or by hand), pasted or loaded in the app ──
+// every helper from the banks is available to them
+export const CUSTOM_HDR = DK + LZ.slice(TK.length);
+export function parsePackage(text){
+  let t = String(text || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '').trim();
+  if(/^\s*\{/.test(t) || t.includes('"glsl"')){ const a = t.indexOf('{'), b = t.lastIndexOf('}'); const o = JSON.parse(t.slice(a, b + 1));
+    if(!o.glsl || !/vec3\s+fx\s*\(/.test(o.glsl)) throw new Error('The package has no  vec3 fx(vec2 uv)  in "glsl"');
+    return { name: String(o.name || 'Custom').slice(0, 28), selfrun: !!o.selfrun, knobs: o.knobs && typeof o.knobs === 'object' ? o.knobs : {}, glsl: String(o.glsl) }; }
+  if(/vec3\s+fx\s*\(/.test(t)) return { name: 'Custom', selfrun: true, knobs: {}, glsl: t };   // plain GLSL also works
+  throw new Error('That doesn\'t look like a Lightpad effect package');
+}
+export function addCustomEffect(def){
+  const id = 'u_' + (def.id || (def.name || 'fx').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20) + '_' + Math.random().toString(36).slice(2, 6));
+  const kn = {}; for(const k of ['size', 'heat', 'flow', 'speed', 'density']) if(def.knobs && typeof def.knobs[k] === 'string') kn[k] = def.knobs[k].slice(0, 14);
+  const e = { id, name: def.name, cat: 'custom', selfrun: !!def.selfrun, knobs: kn, custom: true, src: CUSTOM_HDR + '\n' + def.glsl };
+  const i = EFFECTS.findIndex(x => x.id === id); if(i >= 0) EFFECTS[i] = e; else EFFECTS.push(e);
+  return e;
+}
+export function removeCustomEffect(id){ const i = EFFECTS.findIndex(x => x.id === id && x.custom); if(i >= 0) EFFECTS.splice(i, 1); }
 
 export function allEffects(){ return [...EFFECTS, ...SIMS]; }

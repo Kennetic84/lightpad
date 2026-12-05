@@ -1,6 +1,6 @@
 // Lightpad — app state, UI and main loop.
 import { Engine } from './engine.js';
-import { EFFECTS, SIMS, CATS, allEffects } from './effects.js';
+import { EFFECTS, SIMS, CATS, allEffects, parsePackage, addCustomEffect, removeCustomEffect } from './effects.js';
 import { PALETTES, hexToRgb, rgbToHex, rgbToHsv, hsvToRgb, mixPal } from './palettes.js';
 import { Tempo, AudioBeat } from './tempo.js';
 import { Touches } from './touch.js';
@@ -39,7 +39,7 @@ const DEFAULT = () => ({
   sel: 0,
   faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
   mirror: 0, latch: false, blockView: false, markers: true,
-  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [], fxMem: {},
+  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [], fxMem: {}, customFx: [],
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
@@ -184,6 +184,8 @@ function updateFader(k){
 }
 
 // ───────────────────────── layers ─────────────────────────
+// your own effects (made with Claude) are added to the library before anything compiles
+(S.customFx || []).forEach(d => { try { addCustomEffect(d); } catch(_){} });
 const SELFRUN = new Set(EFFECTS.filter(e => e.selfrun).map(e => e.id));
 const TWOSHOT = new Set(EFFECTS.filter(e => e.twoshot).map(e => e.id));
 // faders take the selected layer's own names where the effect defines them (fx Techno: "Dybde" instead of Density)
@@ -237,13 +239,15 @@ let fxGridKey = '';
 function renderFxGrid(){
   const cur = S.layers[S.sel].fx;
   // rebuilding 60+ thumbnail buttons is heavy: only do it when the list or the pictures changed, otherwise just move the highlight
-  const key = S.cat + '|' + (thumbs._pal || '') + '|' + Object.keys(thumbs).length + '|' + Object.keys(E.errors).length;
+  const key = S.cat + '|' + allEffects().length + '|' + (thumbs._pal || '') + '|' + Object.keys(thumbs).length + '|' + Object.keys(E.errors).length;
   if(key === fxGridKey){ $$('#fxgrid .fx').forEach(b => b.classList.toggle('on', b.dataset.id === cur)); return; }
   fxGridKey = key;
   const list = allEffects().filter(e => S.cat === 'all' || e.cat === S.cat);
-  $('#fxgrid').innerHTML = list.map(e => `<button class="fx ${e.id === cur ? 'on' : ''} ${E.errors[e.id] ? 'err' : ''} ${thumbs[e.id] ? 'th' : ''}" data-id="${e.id}" data-cat="${e.cat}" style="${thumbs[e.id] ? `background-image:url(${thumbs[e.id]})` : ''}"><span>${esc(e.name)}</span>${e.flash ? '<em>HOLD</em>' : ''}</button>`).join('');
+  const addTile = S.cat === 'custom' ? '<button class="fx addfx" id="addFx" title="Make or load your own effect"><span>+ New effect</span></button>' : '';
+  $('#fxgrid').innerHTML = list.map(e => `<button class="fx ${e.id === cur ? 'on' : ''} ${E.errors[e.id] ? 'err' : ''} ${thumbs[e.id] ? 'th' : ''}" data-id="${e.id}" data-cat="${e.cat}" style="${thumbs[e.id] ? `background-image:url(${thumbs[e.id]})` : ''}"><span>${esc(e.name)}</span>${e.flash ? '<em>HOLD</em>' : ''}</button>`).join('') + addTile;
 }
 $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx'); if(!b) return;
+  if(b.id === 'addFx'){ openCustomSheet(); return; }
   const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === b.dataset.id);
   // media effects: pick a file the first time, or when you tap the effect that is already on the layer
   if(fx.media && (!mediaLoaded || L.fx === fx.id)) $('#mediaFile').click();
@@ -288,6 +292,33 @@ function openTextSheet(){ $('#textIn').value = S.text; $('#textSheet').hidden = 
 $('#textForm').addEventListener('submit', e => { e.preventDefault(); S.text = $('#textIn').value.trim() || ' '; applyText(); save(); $('#textSheet').hidden = true; });
 $('#textCancel').addEventListener('click', () => $('#textSheet').hidden = true);
 $('#textSheet').addEventListener('click', e => { if(e.target.id === 'textSheet') $('#textSheet').hidden = true; });
+
+// ── your own effects: paste or load a package made with Claude ──
+function renderCustomList(){
+  $('#cfxList').innerHTML = S.customFx.length ? S.customFx.map(d => `<div class="row cfx"><span>${esc(d.name)}${E.errors['u_' + d.id] ? ' <em class="bad">– error</em>' : ''}</span><button class="btn" data-del="${esc(d.id)}">Remove</button></div>`).join('') : '<p class="note">No effects of your own yet.</p>';
+}
+function openCustomSheet(){ $('#cfxErr').textContent = ''; $('#cfxIn').value = ''; renderCustomList(); $('#customSheet').hidden = false; }
+async function promptText(){ try { const r = await fetch('docs/make-an-effect-prompt.txt', { cache: 'no-cache' }); if(r.ok) return await r.text(); } catch(_){}
+  return 'You are writing a new visual effect for LIGHTPAD (GLSL ES 3.0). Reply with only JSON: {"lightpad":1,"name":"…","selfrun":true,"knobs":{"size":"…"},"glsl":"vec3 fx(vec2 uv){ … }"}. The effect I want: '; }
+$('#cfxPrompt').addEventListener('click', async () => { const t = await promptText();
+  try { await navigator.clipboard.writeText(t); toast('Copied – paste it into Claude and describe your effect'); }
+  catch(_){ $('#cfxIn').value = t; $('#cfxIn').select(); toast('Selected – copy with Ctrl+C'); } });
+$('#cfxFileBtn').addEventListener('click', () => $('#cfxFile').click());
+$('#cfxFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if(f) $('#cfxIn').value = await f.text(); e.target.value = ''; });
+$('#cfxAdd').addEventListener('click', () => {
+  let def; try { def = parsePackage($('#cfxIn').value); } catch(err){ $('#cfxErr').textContent = err.message; return; }
+  def.id = (def.name || 'fx').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20) + '_' + Date.now().toString(36).slice(-4);
+  const fx = addCustomEffect(def); E.programs.delete(fx.id); delete E.errors[fx.id]; E.effectProgram(fx.id);
+  if(E.errors[fx.id]){ removeCustomEffect(fx.id); E.programs.delete(fx.id);
+    $('#cfxErr').textContent = 'The shader didn\'t compile – paste this back to Claude:\n' + E.errors[fx.id].slice(0, 600); delete E.errors[fx.id]; return; }
+  S.customFx.push(def); if(fx.selfrun) SELFRUN.add(fx.id);
+  const L = S.layers[S.sel]; L.fx = fx.id; L.on = true; L.f = { ...FDEF() };   // straight onto the selected layer
+  S.cat = 'custom'; renderCats(); renderLayers(); renderFxGrid(); save(); $('#customSheet').hidden = true; toast(`"${def.name}" added`); });
+$('#cfxList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if(!b) return; const id = b.dataset.del;
+  S.customFx = S.customFx.filter(d => d.id !== id); removeCustomEffect('u_' + id); S.layers.forEach(L => { if(L.fx === 'u_' + id) L.fx = null; });
+  renderCustomList(); renderLayers(); renderFxGrid(); save(); });
+$('#cfxClose').addEventListener('click', () => $('#customSheet').hidden = true);
+$('#customSheet').addEventListener('click', e => { if(e.target.id === 'customSheet') $('#customSheet').hidden = true; });
 
 const thumbs = {};
 function makeThumbs(){

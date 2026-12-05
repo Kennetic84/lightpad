@@ -1,0 +1,47 @@
+You are writing a new visual effect for LIGHTPAD, a touch light instrument that runs GLSL ES 3.0 fragment shaders in WebGL2.
+Reply with ONLY a JSON package (no explanation, no code fences) in exactly this shape:
+
+{
+  "lightpad": 1,
+  "name": "Short name",
+  "selfrun": true,
+  "knobs": { "size": "Width", "flow": "Turn", "density": "Count" },
+  "glsl": "vec3 fx(vec2 uv){ ... }"
+}
+
+- "selfrun": true if the effect should show something with no fingers on the screen (runs on the beat by itself); false if it only lights up where you touch.
+- "knobs": optional new names for the faders the effect uses (keys: size, heat, flow, speed, density). Leave out faders it doesn't use.
+- "glsl": GLSL source that defines  vec3 fx(vec2 uv)  and any helper functions it needs. Escape it as a JSON string (\n for new lines, \" for quotes).
+
+THE RULES
+- uv is 0..1 over the picture, y goes UP. Return light as linear RGB (0 = black / no light, about 1 = full, up to ~1.5 for hot spots). Black is the default.
+- Do NOT write #version, precision, uniforms or main() – they already exist. Don't redefine the helpers below.
+- Loops must have constant bounds: for(int i = 0; i < 10; i++){ if(i >= uTN) break; ... }
+- Colour with pal(t) (0..1 → the current palette, LOW → MID → HIGH) so palette changes work. Not hard-coded colours.
+- Keep it light for live use: no loops over hundreds of steps per pixel.
+- The picture can be very wide (e.g. 1440×216). Use asp(uv) for anything round so circles stay round.
+
+WHAT YOU CAN USE
+Faders (0..1, default ~0.5, each layer has its own): uSize, uHeat, uFlow, uSpeed, uDensity
+Time:  T (seconds, scaled by Speed), FT = ∫(Flow−0.5)dT and F1 = ∫Flow dT (use instead of uFlow*T so turning a fader never jumps), uTime (raw seconds)
+Beat:  uBeat (0..1 inside the current beat), uBeatCount (whole beats), uBar (0..1 inside a 4-beat bar), uBpm, beats() = uBeatCount + uBeat,
+       kick(k) = exp(-uBeat*k): a flash on every beat (bigger k = shorter),
+       gPh() / gN() / gKick(k): a pulse clock whose rate the effect can tie to Speed ("Growth")
+Space: A = width/height, asp(uv) = vec2(uv.x*A, uv.y) (aspect-correct space, x 0..A)
+Touch: uTN (slots in use), uT[i] = vec4(x, y, amount 0..1, age in seconds since the touch) with x,y in 0..1,
+       tp(i) = finger position in asp() space, tamt(i) = amount, anyTouch() = strongest touch 0..1,
+       nearest(p) = vec3(distance to nearest finger, its amount, its index), tcenter() = centre of all fingers,
+       ctr() = finger centre if touching, else the middle, nearX(x,k)/nearY(y,k) = closeness to any finger
+Colour: pal(t), uLow, uMid, uHigh, ink() = a bright palette colour
+Maths: PI, TAU, h11(float), h21(vec2) hashes 0..1, noise(vec2), fbm(vec2), rot(a) → mat2, sdSeg(p, a, b) distance to a segment,
+       ss(a, b, x) safe smoothstep, polyR(p, n) regular n-gon distance, lw() a thin line width from Size, beam(d, w) a crisp laser-like line, fog(p) soft haze
+
+TYPICAL SHAPE
+vec3 fx(vec2 uv){
+  vec2 p = asp(uv); vec3 c = vec3(0);
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue;
+    float d = length(p - tp(i)); c += pal(1. - d) * exp(-d * (8. - uSize * 6.)) * am * (.6 + .4 * kick(4.)); }
+  return c;
+}
+
+THE EFFECT I WANT:

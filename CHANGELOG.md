@@ -67,3 +67,4 @@
 - Hex pulse: Heat is now **Shape** – hexagons, triangles, squares, circles or diamonds (put it on two layers with different shapes to stack them).
 - Trails/latch: the last faint pixels now fade all the way out instead of sticking.
 - Download page with full setup guide (Node.js, NDI Tools, iPad, updating) – ⬇ in the top bar; START HERE.txt in the zip.
+- 1.4: Custom tab – make your own effects with Claude (copy the prompt, paste the answer back), saved and shareable as .json.
