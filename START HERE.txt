@@ -1,0 +1,12 @@
+LIGHTPAD – START HERE
+
+1. Install Node.js (LTS) from https://nodejs.org/en/download
+2. For NDI video out: install NDI Tools from https://ndi.video/tools/
+   then double-click install-ndi.bat once (needs internet).
+3. Double-click start-lightpad.bat. Keep the black window open – it's the bridge.
+   Allow Node.js through Windows Firewall on private networks the first time.
+4. In Lightpad: Output -> Connect on. Pick Art-Net/sACN and/or Send NDI. Patch your pixels under Patch.
+
+iPad: open http://<the PC's IP>:8090 on the iPad (same network). PC: Remote = Receive touch. iPad: Play from here.
+Updating: download again, copy over the old folder (Replace), keep node_modules.
+Full guide: https://kennetic84.github.io/lightpad/download.html

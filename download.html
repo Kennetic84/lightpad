@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get Lightpad – download and setup</title>
+<style>
+  :root{ --bg:#0b0c0e; --panel:#15181d; --line:#262a31; --ink:#ebe7df; --dim:#8d929b; --acc:#ff6a2a; --acc2:#ffd27a; }
+  *{ box-sizing:border-box }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif }
+  main{ max-width:760px; margin:0 auto; padding:40px 22px 80px }
+  h1{ font-size:34px; margin:0 0 6px; letter-spacing:.5px }
+  h1 span{ color:var(--acc) }
+  h2{ font-size:21px; margin:42px 0 10px; color:var(--acc2) }
+  p.lead{ color:var(--dim); margin:0 0 26px }
+  .btn{ display:inline-block; background:var(--acc); color:#140800; font-weight:700; text-decoration:none; padding:14px 22px; border-radius:10px; margin:6px 10px 6px 0 }
+  .btn.ghost{ background:transparent; color:var(--ink); border:1px solid var(--line) }
+  ol{ padding-left:22px } li{ margin:8px 0 }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0 }
+  code, kbd{ background:#20242b; border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:14px }
+  a{ color:var(--acc2) }
+  .note{ color:var(--dim); font-size:14px }
+  table{ border-collapse:collapse; width:100% } td{ border-bottom:1px solid var(--line); padding:8px 6px; vertical-align:top } td:first-child{ white-space:nowrap; color:var(--acc2) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Get <span>Lightpad</span></h1>
+  <p class="lead">A touch light instrument: play effects with your fingers and send them to LED pixels and fixtures (Art-Net / sACN) or as video over NDI. The website version is for trying it out – download it to run it for real with your desk, your iPad and NDI.</p>
+
+  <a class="btn" href="https://github.com/Kennetic84/lightpad/archive/refs/heads/main.zip">Download the latest Lightpad (.zip)</a>
+  <a class="btn ghost" href="./">Try it in the browser</a>
+  <p class="note">The download link always gives you the newest version.</p>
+
+  <h2>What you need</h2>
+  <div class="card">
+    <table>
+      <tr><td>Node.js</td><td>Runs the small bridge that talks to your lights. Get the <b>LTS</b> version from <a href="https://nodejs.org/en/download">nodejs.org</a> and install it with the default settings.</td></tr>
+      <tr><td>NDI Tools</td><td>Only if you want NDI video out (Resolume, grandMA3, OBS, media servers). Free from <a href="https://ndi.video/tools/">ndi.video/tools</a> – it includes the NDI Runtime Lightpad needs.</td></tr>
+      <tr><td>A browser</td><td>Chrome or Edge recommended.</td></tr>
+    </table>
+  </div>
+
+  <h2>Set it up (Windows)</h2>
+  <ol>
+    <li>Install <b>Node.js</b> (and <b>NDI Tools</b> if you want NDI).</li>
+    <li>Download the zip above and unpack it somewhere you'll find it again, e.g. <code>Documents\Lightpad</code>.</li>
+    <li><b>NDI only:</b> double-click <code>install-ndi.bat</code> once and wait until it says the NDI module is installed. Needs internet.</li>
+    <li>Double-click <code>start-lightpad.bat</code>. A black window opens (that's the bridge – keep it open) and the browser opens Lightpad.</li>
+    <li>The first time, Windows Firewall asks about Node.js – allow it on <b>private</b> networks, otherwise Art-Net/sACN/NDI can't get out.</li>
+    <li>In Lightpad go to <b>Output</b> → turn on <b>Connect</b>. Pick Art-Net or sACN and where to send it, and/or turn on <b>Send NDI</b>.</li>
+    <li>Go to <b>Patch</b> to set universes and addresses for your LED pixels and fixtures.</li>
+  </ol>
+  <p class="note">macOS / Linux: run <code>./start-lightpad.sh</code> in a terminal instead of the .bat files, and <code>npm install grandi</code> in the folder for NDI.</p>
+
+  <h2>Play from an iPad</h2>
+  <ol>
+    <li>PC and iPad on the same network. Start Lightpad on the PC as above.</li>
+    <li>On the PC: <b>Output</b> → <b>Connect</b> + <b>Remote: Receive touch</b>.</li>
+    <li>On the iPad, open <code>http://&lt;the PC's IP&gt;:8090</code> in Safari – the black bridge window shows the address when it starts.</li>
+    <li>On the iPad: <b>Output</b> → <b>Connect</b> + <b>Play from here</b>. Tip: "Add to Home Screen" makes it full screen.</li>
+  </ol>
+
+  <h2>Updating</h2>
+  <ol>
+    <li>Close the black bridge window.</li>
+    <li>Download the zip again and copy the files over your old Lightpad folder (choose <b>Replace</b>). Keep the <code>node_modules</code> folder – then NDI doesn't need installing again.</li>
+    <li>Start <code>start-lightpad.bat</code>. The version number is shown next to the Lightpad logo. If you still see the old one, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>.</li>
+  </ol>
+
+  <h2>If something doesn't work</h2>
+  <div class="card">
+    <table>
+      <tr><td>No light on the fixtures</td><td>Is the black window open and <b>Connect</b> on? Are you on <b>Live</b> (not Preview)? Touch the screen – with no fingers the output fades to black unless Latch or a self-running effect is on. On a 2.x/10.x lighting network, use the node's/desk's IP as destination.</td></tr>
+      <tr><td>"Could not start NDI"</td><td>Install NDI Tools, run <code>install-ndi.bat</code> again, close other Lightpad tabs and old bridge windows (or end <b>Node.js</b> in Task Manager) and restart.</td></tr>
+      <tr><td>Old version keeps showing</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> a couple of times, or open it in a private/incognito window.</td></tr>
+    </table>
+  </div>
+
+  <p class="note" style="margin-top:40px">Lightpad by Kenneth Danielsen / Ignition House. Inspired by Fingerlight for grandMA – if you want the fully developed pro version, get it at <a href="https://www.visuallyimpressive.com/fingerlight">visuallyimpressive.com/fingerlight</a>.</p>
+</main>
+</body>
+</html>

@@ -66,3 +66,4 @@
 - Trails no longer drift up/down – they stay where the light was.
 - Hex pulse: Heat is now **Shape** – hexagons, triangles, squares, circles or diamonds (put it on two layers with different shapes to stack them).
 - Trails/latch: the last faint pixels now fade all the way out instead of sticking.
+- Download page with full setup guide (Node.js, NDI Tools, iPad, updating) – ⬇ in the top bar; START HERE.txt in the zip.
