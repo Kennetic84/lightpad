@@ -68,3 +68,4 @@
 - Trails/latch: the last faint pixels now fade all the way out instead of sticking.
 - Download page with full setup guide (Node.js, NDI Tools, iPad, updating) – ⬇ in the top bar; START HERE.txt in the zip.
 - 1.4: Custom tab – make your own effects with Claude (copy the prompt, paste the answer back), saved and shareable as .json.
+- Custom effects: Save file (backup/share) + a clear note that they live in the browser only.

@@ -295,7 +295,7 @@ $('#textSheet').addEventListener('click', e => { if(e.target.id === 'textSheet')
 
 // ── your own effects: paste or load a package made with Claude ──
 function renderCustomList(){
-  $('#cfxList').innerHTML = S.customFx.length ? S.customFx.map(d => `<div class="row cfx"><span>${esc(d.name)}${E.errors['u_' + d.id] ? ' <em class="bad">– error</em>' : ''}</span><button class="btn" data-del="${esc(d.id)}">Remove</button></div>`).join('') : '<p class="note">No effects of your own yet.</p>';
+  $('#cfxList').innerHTML = S.customFx.length ? S.customFx.map(d => `<div class="row cfx"><span>${esc(d.name)}${E.errors['u_' + d.id] ? ' <em class="bad">– error</em>' : ''}</span><span><button class="btn" data-save="${esc(d.id)}">Save file</button> <button class="btn" data-del="${esc(d.id)}">Remove</button></span></div>`).join('') : '<p class="note">No effects of your own yet.</p>';
 }
 function openCustomSheet(){ $('#cfxErr').textContent = ''; $('#cfxIn').value = ''; renderCustomList(); $('#customSheet').hidden = false; }
 async function promptText(){ try { const r = await fetch('docs/make-an-effect-prompt.txt', { cache: 'no-cache' }); if(r.ok) return await r.text(); } catch(_){}
@@ -314,7 +314,11 @@ $('#cfxAdd').addEventListener('click', () => {
   S.customFx.push(def); if(fx.selfrun) SELFRUN.add(fx.id);
   const L = S.layers[S.sel]; L.fx = fx.id; L.on = true; L.f = { ...FDEF() };   // straight onto the selected layer
   S.cat = 'custom'; renderCats(); renderLayers(); renderFxGrid(); save(); $('#customSheet').hidden = true; toast(`"${def.name}" added`); });
-$('#cfxList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if(!b) return; const id = b.dataset.del;
+$('#cfxList').addEventListener('click', e => {
+  const sv = e.target.closest('[data-save]'); if(sv){ const d = S.customFx.find(x => x.id === sv.dataset.save); if(!d) return;   // a backup / something to share
+    const blob = new Blob([JSON.stringify({ lightpad: 1, name: d.name, selfrun: d.selfrun, knobs: d.knobs, glsl: d.glsl }, null, 2)], { type: 'application/json' });
+    const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = d.name.replace(/[^\w\- ]+/g, '').trim() + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
+  const b = e.target.closest('[data-del]'); if(!b) return; const id = b.dataset.del;
   S.customFx = S.customFx.filter(d => d.id !== id); removeCustomEffect('u_' + id); S.layers.forEach(L => { if(L.fx === 'u_' + id) L.fx = null; });
   renderCustomList(); renderLayers(); renderFxGrid(); save(); });
 $('#cfxClose').addEventListener('click', () => $('#customSheet').hidden = true);
