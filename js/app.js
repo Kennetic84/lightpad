@@ -123,7 +123,7 @@ function showPage(p){
   if(p === 'input') renderInput();
   if(location.hash.slice(1) !== p) history.replaceState(null, '', p === 'play' ? location.pathname + location.search : '#' + p);
 }
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if(['play', 'colour', 'patch', 'output', 'input'].includes(h)) showPage(h); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if(['play', 'colour', 'patch', 'output', 'input', 'extra'].includes(h)) showPage(h); });
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1600); }
 
@@ -282,6 +282,45 @@ $('#mediaFile').addEventListener('change', e => {
   }
   e.target.value = '';
 });
+// ── Extra tab: YouTube clip → bridge downloads it (yt-dlp) → plays on the selected layer as "Video (as is)" ──
+let ytHist = []; try { ytHist = JSON.parse(localStorage.getItem('lightpad.yt') || '[]'); } catch(_){}
+function bridgeHttp(){ const u = (bridge.url || '').replace(/^ws/, 'http'); try { return new URL(u).origin; } catch(_){ return location.origin; } }
+function ytSay(t){ $('#ytStatus').textContent = t; }
+function renderYtList(){
+  $('#ytList').innerHTML = ytHist.length ? '<h3 style="font-size:16px;margin-top:6px">Fetched</h3>' + ytHist.map(v => `<div class="row cfx"><span>${esc(v.title || v.id)}</span><span><button class="btn" data-ytplay="${esc(v.id)}">Play</button> <button class="btn" data-ytdel="${esc(v.id)}">✕</button></span></div>`).join('') : '';
+}
+function ytPlay(src, id, title){
+  const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = true; v.loop = true; v.playsInline = true; v.src = bridgeHttp() + src;
+  v.addEventListener('loadeddata', () => {
+    loadMediaFrom(v); v.play().catch(() => {});
+    // put it on the selected layer as the plain video effect
+    const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === 'video_raw');
+    if(L.fx && L.f) S.fxMem[L.fx] = { ...L.f };
+    if(L.fx !== fx.id){ L.f = { ...(S.fxMem[fx.id] || FDEF()) }; }
+    L.fx = fx.id; L.hold = false; L.on = true; renderLayers(); renderFxGrid(); save();
+    ytSay('Playing on layer ' + (S.sel + 1) + ': ' + (title || id)); toast('YouTube clip playing');
+  }, { once: true });
+  v.addEventListener('error', () => ytSay('Could not play the downloaded file.'), { once: true });
+}
+bridge.onYt = m => {
+  if(m.state === 'start') ytSay('Downloading…');
+  else if(m.state === 'progress') ytSay('Downloading… ' + Math.round(m.pct) + ' %');
+  else if(m.state === 'error') ytSay(m.error === 'missing' ? 'yt-dlp is not installed on the PC. Run "winget install yt-dlp" in a terminal (or put yt-dlp.exe in the Lightpad folder) and restart the bridge.' : 'YouTube: ' + m.error);
+  else if(m.state === 'done'){
+    const old = ytHist.find(x => x.id === m.id); const title = m.title || (old && old.title) || m.id;
+    ytHist = [{ id: m.id, title }, ...ytHist.filter(x => x.id !== m.id)].slice(0, 20);
+    try { localStorage.setItem('lightpad.yt', JSON.stringify(ytHist)); } catch(_){}
+    renderYtList(); ytSay('Loading…'); ytPlay(m.src, m.id, title);
+  }
+};
+$('#ytForm').addEventListener('submit', e => { e.preventDefault(); const url = $('#ytUrl').value.trim(); if(!url) return;
+  if(bridge.status !== 'online'){ ytSay('The bridge is not connected – start it on the PC and turn Bridge on under Output.'); return; }
+  ytSay('Asking the bridge…'); bridge.json({ t: 'yt', url }); });
+$('#ytList').addEventListener('click', e => {
+  const p = e.target.closest('[data-ytplay]'); if(p){ if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'yt', url: 'https://youtu.be/' + p.dataset.ytplay }); return; }
+  const d = e.target.closest('[data-ytdel]'); if(d){ ytHist = ytHist.filter(x => x.id !== d.dataset.ytdel); try { localStorage.setItem('lightpad.yt', JSON.stringify(ytHist)); } catch(_){} renderYtList(); }
+});
+renderYtList();
 try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){}
 
 // ── text layer ──
@@ -1041,7 +1080,7 @@ E.warmup(wanted, (p, eng) => {
   if(p >= 1){ if(!ready){ ready = true; $('#loading').classList.add('off'); } renderFxGrid(); setTimeout(makeThumbs, 300); }
 });
 if(S.out.bridgeOn) connectBridge(); else bridge.onStatus('off');
-const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input'].includes(h0)) showPage(h0);
+const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input', 'extra'].includes(h0)) showPage(h0);
 requestAnimationFrame(frame);
 // keep the screen awake while playing (where allowed)
 let wake = null; const askWake = async () => { try { if('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(_){} };

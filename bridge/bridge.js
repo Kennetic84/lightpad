@@ -12,8 +12,9 @@ const path = require('path');
 const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
+const { spawn } = require('child_process');
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -226,6 +227,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.gdtf': 'application/octet-stream', '.xml': 'text/xml' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if(p.startsWith('/ytcache/')) return serveVideo(req, res, p.slice(9));
   if(p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p));
   if(!file.startsWith(ROOT) || p.includes('..') || /\/(\.|node_modules)/.test(p)){ res.writeHead(403); return res.end(); }
@@ -234,6 +236,58 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(buf);
   });
 });
+
+// ─────────────── YouTube → video file (Extra tab) ───────────────
+// The app can't read YouTube's player, so the bridge downloads the clip with yt-dlp and serves it as a normal video file.
+const YT_DIR = path.join(ROOT, 'media-cache');
+function serveVideo(req, res, name){
+  if(!/^[\w-]+\.mp4$/.test(name)){ res.writeHead(403); return res.end(); }
+  const file = path.join(YT_DIR, name);
+  fs.stat(file, (err, st) => {
+    if(err){ res.writeHead(404); return res.end(); }
+    const head = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'access-control-allow-origin': '*' };
+    const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    if(!m){ res.writeHead(200, { ...head, 'content-length': st.size }); return fs.createReadStream(file).pipe(res); }
+    const start = m[1] ? +m[1] : Math.max(0, st.size - +m[2]); const end = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+    if(start >= st.size){ res.writeHead(416, { 'content-range': `bytes */${st.size}` }); return res.end(); }
+    res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${st.size}`, 'content-length': end - start + 1 });
+    fs.createReadStream(file, { start, end }).pipe(res);
+  });
+}
+function ytId(url){
+  const m = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/.exec(String(url || '').trim());
+  return m ? m[1] : null;
+}
+function ytBinary(){
+  // yt-dlp next to Lightpad (yt-dlp.exe dropped in the folder) or installed on the PC
+  for(const f of ['yt-dlp.exe', 'yt-dlp']){ const p = path.join(ROOT, f); if(fs.existsSync(p)) return p; }
+  return process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
+}
+function ytFetch(c, url){
+  const id = ytId(url); const say = o => c.send(JSON.stringify({ t: 'yt', id, ...o }));
+  if(!id){ say({ state: 'error', error: 'That doesn\'t look like a YouTube link.' }); return; }
+  const out = path.join(YT_DIR, id + '.mp4');
+  if(fs.existsSync(out)){ say({ state: 'done', src: '/ytcache/' + id + '.mp4', cached: true }); return; }
+  fs.mkdirSync(YT_DIR, { recursive: true });
+  // video only (no sound is sent over NDI) as H.264 mp4 up to 1080p – plays in every browser and needs no ffmpeg
+  const argv = ['--no-playlist', '--newline', '--progress', '-f', 'bv*[ext=mp4][vcodec^=avc1][height<=1080]/b[ext=mp4][height<=1080]/b[ext=mp4]',
+    '-o', path.join(YT_DIR, id + '.%(ext)s'), '--print', 'after_move:title:%(title)s', 'https://www.youtube.com/watch?v=' + id];
+  let title = '', errText = '', p;
+  try { p = spawn(ytBinary(), argv, { cwd: ROOT }); } catch(e){ say({ state: 'error', error: 'missing' }); return; }
+  say({ state: 'start' }); log('YouTube download:', id);
+  let last = 0;
+  const onLine = line => {
+    const pr = /\[download\]\s+([\d.]+)%/.exec(line); if(pr){ const now = Date.now(); if(now - last > 400){ last = now; say({ state: 'progress', pct: +pr[1] }); } return; }
+    if(line.startsWith('title:')) title = line.slice(6).trim();
+  };
+  let buf = ''; p.stdout.on('data', d => { buf += d; const ls = buf.split(/\r?\n/); buf = ls.pop(); ls.forEach(onLine); });
+  p.stderr.on('data', d => { errText = (errText + d).slice(-600); });
+  p.on('error', e => { say({ state: 'error', error: e.code === 'ENOENT' ? 'missing' : e.message }); });
+  p.on('close', code => {
+    if(code === 0 && fs.existsSync(out)){ log('YouTube ready:', title || id); say({ state: 'done', src: '/ytcache/' + id + '.mp4', title }); }
+    else if(code !== null && code !== 0){ const line = errText.split('\n').filter(l => /ERROR/.test(l)).pop() || errText.trim().split('\n').pop() || 'yt-dlp failed'; say({ state: 'error', error: line.replace(/^ERROR:\s*/, '').slice(0, 300) }); }
+  });
+}
 
 // ─────────────── minimal WebSocket (RFC 6455) ───────────────
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -301,6 +355,7 @@ server.on('upgrade', (req, sock) => {
       if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'ndi'){ ndiConfig(c, m); return; }
+      if(m.t === 'yt'){ ytFetch(c, m.url); return; }
       if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, errors: c.ndi ? c.ndi.errors || 0 : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
       if(m.t === 'config'){
         if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }

@@ -77,7 +77,13 @@
   </ol>
   <p class="note">You can also save the package as a <code>.json</code> file and share it – <b>Load file…</b> adds it on another machine. <b>Important:</b> your own effects live in that browser only – clearing the browser's data removes them, so press <b>Save file</b> next to each effect to keep a backup. <a href="docs/make-an-effect-prompt.txt">See the prompt</a>.</p>
 
-  <h2>If something doesn't work</h2>
+  <h2>YouTube videos (Extra tab)</h2>
+<p>Under <b>Extra</b> you can paste a YouTube link. The bridge downloads the clip, and Lightpad plays it as it is on the selected layer, so it goes straight out on NDI.</p>
+<ol><li>Install yt-dlp once: open a terminal and run <code>winget install yt-dlp</code>. (Or download <code>yt-dlp.exe</code> and put it in the Lightpad folder.)</li>
+<li>Restart the bridge, turn Bridge on under Output, go to <b>Extra</b>, paste the link and press <b>Load</b>.</li></ol>
+<p>Clips are saved in the <code>media-cache</code> folder and listed under "Fetched", so they start instantly next time. Picture only – no sound. Only use videos you have the right to show.</p>
+
+<h2>If something doesn't work</h2>
   <div class="card">
     <table>
       <tr><td>No light on the fixtures</td><td>Is the black window open and <b>Connect</b> on? Are you on <b>Live</b> (not Preview)? Touch the screen – with no fingers the output fades to black unless Latch or a self-running effect is on. On a 2.x/10.x lighting network, use the node's/desk's IP as destination.</td></tr>

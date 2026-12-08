@@ -69,3 +69,8 @@
 - Download page with full setup guide (Node.js, NDI Tools, iPad, updating) – ⬇ in the top bar; START HERE.txt in the zip.
 - 1.4: Custom tab – make your own effects with Claude (copy the prompt, paste the answer back), saved and shareable as .json.
 - Custom effects: Save file (backup/share) + a clear note that they live in the browser only.
+
+## 1.5
+- New **Extra** tab for less-used features.
+- YouTube video: paste a link, the bridge downloads the clip with yt-dlp and Lightpad plays it on the selected layer as **Video (as is)** (no effects) – straight out on NDI. Fetched clips are listed for instant replay.
+- New effect **Video (as is)** in the Image tab (Fit / Fill).
