@@ -43,7 +43,7 @@ const DEFAULT = () => ({
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
-    ndi: { on: false, name: 'Lightpad', res: 'out', fps: 30 }, fade: 1, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
+    ndi: { on: false, name: 'Lightpad', res: 'out', fps: 30, smooth: true }, fade: 1, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
     pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
     groups: [],
@@ -754,6 +754,7 @@ function renderOutput(){
     <p class="note">The bridge sends the picture as an NDI source – no OBS. Needs once: <code>npm install grandi</code> in the Lightpad folder + NDI Tools/Runtime from ndi.video.</p>
     <div class="row">${field('Source name', 'out.ndi.name', 'text')}${field('NDI resolution', 'out.ndi.res', 'select', { options: [['out', 'Same as output'], ['1920x1080', '1920 × 1080'], ['1280x720', '1280 × 720'], ['960x540', '960 × 540'], ['640x360', '640 × 360']] })}
       ${field('Frames/sec', 'out.ndi.fps', 'select', { options: [[25, '25'], [30, '30'], [50, '50'], [60, '60']] })}</div>
+    <div class="row">${field('Smooth NDI (even frame timing, ≤ 1 frame later)', 'out.ndi.smooth', 'toggle')}</div>
     <div class="row">${field('Out fade (Live / Blackout)', 'out.fade', 'select', { options: [[0, 'Cut'], [0.5, '0.5 s'], [1, '1 s'], [2, '2 s'], [3, '3 s'], [5, '5 s']] })}</div>
     <p class="note">Blackout and Live/Preview fade the output (NDI, DMX, output window) instead of cutting – your own screen keeps showing everything, so you can set up the next look before fading it in.</p>
     <p class="note" style="margin-top:8px" id="ndiStat">${esc(ndiStatusText())}</p>
@@ -954,7 +955,7 @@ function ndiStatusText(){
   if(!ndiState.ok) return 'Starting NDI…';
   return `NDI source "${ndiState.name || S.out.ndi.name}" running · ${ndiState.frames} frames sent${ndiState.dropped ? ` · ${ndiState.dropped} dropped` : ''}${ndiState.errors ? ` · ${ndiState.errors} errors (see the bridge window)` : ''}`;
 }
-function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps }); }
+function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps, smooth: S.out.ndi.smooth !== false }); }
 bridge.onOpen = () => sendNdiConfig();
 bridge.onNdi = m => {
   if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });

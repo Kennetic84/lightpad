@@ -89,3 +89,4 @@
 - Number fields (Width/Height px, columns, rows, patch % …) take **calculations**: type 1440/2, 720x2 or (1080-40)/2 and press Enter.
 - NDI faster and smoother: frames go out without extra copies (browser and bridge), the bridge unmasks big frames 4 bytes at a time, NDI is paced by screen frames (30 fps on 60 Hz = exactly every 2nd frame), and up to 2 frames may be on their way so a late reply never causes a skip. Bridge 1.6.1.
 - **update-lightpad.bat**: updates the folder you already have to the newest version (keeps node_modules/NDI, media-cache and yt-dlp) – no new folders, no new NDI install.
+- **Smooth NDI** (Output, on by default): the bridge sends the newest frame on its own steady clock, so Resolume gets an even stream even when frames arrive a bit unevenly from the browser (≤ 1 frame later). Bridge 1.6.2.

@@ -14,7 +14,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn } = require('child_process');
 
-const VERSION = '1.6.1';
+const VERSION = '1.6.2';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -188,7 +188,7 @@ async function ndiConfig(c, cfg){
   const g = await loadGrandi();
   if(!g){ c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: grandiError })); return; }
   const name = String(cfg.name || 'Lightpad').slice(0, 60);
-  if(c.ndi && c.ndi.name === name){ c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name })); return; }
+  if(c.ndi && c.ndi.name === name){ c.ndi.fps = cfg.fps || 30; c.ndi.smooth = cfg.smooth !== false; c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name })); return; }
   if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} }
   // a source with this name may already exist (another Lightpad tab, or an old bridge still running): then try "name 2", "name 3" …
   let lastErr = null;
@@ -196,17 +196,34 @@ async function ndiConfig(c, cfg){
     const nm = k === 1 ? name : `${name} ${k}`;
     try {
       const sender = await g.send({ name: nm, clockVideo: false, clockAudio: false });
-      c.ndi = { sender, name: nm, busy: false, fps: cfg.fps || 30, frames: 0, dropped: 0 }; log('NDI source started:', nm);
+      c.ndi = { sender, name: nm, busy: false, fps: cfg.fps || 30, smooth: cfg.smooth !== false, frames: 0, dropped: 0 }; ndiPacer(c, c.ndi); log('NDI source started:', nm);
       c.send(JSON.stringify({ t: 'ndi', ok: true, on: true, name: nm })); return;
     } catch(e){ lastErr = e; log('NDI: could not create "' + nm + '":', e.message); }
   }
   c.ndi = null;
   c.send(JSON.stringify({ t: 'ndi', ok: false, on: true, error: 'Could not start NDI: ' + (lastErr && lastErr.message) + ' – is NDI Tools / NDI Runtime installed? Close other Lightpad tabs and old bridge windows (or end "Node.js" in Task Manager) and try again.' }));
 }
+// Smooth: frames from the browser arrive a bit unevenly (browser → network → here). Instead of passing them on the moment
+// they land, a steady clock sends the newest one exactly every 1/fps s, so Resolume gets an even stream (≤ 1 frame later).
+function ndiPacer(c, n){
+  const t0 = performance.now(); let k = 0;
+  const tick = () => {
+    if(c.ndi !== n) return;   // stopped / replaced
+    const iv = 1000 / (n.fps || 30); k++;
+    if(n.smooth && n.latest){ const f = n.latest; n.latest = null; ndiOut(c, n, f.w, f.h, f.data); }
+    let next = t0 + k * iv; const now = performance.now(); if(next < now - iv){ k = Math.ceil((now - t0) / iv); next = t0 + k * iv; }   // fell behind: don't burst
+    setTimeout(tick, Math.max(0, next - now));
+  };
+  setTimeout(tick, 0);
+}
 function ndiFrame(c, buf){
   const n = c.ndi; if(!n) return;
   const w = buf.readUInt16BE(2), h = buf.readUInt16BE(4); const data = buf.subarray(6);
   if(data.length !== w * h * 4) return;
+  if(n.smooth){ if(n.latest){ n.dropped++; try { c.send('{"t":"ndiok"}'); } catch(_){} } n.latest = { w, h, data }; return; }   // replaced before it went out: tell the app it's free
+  ndiOut(c, n, w, h, data);
+}
+function ndiOut(c, n, w, h, data){
   // NDI's async send may only "finish" a frame when the NEXT one is sent, so never wait for it:
   // send at once, allow a few frames in flight, and drop rather than queue when it falls behind.
   n.pending = n.pending || 0;
