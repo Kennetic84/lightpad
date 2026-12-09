@@ -11,7 +11,7 @@ export class BridgeClient {
     ws.onclose = () => { this.ws = null; this.set('offline'); this.retry = setTimeout(() => this.connect(this.url), 2000); };
     ws.onerror = () => {};
     ws.onmessage = ev => {
-      if(typeof ev.data === 'string'){ try { const m = JSON.parse(ev.data); if(m.t === 'info'){ this.info = m; this.onStatus && this.onStatus(this.status, m); } else if(m.t === 'relay' && this.onRelay) this.onRelay(m); else if((m.t === 'ndi' || m.t === 'ndistat') && this.onNdi) this.onNdi(m); else if(m.t === 'yt' && this.onYt) this.onYt(m); } catch(_){} return; }
+      if(typeof ev.data === 'string'){ try { const m = JSON.parse(ev.data); if(m.t === 'ndiok'){ this.ndiInflight = 0; return; } if(m.t === 'info'){ this.info = m; this.onStatus && this.onStatus(this.status, m); } else if(m.t === 'relay' && this.onRelay) this.onRelay(m); else if((m.t === 'ndi' || m.t === 'ndistat') && this.onNdi) this.onNdi(m); else if(m.t === 'yt' && this.onYt) this.onYt(m); } catch(_){} return; }
       const v = new DataView(ev.data); if(v.byteLength < 3) return;
       const u = v.getUint16(0); const data = new Uint8Array(ev.data, 2);
       this.onDmx && this.onDmx(u, data);

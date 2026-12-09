@@ -14,7 +14,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn } = require('child_process');
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -210,13 +210,15 @@ function ndiFrame(c, buf){
   // NDI's async send may only "finish" a frame when the NEXT one is sent, so never wait for it:
   // send at once, allow a few frames in flight, and drop rather than queue when it falls behind.
   n.pending = n.pending || 0;
-  if(n.pending >= 3){ n.dropped++; return; }
+  // the app sends the next frame only when this one is out ("ndiok"), so frames never queue up = no growing delay
+  const ack = () => { try { c.send('{"t":"ndiok"}'); } catch(_){} };
+  if(n.pending >= 2){ n.dropped++; ack(); return; }
   const frame = { xres: w, yres: h, frameRateN: n.fps * 1000, frameRateD: 1000, pictureAspectRatio: w / h,
     fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data: Buffer.from(data), timecode: grandi.TIMECODE_SYNTHESIZE };
   n.pending++; n.frames++;
   if(n.frames === 1) log('NDI: first frame sent (' + w + '×' + h + ')');
-  let settled = false; const done = () => { if(!settled){ settled = true; n.pending--; } };
-  setTimeout(done, 1000);   // a frame that never reports back must not block the stream
+  let settled = false; const done = () => { if(!settled){ settled = true; n.pending--; ack(); } };
+  setTimeout(done, 250);   // a frame that never reports back must not block the stream
   Promise.resolve().then(() => n.sender.video(frame))
     .catch(e => { n.errors = (n.errors || 0) + 1; if(n.errors === 1 || n.errors % 100 === 0) log('NDI send error:', e && e.message || e); })
     .finally(done);
@@ -346,7 +348,7 @@ server.on('upgrade', (req, sock) => {
   sock.setNoDelay(true);
   const c = new WsConn(sock); c.cfg = { proto: 'artnet', dest: '255.255.255.255', fps: 40 }; c.frames = 0;
   clients.add(c); log('App connected from', sock.remoteAddress);
-  c.send(JSON.stringify({ t: 'info', version: VERSION, ifaces: localIPv4().map(i => `${i.name} ${i.address}`), nets: localIPv4().map(i => ({ name: i.name, address: i.address, broadcast: broadcastFor(i.address) })) }));
+  c.send(JSON.stringify({ t: 'info', version: VERSION, ndiAck: true, ifaces: localIPv4().map(i => `${i.name} ${i.address}`), nets: localIPv4().map(i => ({ name: i.name, address: i.address, broadcast: broadcastFor(i.address) })) }));
   c.universes = new Set();
   c.onclose = () => { clients.delete(c); log('App disconnected'); if(c.ndi){ try { c.ndi.sender.destroy(); } catch(_){} c.ndi = null; } if(c.universes.size){ terminateOutput(c.cfg, c.universes); log('Output terminated for', c.universes.size, 'universe(s)'); } };
   c.onmessage = (buf, isText) => {

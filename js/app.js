@@ -934,12 +934,16 @@ bridge.onNdi = m => {
 };
 function ndiSize(){ const r = S.out.ndi.res; if(r === 'out') return [S.out.w, S.out.h]; return r.split('x').map(Number); }
 function ndiSend(now){
-  const R = E.ndiR; if(!R || !R.fresh) return; R.fresh = false;
+  const R = E.ndiR; if(!R || !R.fresh) return;
+  // low latency: with a new bridge only ONE frame is on its way at a time – a frame that can't go now is skipped, never queued
+  if(bridge.info && bridge.info.ndiAck && bridge.ndiInflight && now - bridge.ndiSentAt < 2000) return;
+  if(bridge.ws && bridge.ws.bufferedAmount > 256 << 10) return;   // the last frame hasn't even left the browser yet: skip, don't queue
+  R.fresh = false;
   const n = R.pixels.length;
   if(!ndiBuf || ndiBuf.length !== n + 6){ ndiBuf = new Uint8Array(n + 6); }
   ndiBuf[0] = 78; ndiBuf[1] = 70; ndiBuf[2] = R.w >> 8; ndiBuf[3] = R.w & 255; ndiBuf[4] = R.h >> 8; ndiBuf[5] = R.h & 255;
   ndiBuf.set(R.pixels, 6);   // already faded by the output level in the shader
-  bridge.sendRaw(ndiBuf);
+  if(bridge.sendRaw(ndiBuf)){ bridge.ndiInflight = 1; bridge.ndiSentAt = now; }
   if(now - lastNdiStat > 2000){ lastNdiStat = now; bridge.json({ t: 'ndistat' }); }
 }
 

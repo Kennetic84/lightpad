@@ -78,3 +78,6 @@
 - **Hexagons** button next to LED blocks: turns anything into honeycomb cells on screen, NDI and the output window (size: Output → Hexagons across; gap follows the LED gap). DMX still gets the real pixels.
 - **16 scenes** (two rows; keys 1–8, Shift+1–8 for 9–16; MIDI Scene 1–16).
 - **Scene fade** slider under the scenes (Cut … 10 s): the old scene keeps running and fades out while the new one fades in, colours glide over the same time. Tap the value to switch between Cut and your fade. Also mappable on MIDI.
+
+## 1.6
+- **NDI delay fixed**: frames could pile up between the browser and the bridge (up to ~10 frames behind). Now only one frame is on its way at a time; a frame that can't go is skipped instead of queued. Needs the new bridge (1.6) for the full effect.
