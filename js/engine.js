@@ -48,6 +48,20 @@ uniform sampler2D uTex; uniform vec2 uGrid; uniform float uGap; in vec2 vUv; out
 void main(){ vec2 g = vUv * uGrid; vec2 f = fract(g); vec3 c = texelFetch(uTex, ivec2(floor(g)), 0).rgb;
   float m = step(uGap, f.x) * step(uGap, f.y) * step(f.x, 1. - uGap) * step(f.y, 1. - uGap); o = vec4(c * m, 1.); }`;
 
+// Hexagon view: the whole picture turned into honeycomb cells (each cell = the colour at its centre)
+const HEX_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex; uniform float uCells, uGap, uAspect; in vec2 vUv; out vec4 o;
+const vec2 HS = vec2(1., 1.7320508);
+void main(){
+  float k = uCells; vec2 p = vUv * vec2(uAspect, 1.) * k / uAspect;
+  vec2 a = mod(p, HS) - HS * .5; vec2 b = mod(p - HS * .5, HS) - HS * .5;
+  vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 id = p - g;
+  vec2 q = abs(g); float d = max(dot(q, normalize(HS)), q.x);   /* .5 at the edge */
+  vec3 c = texture(uTex, clamp(id * uAspect / k / vec2(uAspect, 1.), 0., 1.)).rgb;
+  float m = 1. - smoothstep(.5 - uGap * .5 - .02, .5 - uGap * .5, d);
+  o = vec4(c * m, 1.); }`;
+
 // NDI frame: flipped (top row first after readPixels) and swizzled to BGRA, optionally as solid LED blocks
 const NDI_FS = `#version 300 es
 precision highp float;
@@ -91,6 +105,7 @@ export class Engine {
     this.blit = this.makeProgram(VERT, BLIT_FS);
     this.gridP = this.makeProgram(VERT, GRID_FS);
     this.blocksP = this.makeProgram(VERT, BLOCKS_FS);
+    this.hexP = this.makeProgram(VERT, HEX_FS);
     this.testP = this.makeProgram(VERT, TEST_FS);
     this.ndiP = this.makeProgram(VERT, NDI_FS);
     this.sims = {};
@@ -191,6 +206,7 @@ export class Engine {
     this.fbA = this.makeTarget(w, h, true);
     this.fbB = this.makeTarget(w, h, true);
     this.finalT = this.makeTarget(w, h, false);
+    this.hexT = this.makeTarget(w, h, false);
     Object.values(this.sims).forEach(s => s.resize && s.resize(w, h));
   }
 
@@ -355,23 +371,27 @@ export class Engine {
       });
       while(this.groupReaders.length > s.groups.length) this.freeReader(this.groupReaders.pop());
     }
+    // hexagon view: honeycomb version of the frame, used for the screen and NDI (DMX keeps the real pixels)
+    const hex = s.hexView; let view = this.finalT;
+    if(hex){ this.target(this.hexT); gl.useProgram(this.hexP.p); this.tex(0, this.finalT.tex); gl.uniform1i(this.hexP.u.uTex, 0);
+      gl.uniform1f(this.hexP.u.uCells, Math.max(2, s.hexCells || 20)); gl.uniform1f(this.hexP.u.uGap, s.blockGap || 0); gl.uniform1f(this.hexP.u.uAspect, this.W / this.H); this.draw(); view = this.hexT; }
     // NDI frame readback (only when asked: it costs a full-frame GPU→CPU copy)
     if(s.ndi){
       const { w, h } = s.ndi;
       if(!this.ndiR || this.ndiR.w !== w || this.ndiR.h !== h){ if(this.ndiR) this.freeReader(this.ndiR); this.ndiR = this.makeReader(w, h); }
-      this.target(this.ndiR.t); gl.useProgram(this.ndiP.p); this.tex(0, this.finalT.tex); this.tex(1, this.gridT ? this.gridT.tex : this.finalT.tex);
-      gl.uniform1i(this.ndiP.u.uTex, 0); gl.uniform1i(this.ndiP.u.uGridTex, 1); gl.uniform1i(this.ndiP.u.uBlocks, s.blockView && this.gridT ? 1 : 0);
+      this.target(this.ndiR.t); gl.useProgram(this.ndiP.p); this.tex(0, view.tex); this.tex(1, this.gridT ? this.gridT.tex : this.finalT.tex);
+      gl.uniform1i(this.ndiP.u.uTex, 0); gl.uniform1i(this.ndiP.u.uGridTex, 1); gl.uniform1i(this.ndiP.u.uBlocks, s.blockView && !hex && this.gridT ? 1 : 0);
       gl.uniform2f(this.ndiP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform1f(this.ndiP.u.uGap, s.blockGap || 0); gl.uniform1f(this.ndiP.u.uLevel, s.outLevel === undefined ? 1 : s.outLevel);
       this.draw(); this.readAsync(this.ndiR);
     } else if(this.ndiR && !s.ndiActive){ this.freeReader(this.ndiR); this.ndiR = null; }   // keep the reader between NDI frames, free it only when NDI is off
     // to screen: either the smooth frame or solid blocks
     this.target(null);
-    if(s.blockView && this.gridT){
+    if(s.blockView && !hex && this.gridT){
       gl.useProgram(this.blocksP.p); this.tex(0, this.gridT.tex);
       gl.uniform1i(this.blocksP.u.uTex, 0); gl.uniform2f(this.blocksP.u.uGrid, this.gridSize[0], this.gridSize[1]);
       gl.uniform1f(this.blocksP.u.uGap, s.blockGap || 0);
     } else {
-      gl.useProgram(this.blit.p); this.tex(0, this.finalT.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1);
+      gl.useProgram(this.blit.p); this.tex(0, view.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1);
     }
     this.draw();
   }

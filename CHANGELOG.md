@@ -75,3 +75,4 @@
 - YouTube video: paste a link, the bridge downloads the clip with yt-dlp and Lightpad plays it on the selected layer as **Video (as is)** (no effects) – straight out on NDI. Fetched clips are listed for instant replay.
 - New effect **Video (as is)** in the Image tab (Fit / Fill).
 - Blackout and Live/Preview now **fade the output** (NDI, DMX, output window) over a set time (Output → Out fade, default 1 s) instead of cutting. Your own screen keeps showing everything (red frame = output is dark), so you can set up the next look and fade it in.
+- **Hexagons** button next to LED blocks: turns anything into honeycomb cells on screen, NDI and the output window (size: Output → Hexagons across; gap follows the LED gap). DMX still gets the real pixels.
