@@ -94,3 +94,7 @@
 ## 1.7
 - **Prep / GO** (top bar, key P): what is live keeps going out (NDI, DMX, output window) while you build the next look on the big screen – a small live picture sits bottom right, *Live view* shows it full size. **GO** fades the new look out (scene fade time); ✕ / Esc throws the changes away.
 - **Starfield**: Speed in the middle = standing still, up = flying forward, down = backward; top speed a bit calmer.
+- 1.7.1: **4 layers** (was 6 – effects on layer 5–6 move into a free slot), categories in a list on the side and slimmer tiles → about twice as many effects visible.
+- Layers have a **✕** to clear them.
+- **GO** no longer flashes the new look (its preview trails were drawn at full strength).
+- **Auto** moves in plain seconds – the BPM/Tap no longer changes its speed.

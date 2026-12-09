@@ -35,7 +35,7 @@ const FACTORY_SCENES = [
 ];
 const DEFAULT = () => ({
   v: 1,
-  layers: [{ ...emptyLayer(), fx: 'glow' }, { ...emptyLayer(), fx: 'rings', opacity: .6 }, emptyLayer(), emptyLayer(), emptyLayer(), emptyLayer()],
+  layers: [{ ...emptyLayer(), fx: 'glow' }, { ...emptyLayer(), fx: 'rings', opacity: .6 }, emptyLayer(), emptyLayer()],
   sel: 0,
   faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
   mirror: 0, latch: false, blockView: false, hexView: false, hexCells: 20, markers: true,
@@ -72,6 +72,12 @@ if(Math.min(screen.width, screen.height) < 700){ S.out.w = 960; S.out.h = 540; }
 try { const raw = localStorage.getItem('lightpad.v1'); if(raw){ const saved = JSON.parse(raw); S = deepMerge(DEFAULT(), saved); } } catch(_){}
 if(S.scenes.every(x => !x)) S.scenes = JSON.parse(JSON.stringify(FACTORY_SCENES));
 while(S.scenes.length < 16) S.scenes.push(null);   // 16 scene slots
+// 4 layers (was 6): effects on layer 5–6 move into a free slot among 1–4, so nothing you saved disappears if there is room
+function fitLayers(ls){ if(!ls || ls.length <= 4) return ls; const keep = ls.slice(0, 4);
+  for(const L of ls.slice(4)) if(L && L.fx){ const free = keep.findIndex(k => !k || !k.fx); if(free >= 0) keep[free] = L; }
+  return keep; }
+S.layers = fitLayers(S.layers); while(S.layers.length < 4) S.layers.push(emptyLayer()); if(S.sel > 3) S.sel = 0;
+S.scenes.forEach(sc => { if(sc && sc.layers) sc.layers = fitLayers(sc.layers); });
 function deepMerge(a, b){
   if(Array.isArray(a)) return Array.isArray(b) ? b : a;
   if(a && typeof a === 'object'){ const o = { ...a }; for(const k in b) o[k] = k in a ? deepMerge(a[k], b[k]) : b[k]; return o; }
@@ -206,7 +212,7 @@ function renderLayers(){
   $('#layers').innerHTML = S.layers.map((L, i) => !L.fx ? `<div class="slot empty ${i === S.sel ? 'sel' : ''}" data-i="${i}"><button class="sl-name" data-a="sel">${i === S.sel ? 'Pick an effect →' : '+ Empty layer'}<small>${i + 1}</small></button></div>` : `<div class="slot ${i === S.sel ? 'sel' : ''} ${L.fx ? '' : 'empty'} ${L.on ? '' : 'off'}" data-i="${i}">
     <button class="sl-name" data-a="sel">${L.fx ? esc(fxName(L.fx)) : 'Empty layer'}<small>${i + 1}</small></button>
     <div class="sl-op" data-a="op"><i style="width:${L.opacity * 100}%"></i><span>${Math.round(L.opacity * 100)}%</span></div>
-    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Only while you touch">HOLD</button>${audKeys(L).length ? '<i class="audmark" title="Sound drives faders on this layer">♪</i>' : ''}${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Who drives this layer: both, only the PC or only the iPad">${SRC_N[L.src || 'all']}</button>` : ''}</div>
+    <div class="sl-row"><button data-a="on" class="${L.on ? 'on' : ''}">${L.on ? 'ON' : 'OFF'}</button><button data-a="blend">${BLEND_N[L.blend]}</button><button data-a="hold" class="hold ${L.hold ? 'on' : ''}" title="Only while you touch">HOLD</button><button data-a="del" class="del" title="Remove the effect from this layer">✕</button>${audKeys(L).length ? '<i class="audmark" title="Sound drives faders on this layer">♪</i>' : ''}${S.out.remote !== 'solo' ? `<button data-a="src" class="src ${L.src && L.src !== 'all' ? 'on' : ''}" title="Who drives this layer: both, only the PC or only the iPad">${SRC_N[L.src || 'all']}</button>` : ''}</div>
   </div>`).join('');
 }
 $('#layers').addEventListener('click', e => {
@@ -216,6 +222,7 @@ $('#layers').addEventListener('click', e => {
   else if(a === 'on') L.on = !L.on;
   else if(a === 'blend') L.blend = BLENDS[(BLENDS.indexOf(L.blend) + 1) % BLENDS.length];
   else if(a === 'hold') L.hold = !L.hold;
+  else if(a === 'del'){ S.layers[i] = emptyLayer(); toast('Layer ' + (i + 1) + ' cleared'); }
   else if(a === 'src') L.src = SRCS[(SRCS.indexOf(L.src || 'all') + 1) % SRCS.length];
   else return;
   renderLayers(); renderFxGrid(); save();
@@ -425,7 +432,7 @@ let auto = false;
 const AUTO_SPEEDS = [{ id: 'meget', name: 'Very calm', beats: 64, amp: .26 }, { id: 'rolig', name: 'Calm', beats: 32, amp: .3 }, { id: 'medium', name: 'Medium', beats: 16, amp: .34 }, { id: 'vild', name: 'Wild', beats: 8, amp: .38 }];
 // Auto speed is a smooth slider now: one round takes 128 beats (far left) … 4 beats (far right); changes glide, the path never jumps
 if(S.autoRate == null){ const old = { meget: .2, rolig: .4, medium: .6, vild: .8 }; S.autoRate = old[S.autoSpeed] ?? .4; }
-const autoBeatsFor = r => 128 * Math.pow(1 / 32, r);
+const autoSecsFor = r => 64 * Math.pow(1 / 32, r);   // one round: 64 s (far left) … 2 s (far right) – plain seconds, the tempo has nothing to do with it
 function autoName(r){ return r < .25 ? 'Very calm' : r < .5 ? 'Calm' : r < .7 ? 'Medium' : r < .85 ? 'Fast' : 'Wild'; }
 function renderAutoSpd(){ $('#autoRate').value = S.autoRate; $('#autoRateV').textContent = autoName(S.autoRate); }
 $('#autoRate').addEventListener('input', e => { S.autoRate = +e.target.value; renderAutoSpd(); save(); });
@@ -435,10 +442,10 @@ $('#autoBtn').addEventListener('click', () => { auto = !auto; if(auto && loop.mo
 function autoTick(){
   if(!auto) return;
   // the phase is integrated, so moving the speed slider (or tapping a new tempo) changes the pace without a jump
-  const nowB = tempo.beats(), tN = performance.now();
-  if(autoR == null){ autoR = S.autoRate; autoPh = nowB / autoBeatsFor(autoR); }
+  const tN = performance.now(), nowS = tN / 1000;
+  if(autoR == null){ autoR = S.autoRate; autoPh = 0; }
   autoR += (S.autoRate - autoR) * (1 - Math.exp(-Math.max(0, tN - autoLastT) / 500)); autoLastT = tN;
-  const dB = autoLastB == null ? 0 : nowB - autoLastB; autoLastB = nowB; autoPh += Math.min(Math.max(dB, 0), 1) / autoBeatsFor(autoR);
+  const dS = autoLastB == null ? 0 : nowS - autoLastB; autoLastB = nowS; autoPh += Math.min(Math.max(dS, 0), .1) / autoSecsFor(autoR);
   const b = autoPh, n = 1 + Math.round(S.faders.density * 2), amp = .24 + .16 * autoR;
   // Latch + Auto: Auto takes over the points your fingers left behind and moves them around where you put them.
   // Your fingers always win: while one is down, nothing moves; when you let go, Auto continues with the new points.
@@ -450,8 +457,8 @@ function autoTick(){
     held.forEach(sl => { const k = touches.slots.indexOf(sl); const ph = b * Math.PI * 2 + k * 2.1, r = amp * .55;
       const px = Math.sin(ph * (1 + k * .25) + k), py = Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
       // the path is shifted so it starts exactly where your finger let go: no jump, it just slowly starts to drift from there
-      if(sl.autoFor !== sl.anchor){ sl.autoFor = sl.anchor; sl.autoB0 = tempo.beats(); sl.autoP0 = [px, py]; }
-      const e = Math.min(1, (tempo.beats() - sl.autoB0) / 2), ease = e * e * (3 - 2 * e);
+      if(sl.autoFor !== sl.anchor){ sl.autoFor = sl.anchor; sl.autoB0 = nowS; sl.autoP0 = [px, py]; }
+      const e = Math.min(1, (nowS - sl.autoB0) / 1), ease = e * e * (3 - 2 * e);
       const bounce = v => 1 - Math.abs(1 - Math.abs(v) % 2), edge = v => S.wrap ? v - Math.floor(v) : bounce(v);   // Wrap: sideways through the edge; top/bottom always bounce   // Rundt: come in on the other side; else bounce back, never stick
       const x = edge(sl.anchor[0] + r * ease * (px - sl.autoP0[0])), y = bounce(sl.anchor[1] + r * .9 * ease * (py - sl.autoP0[1]));
       let dvx = x - sl.rx, dvy = y - sl.ry; if(S.wrap) dvx -= Math.round(dvx);   // crossing the edge is not a jump
@@ -574,6 +581,7 @@ function startPrep(){ if(OUTPUT_ONLY || !lastSt) return;
   E.editToProg(S.layers.length); watchLive = false; renderPrep(); toast('Prep – build the next look here; live keeps running (bottom right). Press GO to send it'); }
 function goPrep(){ if(!prep) return; const fs = Math.max(.3, sceneFadeSec());
   ghosts = prep.layers; E.progToGhosts(ghosts.length); xT = 0; xDur = fs;   // the old live look keeps running while it fades out
+  (E.lfb || []).forEach((T, i) => { if(T && i < 100) T.dirty = true; });   // the new look's trails start empty – its preview trails were full strength and flashed
   palFrom = prep.palette; palTo = S.palette.map(hexToRgb); palT = 0; palDur = fs * 1000; palNow = palFrom.map(c => c.slice());
   prep = null; watchLive = false; renderPrep(); toast('GO'); }
 function cancelPrep(){ if(!prep) return;   // throw the changes away: back to what is live
@@ -862,7 +870,7 @@ function renderInput(){
 }
 // ── MIDI ──
 const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'], ['bump0', 'Bump Low'], ['bump1', 'Bump Mid'], ['bump2', 'Bump High'], ['bump3', 'Bump White'],
-  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['prep', 'Prep / GO'], ['autoRate', 'Auto speed'], ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
+  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['prep', 'Prep / GO'], ['autoRate', 'Auto speed'], ...Array.from({ length: 4 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
   const k = midiKey(m); midiLast = `${midiLabel(k)} = ${Math.round(m.val * 127)}`;
