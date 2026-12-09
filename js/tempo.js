@@ -1,7 +1,7 @@
 // Tempo clock: tap, sync, nudge, x2, /2, external BPM.
 export class Tempo {
   constructor(bpm = 120){
-    this.bpm = bpm; this.origin = performance.now() / 1000; this.taps = [];
+    this.bpm = bpm; this.origin = performance.now() / 1000; this.taps = []; this.barOff = 0;
     this.source = 'intern'; // intern | pult | lyd
   }
   now(){ return performance.now() / 1000; }
@@ -18,9 +18,9 @@ export class Tempo {
     if(this.taps.length >= 2){
       const iv = []; for(let i = 1; i < this.taps.length; i++) iv.push(this.taps[i] - this.taps[i - 1]);
       iv.sort((a, b) => a - b); const med = iv[Math.floor(iv.length / 2)];
-      this.bpm = Math.max(20, Math.min(300, 60 / med));
+      this.setBpm(60 / med);
     }
-    this.origin = t;          // the tap is a downbeat
+    this.downbeat(t);          // the tap is a downbeat
   }
   // a kick from the microphone: never resets the beat. Tempo is only taken from a steady run of kicks, and the phase is
   // nudged a little towards each kick that lands near a beat – so talking or a random noise can't make the picture jump
@@ -37,13 +37,17 @@ export class Tempo {
     const b = this.beats(t), err = b - Math.round(b);
     if(Math.abs(err) < .2) this.origin += err * 60 / this.bpm * .25;   // gentle phase pull, no jump
   }
-  sync(){ this.origin = this.now(); }
+  // make this moment the "1" WITHOUT resetting the beat count: it moves at most half a beat, so everything that counts
+  // beats (latched fingers, per-finger rates, Auto, growth) carries on instead of jumping back to beat 0
+  downbeat(t = this.now()){ const n = Math.round(this.beats(t)); this.origin = t - n * 60 / this.bpm; this.barOff = ((n % 4) + 4) % 4; }
+  sync(){ this.downbeat(); }
   nudge(ms){ this.origin += ms / 1000; }
   double(){ this.setBpm(this.bpm * 2); }
   half(){ this.setBpm(this.bpm / 2); }
   state(){
     const b = this.beats();
-    return { beat: b - Math.floor(b), bar: (b / 4) - Math.floor(b / 4), beatCount: Math.floor(b), bpm: this.bpm, beatInBar: Math.floor(b) % 4 };
+    const bb = (b - this.barOff) / 4;
+    return { beat: b - Math.floor(b), bar: bb - Math.floor(bb), beatCount: Math.floor(b), bpm: this.bpm, beatInBar: (((Math.floor(b) - this.barOff) % 4) + 4) % 4 };
   }
 }
 
