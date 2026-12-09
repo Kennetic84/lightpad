@@ -322,6 +322,7 @@ body.wide.focus .faders{height:150px}
 .tbtn.live.on{background:var(--ok);color:#03140a;border-color:transparent}
 .tbtn.live.prev{background:#f5b400;color:#1a1200;border-color:transparent}
 body.preview .stage{box-shadow:0 0 0 3px #f5b400}
+body.outdark:not(.preview) .stage{box-shadow:0 0 0 3px #e0342b}
 /* scene thumbnails */
 .scenes button.th{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;width:64px}
 .scenes button.cur{box-shadow:inset 0 0 0 2px var(--ink)}

@@ -5,7 +5,7 @@ import { FluidSim, ParticleSim } from './sims.js';
 
 const FINAL_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uFrame, uFlash; uniform int uMirror; uniform float uMaster, uEnv, uAspect, uBlackout; uniform vec3 uBump;
+uniform sampler2D uFrame, uFlash; uniform int uMirror; uniform float uMaster, uEnv, uAspect, uScreen; uniform vec3 uBump;
 in vec2 vUv; out vec4 o;
 vec2 mirror(vec2 uv){
   if(uMirror == 1) uv.x = uv.x > .5 ? 1. - uv.x : uv.x;
@@ -21,7 +21,7 @@ void main(){ vec2 uv = mirror(vUv);
   vec3 c = texture(uFrame, uv).rgb + texture(uFlash, uv).rgb;
   c = c / (1. + max(c - 1., 0.) * .5);     // soft knee so stacked layers don't hard-clip
   c = clamp(c, 0., 1.) * uEnv;
-  o = vec4(max(c, uBump) * uMaster * (1. - uBlackout), 1.); }`;   // bump pads light the whole frame, ignoring the touch envelope
+  o = vec4(max(c, uBump) * uMaster * uScreen, 1.); }`;   // bump pads light the whole frame, ignoring the touch envelope
 
 const FEEDBACK_FS = `#version 300 es
 precision highp float;
@@ -51,12 +51,12 @@ void main(){ vec2 g = vUv * uGrid; vec2 f = fract(g); vec3 c = texelFetch(uTex, 
 // NDI frame: flipped (top row first after readPixels) and swizzled to BGRA, optionally as solid LED blocks
 const NDI_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uTex, uGridTex; uniform int uBlocks; uniform vec2 uGrid; uniform float uGap; in vec2 vUv; out vec4 o;
+uniform sampler2D uTex, uGridTex; uniform int uBlocks; uniform vec2 uGrid; uniform float uGap, uLevel; in vec2 vUv; out vec4 o;
 void main(){ vec2 uv = vec2(vUv.x, 1. - vUv.y); vec3 c;
   if(uBlocks == 1){ vec2 g = uv * uGrid; vec2 f = fract(g); c = texelFetch(uGridTex, ivec2(floor(g)), 0).rgb;
     c *= step(uGap, f.x) * step(uGap, f.y) * step(f.x, 1. - uGap) * step(f.y, 1. - uGap); }
   else c = texture(uTex, uv).rgb;
-  o = vec4(c.b, c.g, c.r, 1.); }`;
+  c *= uLevel; o = vec4(c.b, c.g, c.r, 1.); }`;
 
 const TEST_FS = `#version 300 es
 precision highp float;
@@ -326,7 +326,7 @@ export class Engine {
     gl.uniform1i(this.final.u.uFrame, 0); gl.uniform1i(this.final.u.uFlash, 1);
     gl.uniform1i(this.final.u.uMirror, s.mirror); gl.uniform1f(this.final.u.uMaster, s.faders.master);
     gl.uniform1f(this.final.u.uEnv, s.env); gl.uniform1f(this.final.u.uAspect, this.W / this.H);
-    gl.uniform1f(this.final.u.uBlackout, s.blackout ? 1 : 0);
+    gl.uniform1f(this.final.u.uScreen, s.screenLevel === undefined ? 1 : s.screenLevel);
     gl.uniform3fv(this.final.u.uBump, s.bump || [0, 0, 0]);
     this.draw();
     this.toScreenAndGrid(s);
@@ -361,7 +361,7 @@ export class Engine {
       if(!this.ndiR || this.ndiR.w !== w || this.ndiR.h !== h){ if(this.ndiR) this.freeReader(this.ndiR); this.ndiR = this.makeReader(w, h); }
       this.target(this.ndiR.t); gl.useProgram(this.ndiP.p); this.tex(0, this.finalT.tex); this.tex(1, this.gridT ? this.gridT.tex : this.finalT.tex);
       gl.uniform1i(this.ndiP.u.uTex, 0); gl.uniform1i(this.ndiP.u.uGridTex, 1); gl.uniform1i(this.ndiP.u.uBlocks, s.blockView && this.gridT ? 1 : 0);
-      gl.uniform2f(this.ndiP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform1f(this.ndiP.u.uGap, s.blockGap || 0);
+      gl.uniform2f(this.ndiP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform1f(this.ndiP.u.uGap, s.blockGap || 0); gl.uniform1f(this.ndiP.u.uLevel, s.outLevel === undefined ? 1 : s.outLevel);
       this.draw(); this.readAsync(this.ndiR);
     } else if(this.ndiR && !s.ndiActive){ this.freeReader(this.ndiR); this.ndiR = null; }   // keep the reader between NDI frames, free it only when NDI is off
     // to screen: either the smooth frame or solid blocks

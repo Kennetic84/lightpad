@@ -43,7 +43,7 @@ const DEFAULT = () => ({
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
-    ndi: { on: false, name: 'Lightpad', res: 'out', fps: 30 }, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
+    ndi: { on: false, name: 'Lightpad', res: 'out', fps: 30 }, fade: 1, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
     pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
     groups: [],
@@ -528,10 +528,15 @@ let blackout = false;
 // Live / Preview: in preview you play and adjust on the screen, but nothing goes out (DMX, NDI and the ?output view get black)
 let live = true;
 function setLive(v){ live = v; const b = $('#liveBtn'); b.classList.toggle('on', live); b.classList.toggle('prev', !live); b.textContent = live ? 'Live' : 'Preview';
-  document.body.classList.toggle('preview', !live); toast(live ? 'Live – output is on' : 'Preview – nothing is sent out'); }
+  document.body.classList.toggle('preview', !live); toast(live ? 'Live – output fades in' : 'Preview – output fades out, adjust in peace'); }
 $('#liveBtn').addEventListener('click', () => setLive(!live));
 document.addEventListener('keydown', e => { if(!e.target.matches('input,select,textarea') && (e.key === 'o' || e.key === 'O')) setLive(!live); });
-function toggleBlackout(){ blackout = !blackout; $('#boBtn').classList.toggle('on', blackout); }
+function toggleBlackout(){ blackout = !blackout; $('#boBtn').classList.toggle('on', blackout); if(!OUTPUT_ONLY) toast(blackout ? 'Blackout – output fades to black (you still see it here)' : 'Output fades back in'); }
+// Live/Preview and Blackout fade the OUTPUT (NDI, DMX, output window) over Out fade time – your own screen keeps showing everything
+let outLevel = 1;
+function stepOutLevel(dt, deskBo){ const want = live && !blackout && !deskBo ? 1 : 0; const t = +S.out.fade || 0;
+  outLevel = t <= 0 ? want : want > outLevel ? Math.min(want, outLevel + dt / t) : Math.max(want, outLevel - dt / t);
+  document.body.classList.toggle('outdark', outLevel < .999 && !OUTPUT_ONLY); return outLevel * outLevel * (3 - 2 * outLevel); }
 $('#boBtn').addEventListener('click', toggleBlackout);
 const help = $('#help');
 $('#helpBtn').addEventListener('click', () => { help.hidden = false; $('#helpClose').focus(); });
@@ -705,6 +710,8 @@ function renderOutput(){
     <p class="note">The bridge sends the picture as an NDI source – no OBS. Needs once: <code>npm install grandi</code> in the Lightpad folder + NDI Tools/Runtime from ndi.video.</p>
     <div class="row">${field('Source name', 'out.ndi.name', 'text')}${field('NDI resolution', 'out.ndi.res', 'select', { options: [['out', 'Same as output'], ['1920x1080', '1920 × 1080'], ['1280x720', '1280 × 720'], ['960x540', '960 × 540'], ['640x360', '640 × 360']] })}
       ${field('Frames/sec', 'out.ndi.fps', 'select', { options: [[25, '25'], [30, '30'], [50, '50'], [60, '60']] })}</div>
+    <div class="row">${field('Out fade (Live / Blackout)', 'out.fade', 'select', { options: [[0, 'Cut'], [0.5, '0.5 s'], [1, '1 s'], [2, '2 s'], [3, '3 s'], [5, '5 s']] })}</div>
+    <p class="note">Blackout and Live/Preview fade the output (NDI, DMX, output window) instead of cutting – your own screen keeps showing everything, so you can set up the next look before fading it in.</p>
     <p class="note" style="margin-top:8px" id="ndiStat">${esc(ndiStatusText())}</p>
     <p class="note">Art-Net: broadcast address of the lighting network or IP of node/desk. sACN: type <code>multicast</code> or an IP. Bridge: <span id="bInfo">${esc(bridgeInfoText())}</span></p>
     <div class="row" id="netBtns">${netButtons()}</div>`;
@@ -912,7 +919,7 @@ function ndiSend(now){
   const n = R.pixels.length;
   if(!ndiBuf || ndiBuf.length !== n + 6){ ndiBuf = new Uint8Array(n + 6); }
   ndiBuf[0] = 78; ndiBuf[1] = 70; ndiBuf[2] = R.w >> 8; ndiBuf[3] = R.w & 255; ndiBuf[4] = R.h >> 8; ndiBuf[5] = R.h & 255;
-  if(live) ndiBuf.set(R.pixels, 6); else { for(let i = 6; i < ndiBuf.length; i += 4){ ndiBuf[i] = 0; ndiBuf[i + 1] = 0; ndiBuf[i + 2] = 0; ndiBuf[i + 3] = 255; } }
+  ndiBuf.set(R.pixels, 6);   // already faded by the output level in the shader
   bridge.sendRaw(ndiBuf);
   if(now - lastNdiStat > 2000){ lastNdiStat = now; bridge.json({ t: 'ndistat' }); }
 }
@@ -1026,11 +1033,12 @@ function step(now){
     time: (now - t0) / 1000, dt, beat: ts.beat, bar: ts.bar, bpm: ts.bpm, beatCount: ts.beatCount,
     touchArr: (buildGhosts(), ghosted(touches.arr, 'a', 4)), relArr: ghosted(touches.rel, 'r', 2), touchLocal: ghosted(maskTouches(false), 'l', 4), touchRemote: ghosted(maskTouches(true), 'm', 4), velArr: ghosted(touches.vel, 'v', 2), touchArrRaw: touches.arr, relArrRaw: touches.rel, velArrRaw: touches.vel, touchLocalRaw: maskTouches(false), touchRemoteRaw: maskTouches(true), touchDown: touches.downArr, anyDown: anyDown || (S.latch && touches.slots.some(s => s.latched)) ? 1 : 0,
     palette: palNow, faders: modFaders(), layers: S.layers, mirror: S.mirror, audioEnv: audio.ok ? audioEnv : null, audioDepth: S.audioMod.depth,
-    env: Math.max(envV, 0), blackout: blackout || (S.input.enabled && deskBlackout), testPattern: S.out.test,
+    env: Math.max(envV, 0), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
     ndi: null, ndiActive: S.out.ndi.on && !OUTPUT_ONLY,
   };
+  const oL = stepOutLevel(dt, S.input.enabled && deskBlackout); st.outLevel = oL; st.screenLevel = OUTPUT_ONLY ? oL : 1; st.blackout = oL <= 0;
   if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY && now - lastNdi >= 1000 / S.out.ndi.fps - 2){ lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; }
   E.render(st);
   if(st.ndi) ndiSend(now);
@@ -1039,9 +1047,10 @@ function step(now){
   // send DMX
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
     lastSend = now;
-    const level = st.blackout ? 0 : st.faders.master * Math.max(envV, bumps.some(Boolean) ? 1 : 0);
-    const grpLive = S.patch.groups.filter(g => g.enabled).map((g, i) => ({ ...g, pixels: live && E.groupReaders && E.groupReaders[i] ? E.groupReaders[i].pixels : new Uint8Array(g.cols * g.rows * 4) }));
-    lastUniverses = buildUniverses(S.patch, E.gridSize, live ? E.gridPixels : new Uint8Array(E.gridPixels.length), palNow, live ? level : 0, grpLive);
+    const oL = st.outLevel; const level = st.faders.master * Math.max(envV, bumps.some(Boolean) ? 1 : 0) * oL;
+    const fade = px => { if(oL >= 1) return px; const q = new Uint8Array(px.length); if(oL > 0) for(let i = 0; i < px.length; i++) q[i] = px[i] * oL; return q; };
+    const grpLive = S.patch.groups.filter(g => g.enabled).map((g, i) => ({ ...g, pixels: E.groupReaders && E.groupReaders[i] ? fade(E.groupReaders[i].pixels) : new Uint8Array(g.cols * g.rows * 4) }));
+    lastUniverses = buildUniverses(S.patch, E.gridSize, fade(E.gridPixels), palNow, level, grpLive);
     if(bridgeOn && S.out.remote !== 'send' && !OUTPUT_ONLY) bridge.send(lastUniverses);
     if(page === 'output') drawLedPreview();
     if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
@@ -1089,4 +1098,4 @@ document.addEventListener('pointerdown', askWake, { once: true }); document.addE
 try { if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(_){}
 
 // for testing / automation
-window.lightpad = { S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid };
+window.lightpad = { get outLevel(){ return outLevel; }, S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid };
