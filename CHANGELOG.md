@@ -86,3 +86,4 @@
 - **Hold colour** next to the scene fade: scenes change the effects but keep the colours you have; switch it off to fade to the scene's own colours (MIDI too).
 - **Auto speed** is now a smooth slider (Very calm … Wild); changing it glides, the movement never jumps (MIDI: Auto speed).
 - LED blocks button removed from the play screen (still under Output).
+- Number fields (Width/Height px, columns, rows, patch % …) take **calculations**: type 1440/2, 720x2 or (1080-40)/2 and press Enter.

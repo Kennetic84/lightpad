@@ -651,13 +651,24 @@ function field(label, path, type = 'number', opts = {}){
   if(type === 'toggle') return `<label class="tog"><input type="checkbox" data-p="${path}" ${v ? 'checked' : ''}>${label}</label>`;
   if(type === 'select') return `<label class="fld"><span>${label}</span><select data-p="${path}">${opts.options.map(o => { const [val, name] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(name)}</option>`; }).join('')}</select></label>`;
   if(type === 'range') return `<label class="fld"><span>${label}</span><input type="range" data-p="${path}" min="${opts.min}" max="${opts.max}" step="${opts.step || 1}" value="${v}"><output>${opts.fmt ? opts.fmt(v) : v}</output></label>`;
-  return `<label class="fld"><span>${label}</span><input type="${type}" data-p="${path}" value="${esc(v)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} inputmode="${type === 'number' ? 'numeric' : 'text'}"></label>`;
+  // number fields take maths too: "1440/2", "1080*2", "(1920-40)/3" – worked out when you press Enter or leave the field
+  if(type === 'number') return `<label class="fld"><span>${label}</span><input type="text" data-p="${path}" data-calc="1" value="${esc(v)}" ${opts.min !== undefined ? `data-min="${opts.min}"` : ''} ${opts.max !== undefined ? `data-max="${opts.max}"` : ''} inputmode="decimal" autocomplete="off" title="You can type a calculation, e.g. 1440/2"></label>`;
+  return `<label class="fld"><span>${label}</span><input type="${type}" data-p="${path}" value="${esc(v)}" ${opts.min !== undefined ? `min="${opts.min}"` : ''} ${opts.max !== undefined ? `max="${opts.max}"` : ''} inputmode="text"></label>`;
 }
+// safe little calculator: only numbers, + − × ÷ and brackets
+function calc(s){ s = String(s).replace(/,/g, '.').replace(/[x×]/gi, '*').replace(/÷/g, '/').replace(/−/g, '-').trim();
+  if(!s || !/^[\d.+\-*/()\s]+$/.test(s)) return null;
+  try { const r = Function('"use strict"; return (' + s + ')')(); return Number.isFinite(r) ? r : null; } catch(_){ return null; } }
 function getPath(p){ return p.split('.').reduce((o, k) => o == null ? o : o[k], S); }
 function setPath(p, v){ const ks = p.split('.'); const last = ks.pop(); const o = ks.reduce((o, k) => o[k], S); o[last] = v; }
 function bindForm(root, onChange, fmts = {}){
   const h = e => { const el = e.target.closest('[data-p]'); if(!el) return; const p = el.dataset.p; let v;
-    if(el.type === 'checkbox') v = el.checked; else if(el.type === 'number' || el.type === 'range') { v = +el.value; if(isNaN(v)) return; } else v = el.value;
+    if(el.dataset.calc){ const plain = /^\s*-?\d+(\.\d+)?\s*$/.test(el.value);
+      if(e.type === 'input' && !plain) return;   // a calculation in progress: wait for Enter / leaving the field
+      v = calc(el.value); if(v == null){ if(e.type === 'change'){ el.value = getPath(p); toast('Could not work that out'); } return; }
+      v = Math.round(v); if(el.dataset.min !== undefined) v = Math.max(+el.dataset.min, v); if(el.dataset.max !== undefined) v = Math.min(+el.dataset.max, v);
+      if(e.type === 'change') el.value = v; }
+    else if(el.type === 'checkbox') v = el.checked; else if(el.type === 'number' || el.type === 'range') { v = +el.value; if(isNaN(v)) return; } else v = el.value;
     if(el.tagName === 'SELECT' && /^-?\d+(\.\d+)?$/.test(el.value) && typeof getPath(p) === 'number') v = +el.value;
     setPath(p, v); if(el.type === 'range' && el.nextElementSibling) el.nextElementSibling.textContent = fmts[p] ? fmts[p](v) : v;
     save(); onChange && onChange(p, v, e.type); };
