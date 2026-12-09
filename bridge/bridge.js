@@ -14,7 +14,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn } = require('child_process');
 
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -212,9 +212,9 @@ function ndiFrame(c, buf){
   n.pending = n.pending || 0;
   // the app sends the next frame only when this one is out ("ndiok"), so frames never queue up = no growing delay
   const ack = () => { try { c.send('{"t":"ndiok"}'); } catch(_){} };
-  if(n.pending >= 2){ n.dropped++; ack(); return; }
+  if(n.pending >= 3){ n.dropped++; ack(); return; }
   const frame = { xres: w, yres: h, frameRateN: n.fps * 1000, frameRateD: 1000, pictureAspectRatio: w / h,
-    fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data: Buffer.from(data), timecode: grandi.TIMECODE_SYNTHESIZE };
+    fourCC: grandi.FourCC.BGRA, frameFormatType: grandi.FrameType.Progressive, lineStrideBytes: w * 4, data, timecode: grandi.TIMECODE_SYNTHESIZE };
   n.pending++; n.frames++;
   if(n.frames === 1) log('NDI: first frame sent (' + w + '×' + h + ')');
   let settled = false; const done = () => { if(!settled){ settled = true; n.pending--; ack(); } };
@@ -303,7 +303,8 @@ function wsFrame(payload, opcode){
 // XOR-unmask 4 bytes at a time (fast enough for multi-MB video frames)
 function unmask(p, m){
   const n = p.length & ~3; const k = m.readUInt32LE(0);
-  for(let i = 0; i < n; i += 4) p.writeUInt32LE((p.readUInt32LE(i) ^ k) >>> 0, i);
+  if(p.byteOffset % 4 === 0){ const u = new Uint32Array(p.buffer, p.byteOffset, n >> 2); for(let i = 0; i < u.length; i++) u[i] ^= k; }   // fast: 4 bytes at a time (big NDI frames)
+  else for(let i = 0; i < n; i += 4) p.writeUInt32LE((p.readUInt32LE(i) ^ k) >>> 0, i);
   for(let i = n; i < p.length; i++) p[i] ^= m[i & 3];
 }
 class WsConn {

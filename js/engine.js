@@ -246,7 +246,9 @@ export class Engine {
   }
 
   makeReader(w, h){ const gl = this.gl; const t = this.makeTarget(w, h, false); const pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return { t, pbo, w, h, fence: null, pixels: new Uint8Array(w * h * 4) }; }
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const buf = new Uint8Array(w * h * 4 + 6);   // 6 free bytes in front for the NDI header, so the frame goes out without an extra copy
+    return { t, pbo, w, h, fence: null, buf, pixels: buf.subarray(6) }; }
   freeReader(R){ const gl = this.gl; this.freeTarget(R.t); gl.deleteBuffer(R.pbo); if(R.fence) gl.deleteSync(R.fence); }
   readAsync(R){
     const gl = this.gl;

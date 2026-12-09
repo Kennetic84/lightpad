@@ -87,3 +87,4 @@
 - **Auto speed** is now a smooth slider (Very calm … Wild); changing it glides, the movement never jumps (MIDI: Auto speed).
 - LED blocks button removed from the play screen (still under Output).
 - Number fields (Width/Height px, columns, rows, patch % …) take **calculations**: type 1440/2, 720x2 or (1080-40)/2 and press Enter.
+- NDI faster and smoother: frames go out without extra copies (browser and bridge), the bridge unmasks big frames 4 bytes at a time, NDI is paced by screen frames (30 fps on 60 Hz = exactly every 2nd frame), and up to 2 frames may be on their way so a late reply never causes a skip. Bridge 1.6.1.

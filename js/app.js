@@ -946,7 +946,7 @@ function remoteSend(now){
 }
 
 // ── NDI straight from the bridge ──
-let ndiState = { ok: false, on: false, error: '', frames: 0, dropped: 0 }, lastNdi = 0, ndiBuf = null, lastNdiStat = 0;
+let ndiState = { ok: false, on: false, error: '', frames: 0, dropped: 0 }, lastNdi = 0, ndiBuf = null, lastNdiStat = 0, ndiAcc = 1;
 function ndiStatusText(){
   if(!S.out.ndi.on) return 'NDI is off.';
   if(bridge.status !== 'online') return 'Waiting for bridge…';
@@ -965,14 +965,12 @@ function ndiSize(){ const r = S.out.ndi.res; if(r === 'out') return [S.out.w, S.
 function ndiSend(now){
   const R = E.ndiR; if(!R || !R.fresh) return;
   // low latency: with a new bridge only ONE frame is on its way at a time – a frame that can't go now is skipped, never queued
-  if(bridge.info && bridge.info.ndiAck && bridge.ndiInflight && now - bridge.ndiSentAt < 2000) return;
+  if(bridge.info && bridge.info.ndiAck && bridge.ndiInflight >= 2 && now - bridge.ndiSentAt < 2000) return;   // at most 2 frames on their way
   if(bridge.ws && bridge.ws.bufferedAmount > 256 << 10) return;   // the last frame hasn't even left the browser yet: skip, don't queue
   R.fresh = false;
-  const n = R.pixels.length;
-  if(!ndiBuf || ndiBuf.length !== n + 6){ ndiBuf = new Uint8Array(n + 6); }
-  ndiBuf[0] = 78; ndiBuf[1] = 70; ndiBuf[2] = R.w >> 8; ndiBuf[3] = R.w & 255; ndiBuf[4] = R.h >> 8; ndiBuf[5] = R.h & 255;
-  ndiBuf.set(R.pixels, 6);   // already faded by the output level in the shader
-  if(bridge.sendRaw(ndiBuf)){ bridge.ndiInflight = 1; bridge.ndiSentAt = now; }
+  const B = R.buf;   // the pixels were read straight in behind a 6-byte header: no copy (already faded by the output level in the shader)
+  B[0] = 78; B[1] = 70; B[2] = R.w >> 8; B[3] = R.w & 255; B[4] = R.h >> 8; B[5] = R.h & 255;
+  if(bridge.sendRaw(B)){ bridge.ndiInflight = (bridge.ndiInflight || 0) + 1; bridge.ndiSentAt = now; }
   if(now - lastNdiStat > 2000){ lastNdiStat = now; bridge.json({ t: 'ndistat' }); }
 }
 
@@ -1093,7 +1091,8 @@ function step(now){
   if(xT < 1){ xT = Math.min(1, xT + dt / xDur); if(xT >= 1){ ghosts = null; E.endGhosts(); } }
   if(xT < 1){ const k = xT * xT * (3 - 2 * xT); st.layers = S.layers.map(L => ({ ...L, opacity: L.opacity * k })); st.ghosts = ghosts && ghosts.map(L => ({ ...L, opacity: L.opacity * (1 - k) })); }
   const oL = stepOutLevel(dt, S.input.enabled && deskBlackout); st.outLevel = oL; st.screenLevel = OUTPUT_ONLY ? oL : 1; st.blackout = oL <= 0;
-  if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY && now - lastNdi >= 1000 / S.out.ndi.fps - 2){ lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; }
+  // even pacing: count frames instead of milliseconds, so 30 fps on a 60 Hz screen is exactly every 2nd frame (no 33/50 ms wobble)
+  if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY){ ndiAcc = Math.min(2, ndiAcc + dt * S.out.ndi.fps); if(ndiAcc >= .98){ ndiAcc = Math.max(0, ndiAcc - 1); lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; } }
   E.render(st);
   if(st.ndi) ndiSend(now);
   drawMarkers();
