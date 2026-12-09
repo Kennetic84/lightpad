@@ -386,9 +386,10 @@ vec3 fx(vec2 uv){ float N = 4. + uDensity * 40.; vec2 g = (floor(asp(uv) * N) + 
   v = mix(v, step(.5, v), uFlow); vec3 n = nearest(asp(uv));
   return pal(v) * ss(.3, .8, v) * (.5 + .5 * exp(-n.x * 3.)) * anyTouch() * 1.4; }` },
 
-  { id: 'stars', name: 'Starfield', cat: 'pixel', src: `
+  { id: 'stars', name: 'Starfield', cat: 'pixel', knobs: { speed: 'Speed' }, steps: { speed: [[.47, 'Backward'], [.53, 'Stop'], [1.01, 'Forward']] }, src: `
 vec3 fx(vec2 uv){ vec2 c = tcenter(); vec2 p = asp(uv) - c; vec3 col = vec3(0);
-  for(int l = 0; l < 4; l++){ float z = fract(float(l) * .25 - T * .15); float sc = mix(20., .5, z) * (.5 + uDensity);
+  /* Speed: middle = standing still, up = flying forward, down = backward (top speed a bit calmer than before) */
+  for(int l = 0; l < 4; l++){ float z = fract(float(l) * .25 + uSP * .2); float sc = mix(20., .5, z) * (.5 + uDensity);
     vec2 q = p * sc; vec2 g = floor(q); vec2 o = h22(g + float(l) * 13.); float d = length(fract(q) - o);
     float sz = (.02 + uSize * .1) * z * 2.; col += pal(h21(g)) * ss(sz, 0., d) * ss(0., .2, z) * step(.7, h21(g + 5.)); }
   return col * anyTouch() * 2.; }` },
@@ -1077,7 +1078,7 @@ export const CATS = [
 // faders an effect never reads are greyed out ("—") so you can see what does something
 const USES = {
   size: src => /uSize|lw\(/.test(src), density: src => /uDensity|owlS\(/.test(src), heat: src => /pal\(|uHeat/.test(src),
-  flow: src => /uFlow|\bFT\b|\bF1\b|uFR/.test(src), speed: src => /uSpeed|(^|[^A-Za-z_.])T([^A-Za-z_0-9]|$)|\bFT\b|\bF1\b|gPh\(|gN\(|gKick\(/.test(src),
+  flow: src => /uFlow|\bFT\b|\bF1\b|uFR/.test(src), speed: src => /uSpeed|uSP|(^|[^A-Za-z_.])T([^A-Za-z_0-9]|$)|\bFT\b|\bF1\b|gPh\(|gN\(|gKick\(/.test(src),
 };
 EFFECTS.forEach(e => { const kn = e.knobs || (e.knobs = {}); const off = new Set(kn.off || []);
   for(const k in USES) if(!kn[k] && !USES[k](e.src || '')) off.add(k);

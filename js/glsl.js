@@ -5,7 +5,8 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uBeat, uBar, uBpm, uBeatCount;
 uniform float uPulse;   // how hard the beat flash hits (the Puls fader on effects that don't use Speed; 1 elsewhere)
-uniform float uTS, uFT, uF1, uGB, uFR;   // uGB = beat clock at the Vækst rate (½…4× tempo), uFR = ∫(Flow − .5) dt for turning   // time integrated on the CPU, so turning Speed/Flow glides instead of jumping
+uniform float uTS, uFT, uF1, uGB, uFR, uSP;   // uSP = ∫(Speed − .5)·2 dt: stands still in the middle, forward up, backward down
+   // uGB = beat clock at the Vækst rate (½…4× tempo), uFR = ∫(Flow − .5) dt for turning   // time integrated on the CPU, so turning Speed/Flow glides instead of jumping
 uniform vec4 uT[10];      // x, y (0..1, y up), amount 0..1, age seconds
 uniform vec2 uV[10];      // velocity per touch (uv/s)
 uniform vec2 uR[10];      // two-shot: x = seconds since release (-1 while held), y = hold length

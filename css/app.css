@@ -359,3 +359,10 @@ a.tbtn{display:inline-flex;align-items:center;justify-content:center;text-decora
 .autorate{display:flex;align-items:center;gap:6px;padding:0 8px;font:600 13px/1 var(--cond);color:var(--dim)}
 .autorate input{width:90px;accent-color:var(--acc)}
 .autorate span{min-width:58px}
+
+.tbtn.go{background:#1f9d55;color:#fff;border-color:transparent;font-weight:700;min-width:64px}
+#watchBtn.on{background:var(--red);color:#fff;border-color:transparent}
+body.prep .stage{box-shadow:0 0 0 3px #2f7df6}
+body.prep .stage::before{content:"PREVIEW – live is bottom right";position:absolute;left:10px;top:8px;z-index:5;font:700 12px/1 var(--cond);letter-spacing:.06em;color:#fff;background:#2f7df6;padding:5px 8px;border-radius:6px;pointer-events:none}
+body.watchlive .stage{box-shadow:0 0 0 3px var(--red)}
+body.watchlive .stage::before{content:"LIVE VIEW";position:absolute;left:10px;top:8px;z-index:5;font:700 12px/1 var(--cond);letter-spacing:.06em;color:#fff;background:var(--red);padding:5px 8px;border-radius:6px;pointer-events:none}

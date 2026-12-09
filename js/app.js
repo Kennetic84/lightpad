@@ -563,6 +563,32 @@ let live = true;
 function setLive(v){ live = v; const b = $('#liveBtn'); b.classList.toggle('on', live); b.classList.toggle('prev', !live); b.textContent = live ? 'Live' : 'Preview';
   document.body.classList.toggle('preview', !live); toast(live ? 'Live – output fades in' : 'Preview – output fades out, adjust in peace'); }
 $('#liveBtn').addEventListener('click', () => setLive(!live));
+// ── Prep (preview / program): what's live keeps going out while you build the next look on the big screen; GO fades it over ──
+let prep = null, watchLive = false, lastSt = null;
+const cp = v => v && v.slice ? v.slice() : v;
+function startPrep(){ if(OUTPUT_ONLY || !lastSt) return;
+  const s = lastSt; prep = { layers: JSON.parse(JSON.stringify(S.layers)), faders: { ...s.faders }, palette: palNow.map(c => c.slice()), palHex: S.palette.slice(), palIdx: S.palIdx, mirror: S.mirror,
+    touch: { touchArr: cp(s.touchArr), relArr: cp(s.relArr), velArr: s.velArr ? new Float32Array(s.velArr.length) : s.velArr, touchLocal: cp(s.touchLocal), touchRemote: cp(s.touchRemote),
+      touchArrRaw: cp(s.touchArrRaw), relArrRaw: cp(s.relArrRaw), velArrRaw: s.velArrRaw ? new Float32Array(s.velArrRaw.length) : s.velArrRaw, touchLocalRaw: cp(s.touchLocalRaw), touchRemoteRaw: cp(s.touchRemoteRaw), touchDown: cp(s.touchDown), anyDown: s.anyDown, env: s.env } };
+  if(ghosts){ ghosts = null; xT = 1; E.endGhosts(); }
+  E.editToProg(S.layers.length); watchLive = false; renderPrep(); toast('Prep – build the next look here; live keeps running (bottom right). Press GO to send it'); }
+function goPrep(){ if(!prep) return; const fs = Math.max(.3, sceneFadeSec());
+  ghosts = prep.layers; E.progToGhosts(ghosts.length); xT = 0; xDur = fs;   // the old live look keeps running while it fades out
+  palFrom = prep.palette; palTo = S.palette.map(hexToRgb); palT = 0; palDur = fs * 1000; palNow = palFrom.map(c => c.slice());
+  prep = null; watchLive = false; renderPrep(); toast('GO'); }
+function cancelPrep(){ if(!prep) return;   // throw the changes away: back to what is live
+  S.layers = prep.layers; S.mirror = prep.mirror; touches.mirror = S.mirror; S.palette = prep.palHex; S.palIdx = prep.palIdx; palNow = prep.palette; palT = 1;
+  E.progToGhosts(S.layers.length); E.endGhosts(); E.editToProg(0);
+  prep = null; watchLive = false; renderPrep(); renderLayers(); renderFxGrid(); renderStageBar(); renderColour(); updateAccent(); save(); toast('Prep cancelled'); }
+function renderPrep(){ const on = !!prep; $('#prepBtn').hidden = on; $('#goBtn').hidden = !on; $('#watchBtn').hidden = !on; $('#prepX').hidden = !on;
+  $('#watchBtn').classList.toggle('on', watchLive); document.body.classList.toggle('prep', on && !watchLive); document.body.classList.toggle('watchlive', on && watchLive); }
+$('#prepBtn').addEventListener('click', startPrep);
+$('#goBtn').addEventListener('click', goPrep);
+$('#prepX').addEventListener('click', cancelPrep);
+$('#watchBtn').addEventListener('click', () => { watchLive = !watchLive; renderPrep(); });
+document.addEventListener('keydown', e => { if(e.target.matches('input,select,textarea')) return;
+  if(e.key === 'p' || e.key === 'P'){ prep ? goPrep() : startPrep(); }
+  else if(e.key === 'Escape' && prep) cancelPrep(); });
 document.addEventListener('keydown', e => { if(!e.target.matches('input,select,textarea') && (e.key === 'o' || e.key === 'O')) setLive(!live); });
 function toggleBlackout(){ blackout = !blackout; $('#boBtn').classList.toggle('on', blackout); if(!OUTPUT_ONLY) toast(blackout ? 'Blackout – output fades to black (you still see it here)' : 'Output fades back in'); }
 // Live/Preview and Blackout fade the OUTPUT (NDI, DMX, output window) over Out fade time – your own screen keeps showing everything
@@ -836,7 +862,7 @@ function renderInput(){
 }
 // ── MIDI ──
 const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'], ['bump0', 'Bump Low'], ['bump1', 'Bump Mid'], ['bump2', 'Bump High'], ['bump3', 'Bump White'],
-  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['autoRate', 'Auto speed'], ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
+  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['prep', 'Prep / GO'], ['autoRate', 'Auto speed'], ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
   const k = midiKey(m); midiLast = `${midiLabel(k)} = ${Math.round(m.val * 127)}`;
@@ -852,6 +878,7 @@ const midi = new Midi(m => {
   else if(target === 'sync') tempo.sync();
   else if(target === 'blackout') toggleBlackout();
   else if(target === 'holdColour') $('#holdCol').click();
+  else if(target === 'prep'){ prep ? goPrep() : startPrep(); }
   else if(target === 'latch'){ $('#latchBtn').click(); }
   else if(target === 'loop'){ $('#loopBtn').click(); }
   else if(target === 'auto'){ $('#autoBtn').click(); }
@@ -939,7 +966,7 @@ function remoteSend(now){
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
-  const state = { faders: S.faders, layers: S.layers, mirror: S.mirror, latch: S.latch, palette: S.palette, palIdx: S.palIdx, bpm: +tempo.bpm.toFixed(2),
+  const state = { faders: prep ? prep.faders : S.faders, layers: prep ? prep.layers : S.layers, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, bpm: +tempo.bpm.toFixed(2),
     res: [S.out.w, S.out.h], blackout: blackout || !live, bumps, blockView: S.blockView, hexView: !!S.hexView, hexCells: S.hexCells, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text };
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
@@ -1094,10 +1121,13 @@ function step(now){
   const oL = stepOutLevel(dt, S.input.enabled && deskBlackout); st.outLevel = oL; st.screenLevel = OUTPUT_ONLY ? oL : 1; st.blackout = oL <= 0;
   // even pacing: count frames instead of milliseconds, so 30 fps on a 60 Hz screen is exactly every 2nd frame (no 33/50 ms wobble)
   if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY){ ndiAcc = Math.min(2, ndiAcc + dt * S.out.ndi.fps); if(ndiAcc >= .98){ ndiAcc = Math.max(0, ndiAcc - 1); lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; } }
+  if(prep){ st.prog = { ...st, ...prep.touch, layers: prep.layers, ghosts: null, faders: { ...prep.faders, master: st.faders.master }, palette: prep.palette, mirror: prep.mirror, liOff: 200 }; st.watchLive = watchLive; }
+  lastSt = st;
   E.render(st);
   if(st.ndi) ndiSend(now);
   drawMarkers();
-  if(outCtx && outWin && !outWin.closed) outCtx.drawImage(canvas, 0, 0);
+  if(outCtx && outWin && !outWin.closed){ if(prep && !watchLive){ const W = canvas.width, H = canvas.height, pw = Math.round(W * .26), ph = Math.round(H * .26), m = Math.round(W * .012);
+      outCtx.drawImage(canvas, W - pw - m, H - m - ph, pw, ph, 0, 0, outCtx.canvas.width, outCtx.canvas.height); } else outCtx.drawImage(canvas, 0, 0); }
   // send DMX
   if(st.readGrid && now - lastSend >= 1000 / S.out.fps){
     lastSend = now;

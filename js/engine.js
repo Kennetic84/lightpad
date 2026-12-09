@@ -212,6 +212,7 @@ export class Engine {
     this.fbB = this.makeTarget(w, h, true);
     this.finalT = this.makeTarget(w, h, false);
     this.hexT = this.makeTarget(w, h, false);
+    this.progT = this.makeTarget(w, h, false); this.hexT2 = this.makeTarget(w, h, false);
     Object.values(this.sims).forEach(s => s.resize && s.resize(w, h));
   }
 
@@ -280,19 +281,36 @@ export class Engine {
   }
 
   // s = full frame state from app
+  // Prep (preview/program): the look that goes OUT is composed first into progT, then your preview into finalT.
+  // Outputs (NDI, DMX, output window) take progT; your screen shows the preview (or the live picture when you look at it).
   render(s){
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
+    if(s.prog && !s.testPattern){ this.compose(s.prog); this.copyTo(this.finalT, this.progT); }
+    this.compose(s);
+    this.toScreenAndGrid(s);
+  }
+  copyTo(a, b){ const gl = this.gl; this.target(b); gl.disable(gl.BLEND); gl.useProgram(this.blit.p); this.tex(0, a.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1); this.draw(); }
+  // hand the program's clocks/trails (slots 200+) over to the fading-out ghosts (100+) when Go is pressed
+  progToGhosts(n){ this.endGhosts(); this._ls = this._ls || {}; this.lfb = this.lfb || [];
+    for(let i = 0; i < n; i++){ if(this._ls[200 + i]) this._ls[100 + i] = this._ls[200 + i]; delete this._ls[200 + i]; if(this.lfb[200 + i]){ this.lfb[100 + i] = this.lfb[200 + i]; this.lfb[200 + i] = undefined; } } }
+  editToProg(n){ this.endProg(); this._ls = this._ls || {}; this.lfb = this.lfb || [];
+    for(let i = 0; i < n; i++){ if(this._ls[i]) this._ls[200 + i] = this._ls[i]; delete this._ls[i]; if(this.lfb[i]){ this.lfb[200 + i] = this.lfb[i]; this.lfb[i] = undefined; } } }
+  endProg(){ if(this._ls) for(const k of Object.keys(this._ls)) if(+k >= 200) delete this._ls[k];
+    if(this.lfb) for(let k = 200; k < this.lfb.length; k++){ const T = this.lfb[k]; if(T){ ['s', 'a', 'b'].forEach(x => this.freeTarget(T[x])); this.lfb[k] = undefined; } } }
+  compose(s){
+    const gl = this.gl;
     if(s.testPattern){
       this.target(this.finalT); gl.disable(gl.BLEND); gl.useProgram(this.testP.p);
       gl.uniform2f(this.testP.u.uGrid, s.grid[0], s.grid[1]); gl.uniform1f(this.testP.u.uTime, s.time); this.draw();
-      this.toScreenAndGrid(s); return;
+      return;
     }
     // 1) layers → accum / flash
     this.target(this.accum); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     this.target(this.flash); gl.clear(gl.COLOR_BUFFER_BIT);
     // scene fade: the old scene's layers (slots 100+) keep running while they fade out under the new ones
-    const list = s.ghosts ? [...s.ghosts.map((L, i) => [100 + i, L]), ...s.layers.entries()] : s.layers.entries();
+    const off = s.liOff || 0;   // the program's layers keep their own clocks and trails (slots 200+)
+    const list = s.ghosts ? [...s.ghosts.map((L, i) => [100 + i, L]), ...s.layers.entries()] : off ? s.layers.map((L, i) => [off + i, L]) : s.layers.entries();
     for(const [li, L] of list){
       if(!L.on || L.opacity <= 0.001) continue;
       let opacity = L.opacity * (L.hold ? s.anyDown : 1);
@@ -354,14 +372,14 @@ export class Engine {
     gl.uniform1f(this.final.u.uScreen, s.screenLevel === undefined ? 1 : s.screenLevel);
     gl.uniform3fv(this.final.u.uBump, s.bump || [0, 0, 0]);
     this.draw();
-    this.toScreenAndGrid(s);
   }
 
   toScreenAndGrid(s){
     const gl = this.gl;
+    const OUT = s.prog && !s.testPattern ? this.progT : this.finalT;   // what goes out
     // grid sampling
     if(this.gridT){
-      this.target(this.gridT); gl.useProgram(this.gridP.p); this.tex(0, this.finalT.tex);
+      this.target(this.gridT); gl.useProgram(this.gridP.p); this.tex(0, OUT.tex);
       gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform4f(this.gridP.u.uRect, 0, 0, 1, 1); this.draw();
       if(s.readGrid) this.readGridAsync();
     }
@@ -372,7 +390,7 @@ export class Engine {
         const cols = Math.max(1, Math.min(512, g.cols | 0)), rows = Math.max(1, Math.min(512, g.rows | 0));
         let R = this.groupReaders[i];
         if(!R || R.w !== cols || R.h !== rows){ if(R) this.freeReader(R); R = this.groupReaders[i] = this.makeReader(cols, rows); }
-        this.target(R.t); gl.useProgram(this.gridP.p); this.tex(0, this.finalT.tex);
+        this.target(R.t); gl.useProgram(this.gridP.p); this.tex(0, OUT.tex);
         gl.uniform1i(this.gridP.u.uTex, 0); gl.uniform2f(this.gridP.u.uGrid, cols, rows);
         // rect given with y from the top (like the UI); GL textures have y from the bottom
         gl.uniform4f(this.gridP.u.uRect, g.x, 1 - g.y - g.h, g.w, g.h); this.draw();
@@ -381,14 +399,17 @@ export class Engine {
       while(this.groupReaders.length > s.groups.length) this.freeReader(this.groupReaders.pop());
     }
     // hexagon view: honeycomb version of the frame, used for the screen and NDI (DMX keeps the real pixels)
-    const hex = s.hexView; let view = this.finalT;
-    if(hex){ this.target(this.hexT); gl.useProgram(this.hexP.p); this.tex(0, this.finalT.tex); gl.uniform1i(this.hexP.u.uTex, 0);
-      gl.uniform1f(this.hexP.u.uCells, Math.max(2, s.hexCells || 20)); gl.uniform1f(this.hexP.u.uGap, s.blockGap || 0); gl.uniform1f(this.hexP.u.uAspect, this.W / this.H); this.draw(); view = this.hexT; }
+    const hex = s.hexView;
+    const hexOf = (src, dst) => { this.target(dst); gl.useProgram(this.hexP.p); this.tex(0, src.tex); gl.uniform1i(this.hexP.u.uTex, 0);
+      gl.uniform1f(this.hexP.u.uCells, Math.max(2, s.hexCells || 20)); gl.uniform1f(this.hexP.u.uGap, s.blockGap || 0); gl.uniform1f(this.hexP.u.uAspect, this.W / this.H); this.draw(); return dst; };
+    let view = hex ? hexOf(OUT, this.hexT) : OUT;                                   // the outgoing picture
+    let screen = OUT === this.finalT ? view : hex ? hexOf(this.finalT, this.hexT2) : this.finalT;   // your preview
+    if(s.watchLive) screen = view;
     // NDI frame readback (only when asked: it costs a full-frame GPU→CPU copy)
     if(s.ndi){
       const { w, h } = s.ndi;
       if(!this.ndiR || this.ndiR.w !== w || this.ndiR.h !== h){ if(this.ndiR) this.freeReader(this.ndiR); this.ndiR = this.makeReader(w, h); }
-      this.target(this.ndiR.t); gl.useProgram(this.ndiP.p); this.tex(0, view.tex); this.tex(1, this.gridT ? this.gridT.tex : this.finalT.tex);
+      this.target(this.ndiR.t); gl.useProgram(this.ndiP.p); this.tex(0, view.tex); this.tex(1, this.gridT ? this.gridT.tex : OUT.tex);
       gl.uniform1i(this.ndiP.u.uTex, 0); gl.uniform1i(this.ndiP.u.uGridTex, 1); gl.uniform1i(this.ndiP.u.uBlocks, s.blockView && !hex && this.gridT ? 1 : 0);
       gl.uniform2f(this.ndiP.u.uGrid, this.gridSize[0], this.gridSize[1]); gl.uniform1f(this.ndiP.u.uGap, s.blockGap || 0); gl.uniform1f(this.ndiP.u.uLevel, s.outLevel === undefined ? 1 : s.outLevel);
       this.draw(); this.readAsync(this.ndiR);
@@ -400,9 +421,13 @@ export class Engine {
       gl.uniform1i(this.blocksP.u.uTex, 0); gl.uniform2f(this.blocksP.u.uGrid, this.gridSize[0], this.gridSize[1]);
       gl.uniform1f(this.blocksP.u.uGap, s.blockGap || 0);
     } else {
-      gl.useProgram(this.blit.p); this.tex(0, view.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1);
+      gl.useProgram(this.blit.p); this.tex(0, screen.tex); gl.uniform1i(this.blit.u.uTex, 0); gl.uniform1f(this.blit.u.uOpacity, 1);
     }
     this.draw();
+    // Prep: a small picture of what is live, bottom right
+    if(OUT !== this.finalT && !s.watchLive){ const pw = Math.round(this.W * .26), ph = Math.round(this.H * .26), m = Math.round(this.W * .012);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(this.W - pw - m - 2, m - 2, pw + 4, ph + 4); gl.clearColor(.9, .15, .1, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(this.W - pw - m, m, pw, ph); gl.useProgram(this.blit.p); this.tex(0, view.tex); this.draw(); gl.viewport(0, 0, this.W, this.H); }
   }
 
   // ── media layer (image or video file) ──
@@ -465,7 +490,7 @@ export class Engine {
     // faders glide (≈0.12 s) and time is integrated once per frame, so moving Speed or Flow never makes the maths jump
     if(s.time !== st.lt){
       const dt = Math.min(Math.max(s.time - (st.lt ?? s.time), 0), .1); st.lt = s.time;
-      const fxNow = s._lay ? s._lay.fx : null; if(st.fx !== fxNow){ st.fx = fxNow; st.sm = null; st.tS = st.fT = st.f1 = st.fr = 0; }   // a new effect (or scene) starts fresh at its own values, no glide from the old one
+      const fxNow = s._lay ? s._lay.fx : null; if(st.fx !== fxNow){ st.fx = fxNow; st.sm = null; st.tS = st.fT = st.f1 = st.fr = st.sp = 0; }   // a new effect (or scene) starts fresh at its own values, no glide from the old one
       const sm = st.sm || (st.sm = { ...src }); const k = 1 - Math.exp(-dt / .12);
       for(const key of ['size', 'heat', 'flow', 'speed', 'density']) sm[key] += (src[key] - sm[key]) * (dt > 0 ? k : 1);
       // Vækst: pulses are born every 2, 1, ½ … beats; integrated, then gently pulled back onto the beat so it never jumps
@@ -473,7 +498,7 @@ export class Engine {
       if(st.gb == null || st.lb == null){ st.gb = bNow * gr; st.lb = bNow; }
       const dB = bNow - st.lb; st.lb = bNow; st.gb += (dB > 0 && dB < 2 ? dB : 0) * gr;
       let off = bNow * gr - st.gb; off -= Math.round(off); st.gb += off * Math.min(1, dt * 1.5);
-      st.fr = (st.fr || 0) + dt * (sm.flow - .5);
+      st.fr = (st.fr || 0) + dt * (sm.flow - .5); st.sp = (st.sp || 0) + dt * (sm.speed - .5) * 2;
       const rate = .25 + sm.speed * 1.75; st.tS = (st.tS || 0) + dt * rate; st.fT = (st.fT || 0) + dt * rate * (sm.flow - .5); st.f1 = (st.f1 || 0) + dt * rate * sm.flow;
     }
     return st;
@@ -499,6 +524,7 @@ export class Engine {
     gl.uniform1f(u.uSpeed, f.speed); gl.uniform1f(u.uDensity, f.density);
     if(u.uPulse){ this._pulse = this._pulse || new Set(EFFECTS.filter(x => x.pulse).map(x => x.id)); gl.uniform1f(u.uPulse, s._lay && this._pulse.has(s._lay.fx) ? f.speed * 2 : 1); }
     if(u.uGB){ gl.uniform1f(u.uGB, st.gb || 0); gl.uniform1f(u.uFR, st.fr || 0); }
+    if(u.uSP) gl.uniform1f(u.uSP, st.sp || 0);
     if(u.uTS){ gl.uniform1f(u.uTS, st.tS || 0); gl.uniform1f(u.uFT, st.fT || 0); gl.uniform1f(u.uF1, st.f1 || 0); }
     if(u.uSeed) gl.uniform1f(u.uSeed, 0);
   }
