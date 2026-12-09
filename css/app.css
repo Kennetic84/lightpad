@@ -355,3 +355,7 @@ a.tbtn{display:inline-flex;align-items:center;justify-content:center;text-decora
 .scfade input{flex:1;min-width:80px;accent-color:var(--acc)}
 .scfade b{min-width:44px;text-align:right;color:var(--faint);cursor:pointer;font-weight:600}
 .scfade.on b{color:var(--ink)}
+.scfade .chip{padding:6px 10px;font-size:13px}
+.autorate{display:flex;align-items:center;gap:6px;padding:0 8px;font:600 13px/1 var(--cond);color:var(--dim)}
+.autorate input{width:90px;accent-color:var(--acc)}
+.autorate span{min-width:58px}

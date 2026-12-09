@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand" title="Lightpad 1.6 · build 09.12 23:40"><span class="mark" aria-hidden="true"></span>Lightpad <small class="ver">1.6</small></div>
+  <div class="brand" title="Lightpad 1.6 · build 10.12 00:30"><span class="mark" aria-hidden="true"></span>Lightpad <small class="ver">1.6</small></div>
   <nav class="tabs" id="tabs">
     <button data-page="play" class="on">Play</button>
     <button data-page="colour">Colour</button>
@@ -60,15 +60,15 @@
             <button data-m="0" class="on">Mirror off</button><button data-m="1">Sides</button><button data-m="2">Top/bottom</button><button data-m="3">Quad</button><button data-m="4">Kaleido</button>
           </div>
           <button class="chip" id="latchBtn" title="Keep output on without fingers">Latch</button><button class="chip" id="wrapBtn" title="Edges connect: what leaves one side comes in on the other">Wrap</button>
-          <button class="chip" id="blockBtn" title="Show the pixel grid being sent">LED blocks</button><button class="chip" id="hexBtn" title="Turn everything into hexagons (screen and NDI). Size under Output">Hexagons</button>
+          <button class="chip" id="hexBtn" title="Turn everything into hexagons (screen and NDI). Size under Output">Hexagons</button>
           <button class="chip" id="focusBtn" title="Hide layers and effects – bigger stage (key F)">Big stage</button>
-          <div class="loopbox"><button class="chip" id="autoBtn" title="Virtual fingers moving in time – for when your hands are full">Auto</button><button class="chip small" id="autoSpd" title="How fast Auto moves">Calm</button></div>
+          <div class="loopbox"><button class="chip" id="autoBtn" title="Virtual fingers moving in time – for when your hands are full">Auto</button><label class="autorate" title="How fast Auto moves – slide for slower or faster"><input type="range" id="autoRate" min="0" max="1" step="0.01"><span id="autoRateV">Calm</span></label></div>
           <div class="loopbox"><button class="chip" id="loopBtn" title="Record your moves and loop them in time">Loop</button><button class="chip small" id="loopLen" title="Loop length">4 beats</button></div>
           <div class="bumps" id="bumps" title="Hold for fuld farve">
             <button data-b="0">Low</button><button data-b="1">Mid</button><button data-b="2">High</button><button data-b="3">White</button>
           </div>
           <div class="scwrap"><div class="scenes" id="scenes"></div>
-            <label class="scfade" id="scFadeW" title="Scene fade: how slowly one scene goes over into the next. Tap the value to switch between Cut and your fade"><span>Fade</span><input type="range" id="scFade" min="0" max="1" step="0.01"><b id="scFadeV">1 s</b></label></div>
+            <label class="scfade" id="scFadeW" title="Scene fade: how slowly one scene goes over into the next. Tap the value to switch between Cut and your fade"><span>Fade</span><input type="range" id="scFade" min="0" max="1" step="0.01"><b id="scFadeV">1 s</b><button class="chip" id="holdCol" type="button" title="Keep the colours you have now when you change scene. Switch off to get the scene's own colours back">Hold colour</button></label></div>
         </div>
       </div>
       <div class="faders" id="faders"></div>
@@ -204,7 +204,7 @@
     </ol>
     <div class="keys"><span><kbd>Space</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scenes (<kbd>Shift</kbd> = 9–16)</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> bump</span><span><kbd>F</kbd> big stage</span></div>
     <p class="note"><b>Get it for your PC</b> (Art-Net, NDI, iPad): <a href="download.html" target="_blank" rel="noopener">download and setup guide</a>.<br>HOLD on a layer = only visible while you touch. Latch = light stays after you let go. Loop = record moves and play them back in time.</p>
-    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn pri" id="helpClose">Play</button><span class="note" style="margin:0">Lightpad 1.6 · build 09.12 23:40 · Ignition House</span></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn pri" id="helpClose">Play</button><span class="note" style="margin:0">Lightpad 1.6 · build 10.12 00:30 · Ignition House</span></div>
   </div>
 </div>
 <script type="module" src="js/app.js"></script>

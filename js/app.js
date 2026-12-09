@@ -58,7 +58,7 @@ const DEFAULT = () => ({
   midi: { map: {} },
   audioMod: { target: 'none', depth: .6 },
   text: 'LIGHTPAD',
-  autoSpeed: 'rolig',
+  autoSpeed: 'rolig', autoRate: null,
   cat: 'all',
 });
 function defaultBridgeUrl(){
@@ -381,12 +381,11 @@ function makeThumbs(){
 // ───────────────────────── stage bar ─────────────────────────
 function renderStageBar(){
   $$('#mirror button').forEach(b => b.classList.toggle('on', +b.dataset.m === S.mirror));
-  $('#latchBtn').classList.toggle('on', S.latch); $('#wrapBtn').classList.toggle('on', !!S.wrap); $('#blockBtn').classList.toggle('on', S.blockView); $('#hexBtn').classList.toggle('on', !!S.hexView);
+  $('#latchBtn').classList.toggle('on', S.latch); $('#wrapBtn').classList.toggle('on', !!S.wrap); $('#hexBtn').classList.toggle('on', !!S.hexView);
 }
 $('#mirror').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.mirror = +b.dataset.m; touches.mirror = S.mirror; renderStageBar(); save(); });
 $('#wrapBtn').addEventListener('click', () => { S.wrap = !S.wrap; renderStageBar(); save(); toast(S.wrap ? 'Wrap: edges connect' : 'Wrap off'); });
 $('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch){ releaseLatched(); if(auto) $('#autoBtn').click(); } /* Latch off clears everything, Auto's points too */ renderStageBar(); save(); });
-$('#blockBtn').addEventListener('click', () => { S.blockView = !S.blockView; if(S.blockView) S.hexView = false; renderStageBar(); save(); });
 $('#hexBtn').addEventListener('click', () => { S.hexView = !S.hexView; if(S.hexView) S.blockView = false; renderStageBar(); save(); });
 function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; s.anchor = null; } }); }
 touches.listeners.push((type, s) => {
@@ -424,14 +423,23 @@ function loopStop(){ loop.mode = 'off'; LOOP_SLOTS.forEach(i => { const s = touc
 let auto = false;
 // one full trip around the path takes this many beats: higher = calmer
 const AUTO_SPEEDS = [{ id: 'meget', name: 'Very calm', beats: 64, amp: .26 }, { id: 'rolig', name: 'Calm', beats: 32, amp: .3 }, { id: 'medium', name: 'Medium', beats: 16, amp: .34 }, { id: 'vild', name: 'Wild', beats: 8, amp: .38 }];
-function renderAutoSpd(){ const a = AUTO_SPEEDS.find(x => x.id === S.autoSpeed) || AUTO_SPEEDS[1]; $('#autoSpd').textContent = a.name; }
-$('#autoSpd').addEventListener('click', () => { const i = AUTO_SPEEDS.findIndex(x => x.id === S.autoSpeed); S.autoSpeed = AUTO_SPEEDS[(Math.max(0, i) + 1) % AUTO_SPEEDS.length].id; renderAutoSpd(); save(); });
+// Auto speed is a smooth slider now: one round takes 128 beats (far left) … 4 beats (far right); changes glide, the path never jumps
+if(S.autoRate == null){ const old = { meget: .2, rolig: .4, medium: .6, vild: .8 }; S.autoRate = old[S.autoSpeed] ?? .4; }
+const autoBeatsFor = r => 128 * Math.pow(1 / 32, r);
+function autoName(r){ return r < .25 ? 'Very calm' : r < .5 ? 'Calm' : r < .7 ? 'Medium' : r < .85 ? 'Fast' : 'Wild'; }
+function renderAutoSpd(){ $('#autoRate').value = S.autoRate; $('#autoRateV').textContent = autoName(S.autoRate); }
+$('#autoRate').addEventListener('input', e => { S.autoRate = +e.target.value; renderAutoSpd(); save(); });
+let autoPh = 0, autoLastB = null, autoR = null, autoLastT = 0;
 $('#autoBtn').addEventListener('click', () => { auto = !auto; if(auto && loop.mode !== 'off') loopStop();
   LOOP_SLOTS.forEach(i => { touches.slots[i].reserved = auto; if(!auto) touches.slots[i].down = false; }); $('#autoBtn').classList.toggle('on', auto); });
 function autoTick(){
   if(!auto) return;
-  const spd = AUTO_SPEEDS.find(a => a.id === S.autoSpeed) || AUTO_SPEEDS[1];
-  const b = tempo.beats() / spd.beats, n = 1 + Math.round(S.faders.density * 2), amp = spd.amp;
+  // the phase is integrated, so moving the speed slider (or tapping a new tempo) changes the pace without a jump
+  const nowB = tempo.beats(), tN = performance.now();
+  if(autoR == null){ autoR = S.autoRate; autoPh = nowB / autoBeatsFor(autoR); }
+  autoR += (S.autoRate - autoR) * (1 - Math.exp(-Math.max(0, tN - autoLastT) / 500)); autoLastT = tN;
+  const dB = autoLastB == null ? 0 : nowB - autoLastB; autoLastB = nowB; autoPh += Math.min(Math.max(dB, 0), 1) / autoBeatsFor(autoR);
+  const b = autoPh, n = 1 + Math.round(S.faders.density * 2), amp = .24 + .16 * autoR;
   // Latch + Auto: Auto takes over the points your fingers left behind and moves them around where you put them.
   // Your fingers always win: while one is down, nothing moves; when you let go, Auto continues with the new points.
   // points that are latched, or were just let go and are still fading out, keep moving (even while a finger is down)
@@ -499,6 +507,13 @@ $('#scFade').addEventListener('input', e => { S.sceneFade = posToFade(+e.target.
 $('#scFadeV').addEventListener('click', () => { S.sceneFade = sceneFadeSec() > 0 ? 0 : (S.lastSceneFade || 1); if(S.sceneFade) S.lastSceneFade = S.sceneFade; renderSceneFade(); save(); });
 $('#scFade').addEventListener('change', () => { if(sceneFadeSec() > 0) S.lastSceneFade = S.sceneFade; save(); });
 renderSceneFade();
+// Hold colour: scenes change effects but keep the colours you have now; switching it off fades to the active scene's own colours
+function renderHoldColour(){ $('#holdCol').classList.toggle('on', !!S.holdColour); }
+$('#holdCol').addEventListener('click', () => { S.holdColour = !S.holdColour; renderHoldColour();
+  const sc = activeScene >= 0 && S.scenes[activeScene];
+  if(!S.holdColour && sc && sc.palette.join() !== S.palette.join()) setPalette(sc.palette, sc.palIdx, Math.max(600, sceneFadeSec() * 1000));
+  toast(S.holdColour ? 'Hold colour – scenes keep these colours' : 'Scenes bring their own colours again'); save(); });
+renderHoldColour();
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
   if(b.classList.contains('store')){ saving = !saving; renderScenes(); return; }
   const i = +b.dataset.i;
@@ -519,7 +534,8 @@ function recallScene(sc){
   // each layer brings its own faders, so they are set at once (no slide = no sideways jump); only Trails fades over
   const selF = (S.layers[S.sel] && S.layers[S.sel].f) || sc.faders; PER.forEach(k => { S.faders[k] = selF[k] ?? S.faders[k]; }); selShown = S.layers[S.sel];
   faderFrom = { ...S.faders }; faderTo = { ...S.faders }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
-  S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx, fs > .05 ? fs * 1000 : undefined);
+  S.mirror = sc.mirror; touches.mirror = S.mirror;
+  if(!S.holdColour) setPalette(sc.palette, sc.palIdx, fs > .05 ? fs * 1000 : undefined);   // Hold colour: keep today's colours while jumping through scenes
   renderLayers(); renderFxGrid(); renderStageBar(); FADERS.forEach(f => updateFader(f.k));
 }
 
@@ -808,7 +824,7 @@ function renderInput(){
 }
 // ── MIDI ──
 const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'], ['bump0', 'Bump Low'], ['bump1', 'Bump Mid'], ['bump2', 'Bump High'], ['bump3', 'Bump White'],
-  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
+  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['autoRate', 'Auto speed'], ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
   const k = midiKey(m); midiLast = `${midiLabel(k)} = ${Math.round(m.val * 127)}`;
@@ -816,12 +832,14 @@ const midi = new Midi(m => {
   const target = Object.keys(S.midi.map).find(t => S.midi.map[t] === k); if(!target) { const l = $('#midiLast'); if(l) l.textContent = midiLast; return; }
   if(S.faders[target] !== undefined){ if(m.type !== 'note'){ S.faders[target] = m.val; updateFader(target); save(); } return; }
   const press = m.type === 'note' ? m.on : m.val > .5;
+  if(target === 'autoRate'){ if(m.type !== 'note'){ S.autoRate = m.val; renderAutoSpd(); save(); } return; }
   if(target === 'sceneFade'){ if(m.type !== 'note'){ S.sceneFade = posToFade(m.val); renderSceneFade(); save(); } return; }
   if(target.startsWith('bump')){ setBump(+target.slice(4), press); return; }
   if(!press) return;
   if(target === 'tap'){ tempo.tap(); S.tempo.bpm = tempo.bpm; }
   else if(target === 'sync') tempo.sync();
   else if(target === 'blackout') toggleBlackout();
+  else if(target === 'holdColour') $('#holdCol').click();
   else if(target === 'latch'){ $('#latchBtn').click(); }
   else if(target === 'loop'){ $('#loopBtn').click(); }
   else if(target === 'auto'){ $('#autoBtn').click(); }
