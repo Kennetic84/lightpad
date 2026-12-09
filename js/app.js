@@ -718,7 +718,7 @@ function renderOutput(){
   $('#bridgeCard').innerHTML = `<h3>Bridge (Art-Net / sACN) <span class="pill ${bridge.status === 'online' ? 'online' : bridge.status === 'connecting' ? 'wait' : ''}" id="bStat"><i></i><em>${esc(bridge.status)}</em></span></h3>
     <p class="note">The browser can't send UDP by itself. Start the small bridge on the computer – it sends to your fixtures and takes in your desk.</p>
     <div class="row">${field('Connect', 'out.bridgeOn', 'toggle')}${field('Bridge address', 'out.bridgeUrl', 'text')}</div>
-    <div class="row" style="margin-top:10px">${field('Protocol out', 'out.proto', 'select', { options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)']] })}
+    <div class="row" style="margin-top:10px">${field('Protocol out', 'out.proto', 'select', { options: [['artnet', 'Art-Net'], ['sacn', 'sACN (E1.31)'], ['off', 'Off (NDI only)']] })}
       ${field('Destination', 'out.dest', 'text')}${field('Frames/sec', 'out.fps', 'number', { min: 1, max: 44 })}</div>
     <div class="row" style="margin-top:10px">${field('Remote', 'out.remote', 'select', { options: [['solo', 'Standalone'], ['send', 'Play from here (send touch to PC)'], ['recv', 'Receive touch (this PC sends the light)']] })}</div>
     <p class="note" style="margin-top:6px">Tablet + PC: open <code>http://pc-ip:8090</code> on the tablet and pick <em>Play from here</em>. On the PC pick <em>Receive touch</em>.</p>
@@ -1076,7 +1076,7 @@ function step(now){
     const fade = px => { if(oL >= 1) return px; const q = new Uint8Array(px.length); if(oL > 0) for(let i = 0; i < px.length; i++) q[i] = px[i] * oL; return q; };
     const grpLive = S.patch.groups.filter(g => g.enabled).map((g, i) => ({ ...g, pixels: E.groupReaders && E.groupReaders[i] ? fade(E.groupReaders[i].pixels) : new Uint8Array(g.cols * g.rows * 4) }));
     lastUniverses = buildUniverses(S.patch, E.gridSize, fade(E.gridPixels), palNow, level, grpLive);
-    if(bridgeOn && S.out.remote !== 'send' && !OUTPUT_ONLY) bridge.send(lastUniverses);
+    if(bridgeOn && S.out.remote !== 'send' && !OUTPUT_ONLY && S.out.proto !== 'off') bridge.send(lastUniverses);   // Off = NDI only, no lighting data on the network
     if(page === 'output') drawLedPreview();
     if(page === 'patch'){ if($('#monU').options.length !== lastUniverses.size) fillMonU(); drawDmxMon(); }
   }

@@ -81,3 +81,4 @@
 
 ## 1.6
 - **NDI delay fixed**: frames could pile up between the browser and the bridge (up to ~10 frames behind). Now only one frame is on its way at a time; a frame that can't go is skipped instead of queued. Needs the new bridge (1.6) for the full effect.
+- Protocol out: new **Off (NDI only)** – no Art-Net/sACN on the network when you only use NDI.
