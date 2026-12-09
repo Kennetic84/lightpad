@@ -39,7 +39,7 @@ const DEFAULT = () => ({
   sel: 0,
   faders: Object.fromEntries(FADERS.map(f => [f.k, f.d])),
   mirror: 0, latch: false, blockView: false, hexView: false, hexCells: 20, markers: true,
-  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, customPals: [], fxMem: {}, customFx: [],
+  palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, sceneFade: 1, customPals: [], fxMem: {}, customFx: [],
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
     bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
@@ -71,6 +71,7 @@ let S = DEFAULT();
 if(Math.min(screen.width, screen.height) < 700){ S.out.w = 960; S.out.h = 540; }
 try { const raw = localStorage.getItem('lightpad.v1'); if(raw){ const saved = JSON.parse(raw); S = deepMerge(DEFAULT(), saved); } } catch(_){}
 if(S.scenes.every(x => !x)) S.scenes = JSON.parse(JSON.stringify(FACTORY_SCENES));
+while(S.scenes.length < 16) S.scenes.push(null);   // 16 scene slots
 function deepMerge(a, b){
   if(Array.isArray(a)) return Array.isArray(b) ? b : a;
   if(a && typeof a === 'object'){ const o = { ...a }; for(const k in b) o[k] = k in a ? deepMerge(a[k], b[k]) : b[k]; return o; }
@@ -96,9 +97,10 @@ const bridge = new BridgeClient();
 const audio = new AudioBeat(() => { if(S.tempo.source === 'lyd') tempo.onset(); });   // follows the music gently, never hard-resets the beat
 
 let palNow = S.palette.map(hexToRgb), palFrom = palNow, palTo = palNow, palT = 1;
-function setPalette(hexes, idx){
-  S.palette = hexes.slice(); if(idx !== undefined) S.palIdx = idx;
-  palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = S.palFade > 0 ? 0 : 1; if(palT >= 1) palNow = palTo;
+let palDur = 600;
+function setPalette(hexes, idx, fadeMs){
+  S.palette = hexes.slice(); if(idx !== undefined) S.palIdx = idx; palDur = fadeMs ?? S.palFade;
+  palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = palDur > 0 ? 0 : 1; if(palT >= 1) palNow = palTo;
   updateAccent(); save(); renderColour();
   clearTimeout(setPalette.t); setPalette.t = setTimeout(() => { if(thumbs._pal && thumbs._pal !== S.palette.join()) makeThumbs(); }, 1500);
 }
@@ -486,9 +488,17 @@ function sceneThumb(){ try { const c = document.createElement('canvas'); c.width
   x.drawImage(canvas, (canvas.width - tw) / 2, (canvas.height - th) / 2, tw, th, 0, 0, 96, 54); return c.toDataURL('image/jpeg', .7); } catch(_){ return null; } }
 let saving = false, faderFrom = null, faderTo = null, faderT = 1;
 function renderScenes(){
-  $('#scenes').innerHTML = S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''} ${sc && sc.thumb ? 'th' : ''} ${i === activeScene ? 'cur' : ''}" style="${sc ? `--sc:${sc.palette[1]};` : ''}${sc && sc.thumb ? `background-image:url(${sc.thumb})` : ''}" title="${sc ? esc(sc.name || 'Scene ' + (i + 1)) : 'Empty'}">${i + 1}</button>`).join('') + `<button class="store">${saving ? 'Pick' : 'Save'}</button>`;
+  $('#scenes').innerHTML = '<div class="scgrid">' + S.scenes.map((sc, i) => `<button data-i="${i}" class="${sc ? 'has' : ''} ${sc && sc.thumb ? 'th' : ''} ${i === activeScene ? 'cur' : ''}" style="${sc ? `--sc:${sc.palette[1]};` : ''}${sc && sc.thumb ? `background-image:url(${sc.thumb})` : ''}" title="${sc ? esc(sc.name || 'Scene ' + (i + 1)) : 'Empty'}${i < 8 ? ' · key ' + (i + 1) : ' · Shift+' + (i - 7)}">${i + 1}</button>`).join('') + `</div><button class="store">${saving ? 'Pick' : 'Save'}</button>`;
   $('#scenes').classList.toggle('saving', saving);
 }
+// scene fade slider: 0 = cut, then 0.1 s … 10 s (log scale)
+function fadeToPos(s){ return s <= 0 ? 0 : Math.min(1, Math.max(.03, Math.log(s / .1) / Math.log(100))); }
+function posToFade(v){ return v < .03 ? 0 : +(0.1 * Math.pow(100, v)).toFixed(v < .5 ? 2 : 1); }
+function renderSceneFade(){ $('#scFade').value = fadeToPos(sceneFadeSec()); const s = sceneFadeSec(); $('#scFadeV').textContent = s <= 0 ? 'Cut' : s < 1 ? s.toFixed(1) + ' s' : (s < 10 ? s.toFixed(1) : Math.round(s)) + ' s'; $('#scFadeW').classList.toggle('on', s > 0); }
+$('#scFade').addEventListener('input', e => { S.sceneFade = posToFade(+e.target.value); renderSceneFade(); save(); });
+$('#scFadeV').addEventListener('click', () => { S.sceneFade = sceneFadeSec() > 0 ? 0 : (S.lastSceneFade || 1); if(S.sceneFade) S.lastSceneFade = S.sceneFade; renderSceneFade(); save(); });
+$('#scFade').addEventListener('change', () => { if(sceneFadeSec() > 0) S.lastSceneFade = S.sceneFade; save(); });
+renderSceneFade();
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
   if(b.classList.contains('store')){ saving = !saving; renderScenes(); return; }
   const i = +b.dataset.i;
@@ -497,13 +507,19 @@ $('#scenes').addEventListener('click', e => { const b = e.target.closest('button
     activeScene = i; if(envV > .3) S.scenes[i].thumb = sceneThumb(); }
   else if(S.scenes[i]){ recallScene(S.scenes[i]); activeScene = i; toast(S.scenes[i].name || `Scene ${i + 1}`); }
   renderScenes(); save(); });
+// scene fade: the old scene keeps running as "ghost" layers and fades out while the new one fades in
+let ghosts = null, xT = 1, xDur = 1;
+function sceneFadeSec(){ return Math.max(0, +S.sceneFade || 0); }
 function recallScene(sc){
   const idx = S.scenes.indexOf(sc); if(idx >= 0){ activeScene = idx; setTimeout(renderScenes, 0); }
+  const fs = OUTPUT_ONLY ? 0 : sceneFadeSec();
+  if(fs > .05){ ghosts = JSON.parse(JSON.stringify(S.layers)); E.beginGhosts(ghosts.length); xT = 0; xDur = fs; }
+  else if(ghosts){ ghosts = null; xT = 1; E.endGhosts(); }
   S.layers = JSON.parse(JSON.stringify(sc.layers));
   // each layer brings its own faders, so they are set at once (no slide = no sideways jump); only Trails fades over
   const selF = (S.layers[S.sel] && S.layers[S.sel].f) || sc.faders; PER.forEach(k => { S.faders[k] = selF[k] ?? S.faders[k]; }); selShown = S.layers[S.sel];
   faderFrom = { ...S.faders }; faderTo = { ...S.faders }; faderT = S.palFade > 0 ? 0 : 1; if(faderT >= 1) Object.assign(S.faders, faderTo);
-  S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx);
+  S.mirror = sc.mirror; touches.mirror = S.mirror; setPalette(sc.palette, sc.palIdx, fs > .05 ? fs * 1000 : undefined);
   renderLayers(); renderFxGrid(); renderStageBar(); FADERS.forEach(f => updateFader(f.k));
 }
 
@@ -523,7 +539,7 @@ document.addEventListener('keydown', e => {
   if(e.code === 'Space'){ e.preventDefault(); tempo.tap(); S.tempo.bpm = tempo.bpm; }
   if(e.key === 'b' || e.key === 'B') toggleBlackout();
   if(e.key === '?'){ help.hidden = false; }
-  if(/^[1-8]$/.test(e.key) && S.scenes[+e.key - 1]) recallScene(S.scenes[+e.key - 1]);
+  const dk = /^Digit([1-8])$/.exec(e.code); if(dk && !e.ctrlKey && !e.metaKey && !e.altKey){ const i = +dk[1] - 1 + (e.shiftKey ? 8 : 0); if(S.scenes[i]){ recallScene(S.scenes[i]); toast(S.scenes[i].name || `Scene ${i + 1}`); } }
 });
 let blackout = false;
 // Live / Preview: in preview you play and adjust on the screen, but nothing goes out (DMX, NDI and the ?output view get black)
@@ -792,7 +808,7 @@ function renderInput(){
 }
 // ── MIDI ──
 const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'], ['bump0', 'Bump Low'], ['bump1', 'Bump Mid'], ['bump2', 'Bump High'], ['bump3', 'Bump White'],
-  ...Array.from({ length: 8 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
+  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ...Array.from({ length: 6 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
   const k = midiKey(m); midiLast = `${midiLabel(k)} = ${Math.round(m.val * 127)}`;
@@ -800,6 +816,7 @@ const midi = new Midi(m => {
   const target = Object.keys(S.midi.map).find(t => S.midi.map[t] === k); if(!target) { const l = $('#midiLast'); if(l) l.textContent = midiLast; return; }
   if(S.faders[target] !== undefined){ if(m.type !== 'note'){ S.faders[target] = m.val; updateFader(target); save(); } return; }
   const press = m.type === 'note' ? m.on : m.val > .5;
+  if(target === 'sceneFade'){ if(m.type !== 'note'){ S.sceneFade = posToFade(m.val); renderSceneFade(); save(); } return; }
   if(target.startsWith('bump')){ setBump(+target.slice(4), press); return; }
   if(!press) return;
   if(target === 'tap'){ tempo.tap(); S.tempo.bpm = tempo.bpm; }
@@ -1027,7 +1044,7 @@ function step(now){
   if(faderT < 1 && faderTo){ faderT = Math.min(1, faderT + dt * 1000 / Math.max(1, S.palFade)); const k = faderT * faderT * (3 - 2 * faderT);
     for(const f of FADERS){ if(f.k === 'master') continue; S.faders[f.k] = faderFrom[f.k] + (faderTo[f.k] - faderFrom[f.k]) * k; updateFader(f.k); } if(faderT >= 1) save(); }
   // palette crossfade
-  if(palT < 1){ palT = Math.min(1, palT + dt * 1000 / Math.max(1, S.palFade)); palNow = mixPal(palFrom, palTo, palT * palT * (3 - 2 * palT)); }
+  if(palT < 1){ palT = Math.min(1, palT + dt * 1000 / Math.max(1, palDur)); palNow = mixPal(palFrom, palTo, palT * palT * (3 - 2 * palT)); }
   audio.poll(); if(audio.ok && page === 'input'){ const m = $('#micLvl'); if(m) m.style.width = Math.min(100, audio.level * 400) + '%'; }
   const ts = tempo.state();
   const bridgeOn = bridge.status === 'online';
@@ -1040,6 +1057,8 @@ function step(now){
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
     ndi: null, ndiActive: S.out.ndi.on && !OUTPUT_ONLY,
   };
+  if(xT < 1){ xT = Math.min(1, xT + dt / xDur); if(xT >= 1){ ghosts = null; E.endGhosts(); } }
+  if(xT < 1){ const k = xT * xT * (3 - 2 * xT); st.layers = S.layers.map(L => ({ ...L, opacity: L.opacity * k })); st.ghosts = ghosts && ghosts.map(L => ({ ...L, opacity: L.opacity * (1 - k) })); }
   const oL = stepOutLevel(dt, S.input.enabled && deskBlackout); st.outLevel = oL; st.screenLevel = OUTPUT_ONLY ? oL : 1; st.blackout = oL <= 0;
   if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY && now - lastNdi >= 1000 / S.out.ndi.fps - 2){ lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; }
   E.render(st);

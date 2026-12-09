@@ -74,10 +74,12 @@ main{flex:1;position:relative;overflow:hidden}
 .seg button.on{background:var(--panel);color:var(--ink);box-shadow:inset 0 -2px 0 var(--acc)}
 .chip{height:44px;padding:0 14px;border-radius:11px;border:1px solid var(--line);background:var(--case);font:600 14px/1 var(--cond);color:var(--dim);white-space:nowrap}
 .chip.on{color:#120800;background:var(--acc2);border-color:transparent}
-.scenes{display:flex;gap:4px;margin-left:auto;align-items:center}
-.scenes button{width:44px;height:44px;border-radius:10px;background:var(--case);border:1px solid var(--line);font:600 16px/1 var(--cond);color:var(--faint);position:relative}
+.scwrap{display:flex;flex-direction:column;gap:4px;margin-left:auto;align-items:stretch}
+.scenes{display:flex;gap:4px;align-items:stretch}
+.scgrid{display:grid;grid-template-columns:repeat(8,auto);gap:3px}
+.scenes button{width:40px;height:30px;border-radius:10px;background:var(--case);border:1px solid var(--line);font:600 16px/1 var(--cond);color:var(--faint);position:relative}
 .scenes button.has{color:var(--ink);border-color:var(--line2)}
-.scenes button.has::after{content:"";position:absolute;left:8px;right:8px;bottom:6px;height:3px;border-radius:2px;background:var(--sc,var(--acc))}
+.scenes button.has::after{content:"";position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:var(--sc,var(--acc))}
 .scenes button.store{min-width:56px;width:auto;padding:0 10px;font-size:14px;color:var(--dim)}
 .scenes.saving button.store{background:var(--red);color:#fff;border-color:transparent}
 .scenes.saving button:not(.store){border-color:var(--red)}
@@ -208,7 +210,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:
   .fader .track{min-height:0}
   .layers{grid-template-columns:repeat(3,minmax(0,1fr))}
   .cards2,.cards3,.grid2,.paled{grid-template-columns:1fr}
-  .scenes{margin-left:0;flex-wrap:wrap}
+  .scwrap{margin-left:0}.scenes{flex-wrap:wrap}
   .seg{overflow-x:auto;max-width:100%}
   .seg button{padding:0 9px}
   .fxgrid{max-height:none}
@@ -255,7 +257,7 @@ kbd{font:600 13px/1 ui-monospace,monospace;background:var(--bg);border:1px solid
   .bpm{min-width:84px}
   .stagebar{gap:6px}
   .stagebar .chip,.bumps button{padding:0 10px}
-  .scenes{margin-left:0}
+  .scwrap{margin-left:0}
   .faders{gap:4px;padding:8px 6px}
   .fader,.fader .track{width:38px}
   .fader label{font-size:12px}
@@ -324,7 +326,7 @@ body.wide.focus .faders{height:150px}
 body.preview .stage{box-shadow:0 0 0 3px #f5b400}
 body.outdark:not(.preview) .stage{box-shadow:0 0 0 3px #e0342b}
 /* scene thumbnails */
-.scenes button.th{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;width:64px}
+.scenes button.th{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;width:52px}
 .scenes button.cur{box-shadow:inset 0 0 0 2px var(--ink)}
 
 .fader label.custom{color:var(--acc2);font-size:12px;white-space:nowrap;max-width:58px;overflow:hidden;text-overflow:ellipsis}
@@ -347,3 +349,9 @@ a.tbtn{display:inline-flex;align-items:center;justify-content:center;text-decora
 .cfx{justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
 .cfx .bad{color:#ff7b7b;font-style:normal}
 .fx.addfx{border:1px dashed var(--line2);background:transparent;color:var(--acc2)}
+
+.scenes button.store{height:auto}
+.scfade{display:flex;align-items:center;gap:8px;font:600 13px/1 var(--cond);color:var(--dim)}
+.scfade input{flex:1;min-width:80px;accent-color:var(--acc)}
+.scfade b{min-width:44px;text-align:right;color:var(--faint);cursor:pointer;font-weight:600}
+.scfade.on b{color:var(--ink)}

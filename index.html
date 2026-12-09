@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand" title="Lightpad 1.5 · build 09.12 18:20"><span class="mark" aria-hidden="true"></span>Lightpad <small class="ver">1.5</small></div>
+  <div class="brand" title="Lightpad 1.5 · build 09.12 21:10"><span class="mark" aria-hidden="true"></span>Lightpad <small class="ver">1.5</small></div>
   <nav class="tabs" id="tabs">
     <button data-page="play" class="on">Play</button>
     <button data-page="colour">Colour</button>
@@ -67,7 +67,8 @@
           <div class="bumps" id="bumps" title="Hold for fuld farve">
             <button data-b="0">Low</button><button data-b="1">Mid</button><button data-b="2">High</button><button data-b="3">White</button>
           </div>
-          <div class="scenes" id="scenes"></div>
+          <div class="scwrap"><div class="scenes" id="scenes"></div>
+            <label class="scfade" id="scFadeW" title="Scene fade: how slowly one scene goes over into the next. Tap the value to switch between Cut and your fade"><span>Fade</span><input type="range" id="scFade" min="0" max="1" step="0.01"><b id="scFadeV">1 s</b></label></div>
         </div>
       </div>
       <div class="faders" id="faders"></div>
@@ -201,9 +202,9 @@
       <li>The <b>Colour</b> page changes the palette for the whole library at once.</li>
       <li><b>Patch + Output</b> send the light to your fixtures via the bridge (Art-Net/sACN).</li>
     </ol>
-    <div class="keys"><span><kbd>Space</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scenes</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> bump</span><span><kbd>F</kbd> big stage</span></div>
+    <div class="keys"><span><kbd>Space</kbd> tap</span><span><kbd>B</kbd> blackout</span><span><kbd>1</kbd>–<kbd>8</kbd> scenes (<kbd>Shift</kbd> = 9–16)</span><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> bump</span><span><kbd>F</kbd> big stage</span></div>
     <p class="note"><b>Get it for your PC</b> (Art-Net, NDI, iPad): <a href="download.html" target="_blank" rel="noopener">download and setup guide</a>.<br>HOLD on a layer = only visible while you touch. Latch = light stays after you let go. Loop = record moves and play them back in time.</p>
-    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn pri" id="helpClose">Play</button><span class="note" style="margin:0">Lightpad 1.5 · build 09.12 18:20 · Ignition House</span></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><button class="btn pri" id="helpClose">Play</button><span class="note" style="margin:0">Lightpad 1.5 · build 09.12 21:10 · Ignition House</span></div>
   </div>
 </div>
 <script type="module" src="js/app.js"></script>

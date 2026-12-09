@@ -76,3 +76,5 @@
 - New effect **Video (as is)** in the Image tab (Fit / Fill).
 - Blackout and Live/Preview now **fade the output** (NDI, DMX, output window) over a set time (Output → Out fade, default 1 s) instead of cutting. Your own screen keeps showing everything (red frame = output is dark), so you can set up the next look and fade it in.
 - **Hexagons** button next to LED blocks: turns anything into honeycomb cells on screen, NDI and the output window (size: Output → Hexagons across; gap follows the LED gap). DMX still gets the real pixels.
+- **16 scenes** (two rows; keys 1–8, Shift+1–8 for 9–16; MIDI Scene 1–16).
+- **Scene fade** slider under the scenes (Cut … 10 s): the old scene keeps running and fades out while the new one fades in, colours glide over the same time. Tap the value to switch between Cut and your fade. Also mappable on MIDI.

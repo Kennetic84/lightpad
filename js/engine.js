@@ -195,6 +195,11 @@ export class Engine {
     if(!T){ T = this.lfb[li] = { s: this.makeTarget(this.W, this.H, true), a: this.makeTarget(this.W, this.H, true), b: this.makeTarget(this.W, this.H, true), dirty: true }; }
     if(T.dirty){ const gl = this.gl; gl.clearColor(0, 0, 0, 1); [T.a, T.b].forEach(t => { this.target(t); gl.clear(gl.COLOR_BUFFER_BIT); }); T.dirty = false; }
     return T; }
+  // scene fade: hand each layer's clock and trails to its ghost slot (100+i), so the old scene keeps moving while it fades out
+  beginGhosts(n){ this.endGhosts(); this._ls = this._ls || {}; this.lfb = this.lfb || [];
+    for(let i = 0; i < n; i++){ if(this._ls[i]) this._ls[100 + i] = this._ls[i]; delete this._ls[i]; if(this.lfb[i]){ this.lfb[100 + i] = this.lfb[i]; this.lfb[i] = undefined; } } }
+  endGhosts(){ if(this._ls) for(const k of Object.keys(this._ls)) if(+k >= 100) delete this._ls[k];
+    if(this.lfb) for(let k = 100; k < this.lfb.length; k++){ const T = this.lfb[k]; if(T){ ['s', 'a', 'b'].forEach(x => this.freeTarget(T[x])); this.lfb[k] = undefined; } } }
   freeTarget(t){ if(!t) return; this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fb); }
 
   resize(w, h){
@@ -284,7 +289,9 @@ export class Engine {
     // 1) layers → accum / flash
     this.target(this.accum); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     this.target(this.flash); gl.clear(gl.COLOR_BUFFER_BIT);
-    for(const [li, L] of s.layers.entries()){
+    // scene fade: the old scene's layers (slots 100+) keep running while they fade out under the new ones
+    const list = s.ghosts ? [...s.ghosts.map((L, i) => [100 + i, L]), ...s.layers.entries()] : s.layers.entries();
+    for(const [li, L] of list){
       if(!L.on || L.opacity <= 0.001) continue;
       let opacity = L.opacity * (L.hold ? s.anyDown : 1);
       const ak = !L.audio ? [] : Array.isArray(L.audio) ? L.audio : [L.audio === 'lys' ? 'master' : L.audio];
