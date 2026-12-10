@@ -414,7 +414,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); vec2 ce = tcenter(); float
   return c * anyTouch(); }` },
 
   { id: 'liquid', name: 'Liquid', cat: 'wash', src: `
-vec3 fx(vec2 uv){ vec2 p = asp(uv) * (1. + uDensity * 3.); vec2 c = tcenter(); p += (c - vec2(A * .5, .5)) * .5;
+vec3 fx(vec2 uv){ vec2 p = asp(uv) * (1. + uDensity * 3.);   /* the liquid stays put in space (it used to slide with the fingers' centre, which jumped when a loop restarted or a point wrapped) – your fingers light it up */
   vec2 q = vec2(fbm(p + T * .1), fbm(p + 5.2 - T * .1)); vec2 r = vec2(fbm(p + 4. * q + 1.7 + T * .15), fbm(p + 4. * q + 9.2));
   float v = fbm(p + (2. + uFlow * 4.) * r); vec3 n = nearest(asp(uv));
   return pal(v * 1.3) * ss(.2, .9, v) * mix(1., exp(-n.x * 2.), 1. - uSize) * anyTouch() * 1.5; }` },

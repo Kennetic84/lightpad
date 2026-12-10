@@ -98,3 +98,4 @@
 - Layers have a **✕** to clear them.
 - **GO** no longer flashes the new look (its preview trails were drawn at full strength).
 - **Auto** moves in plain seconds – the BPM/Tap no longer changes its speed.
+- 1.7.2: **Liquid** no longer jumps: the liquid stays put in space instead of sliding with the centre of the fingers (that centre jumped when Auto/Wrap moved a point across the edge or a loop restarted).
