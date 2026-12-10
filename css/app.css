@@ -371,3 +371,14 @@ body.watchlive .stage::before{content:"LIVE VIEW";position:absolute;left:10px;to
 .sl-row button.del:hover{color:#fff;background:var(--red);border-color:transparent}
 .fmttag{position:absolute;right:8px;top:8px;z-index:4;font:600 11px/1 var(--cond);letter-spacing:.04em;color:rgba(255,255,255,.55);background:rgba(0,0,0,.45);padding:4px 7px;border-radius:5px;pointer-events:none}
 .outonly .fmttag{display:none}
+
+.quickpal{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qp-pals{display:flex;gap:4px}
+.qp{width:34px;height:30px;border-radius:7px;border:1px solid var(--line);background:var(--case);display:flex;flex-direction:column;overflow:hidden;padding:0}
+.qp i{flex:1;display:block}
+.qp.on{outline:2px solid var(--ink);outline-offset:1px}
+.qp-cols{display:flex;gap:4px}
+.qp-cols input{width:30px;height:30px;border:1px solid var(--line);border-radius:50%;padding:0;background:none;cursor:pointer;overflow:hidden}
+.qp-cols input::-webkit-color-swatch-wrapper{padding:0}.qp-cols input::-webkit-color-swatch{border:none;border-radius:50%}
+.qp-hue{display:flex;align-items:center;gap:6px;font:600 13px/1 var(--cond);color:var(--dim)}
+.qp-hue input{width:110px;accent-color:var(--acc)}

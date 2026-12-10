@@ -106,10 +106,19 @@ let palNow = S.palette.map(hexToRgb), palFrom = palNow, palTo = palNow, palT = 1
 let palDur = 600;
 function setPalette(hexes, idx, fadeMs){
   S.palette = hexes.slice(); if(idx !== undefined) S.palIdx = idx; palDur = fadeMs ?? S.palFade;
+  if(idx !== undefined && idx >= 0){ S.palUse = S.palUse || {}; const nm = (allPalettes()[idx] || {}).name; if(nm) S.palUse[nm] = (S.palUse[nm] || 0) + 1; }
   palFrom = palNow.map(c => c.slice()); palTo = hexes.map(hexToRgb); palT = palDur > 0 ? 0 : 1; if(palT >= 1) palNow = palTo;
-  updateAccent(); save(); renderColour();
+  updateAccent(); save(); renderColour(); renderQuickPal();
   clearTimeout(setPalette.t); setPalette.t = setTimeout(() => { if(thumbs._pal && thumbs._pal !== S.palette.join()) makeThumbs(); }, 1500);
 }
+// ── quick colours on the Play page: 8 most used palettes, the three colours, and Hue that turns them all ──
+let qpBase = null, qpRot = '';
+function quickPals(){ const all = allPalettes(), use = S.palUse || {};
+  return all.map((p, i) => ({ p, i, n: use[p.name] || 0 })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 8); }
+function renderQuickPal(){ const box = $('#qpPals'); if(!box) return;
+  box.innerHTML = quickPals().map(({ p, i }) => `<button class="qp ${i === S.palIdx ? 'on' : ''}" data-qp="${i}" title="${esc(p.name)}">${p.c.map(c => `<i style="background:${c}"></i>`).join('')}</button>`).join('');
+  document.querySelectorAll('[data-qc]').forEach(inp => { const c = S.palette[+inp.dataset.qc]; if(c && document.activeElement !== inp) inp.value = c; });
+  if(S.palette.join() !== qpRot){ qpBase = null; $('#qpHue').value = 0; } }
 function updateAccent(){
   const [l, m, h] = S.palette; const r = document.documentElement.style;
   const lum = c => { const [a, b, d] = hexToRgb(c); return .2126 * a + .7152 * b + .0722 * d; };
@@ -625,6 +634,13 @@ function renderColour(){
   syncPalEditor();
   $('#palFade').value = S.palFade; $('#palFadeV').textContent = (S.palFade / 1000).toFixed(2) + ' s';
 }
+$('#qpPals').addEventListener('click', e => { const b = e.target.closest('[data-qp]'); if(b) setPalette(allPalettes()[+b.dataset.qp].c, +b.dataset.qp); });
+document.querySelectorAll('[data-qc]').forEach(inp => inp.addEventListener('input', () => { const p = S.palette.slice(); p[+inp.dataset.qc] = inp.value; setPalette(p, -1, 80); }));
+$('#qpHue').addEventListener('input', e => { if(!qpBase) qpBase = S.palette.slice(); const d = +e.target.value;
+  const rot = qpBase.map(hx => { const [h, s, v] = rgbToHsv(hexToRgb(hx)); return rgbToHex(hsvToRgb([((h + d) % 1 + 1) % 1, s, v])); });
+  qpRot = rot.join(); setPalette(rot, -1, 60); });
+$('#qpHue').addEventListener('dblclick', () => { if(qpBase){ qpRot = qpBase.join(); setPalette(qpBase, -1, 300); $('#qpHue').value = 0; } });
+renderQuickPal();
 $('#palgrid').addEventListener('click', e => { const d = e.target.closest('[data-del]');
   if(d){ e.stopPropagation(); S.customPals.splice(+d.dataset.del, 1); if(S.palIdx >= PALETTES.length) S.palIdx = -1; save(); renderColour(); return; }
   const b = e.target.closest('.palbtn'); if(!b) return; const i = +b.dataset.i; setPalette(allPalettes()[i].c, i); });

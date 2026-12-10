@@ -102,3 +102,4 @@
 - 1.7.3: **PC ↔ iPad sync**: the iPad takes the PC's format, look and scene bank when it connects; after that whoever changes something last wins (scenes, layers, faders, colours) – the iPad no longer pulls the PC back to its own look every second. New scenes saved on either side are copied to the other. The picture format is shown in the top-right corner of the stage ("· from PC" on the iPad).
 - 1.7.4: New effect **Sunstrip** (Grid tab): a wall of warm halogen lamps – Lamps across, Rows, Glow, Phase (in sync → wave → rolling → chaos) and Rate; dimmer lamps glow redder like real halogen, fingers wake the lamps near them.
 - **Hexagons** fade in and out with the scene fade time.
+- 1.7.5: **Quick colours on the Play page**: your 8 most used palettes (one tap), the three palette colours as colour pickers, and a **Hue** slider that turns all three colours at once (double-click resets it).
