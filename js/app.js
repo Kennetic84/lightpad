@@ -533,7 +533,7 @@ $('#scenes').addEventListener('click', e => { const b = e.target.closest('button
   else if(S.scenes[i]){ recallScene(S.scenes[i]); activeScene = i; toast(S.scenes[i].name || `Scene ${i + 1}`); }
   renderScenes(); save(); });
 // scene fade: the old scene keeps running as "ghost" layers and fades out while the new one fades in
-let ghosts = null, xT = 1, xDur = 1;
+let ghosts = null, xT = 1, xDur = 1, hexMix = 0;
 function sceneFadeSec(){ return Math.max(0, +S.sceneFade || 0); }
 function recallScene(sc){
   const idx = S.scenes.indexOf(sc); if(idx >= 0){ activeScene = idx; setTimeout(renderScenes, 0); }
@@ -1158,6 +1158,8 @@ function step(now){
   };
   if(xT < 1){ xT = Math.min(1, xT + dt / xDur); if(xT >= 1){ ghosts = null; E.endGhosts(); } }
   if(xT < 1){ const k = xT * xT * (3 - 2 * xT); st.layers = S.layers.map(L => ({ ...L, opacity: L.opacity * k })); st.ghosts = ghosts && ghosts.map(L => ({ ...L, opacity: L.opacity * (1 - k) })); }
+  { const want = S.hexView ? 1 : 0, fs = sceneFadeSec(); hexMix = fs <= .05 ? want : want > hexMix ? Math.min(want, hexMix + dt / fs) : Math.max(want, hexMix - dt / fs); }
+  st.hexMix = hexMix * hexMix * (3 - 2 * hexMix);   // Hexagons fade in/out with the scene fade time
   const oL = stepOutLevel(dt, S.input.enabled && deskBlackout); st.outLevel = oL; st.screenLevel = OUTPUT_ONLY ? oL : 1; st.blackout = oL <= 0;
   // even pacing: count frames instead of milliseconds, so 30 fps on a 60 Hz screen is exactly every 2nd frame (no 33/50 ms wobble)
   if(S.out.ndi.on && bridgeOn && ndiState.ok && !OUTPUT_ONLY){ ndiAcc = Math.min(2, ndiAcc + dt * S.out.ndi.fps); if(ndiAcc >= .98){ ndiAcc = Math.max(0, ndiAcc - 1); lastNdi = now; const [w, h] = ndiSize(); st.ndi = { w, h }; } }

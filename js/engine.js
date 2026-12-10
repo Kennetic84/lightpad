@@ -51,7 +51,7 @@ void main(){ vec2 g = vUv * uGrid; vec2 f = fract(g); vec3 c = texelFetch(uTex, 
 // Hexagon view: the whole picture turned into honeycomb cells (each cell = the colour at its centre)
 const HEX_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uTex; uniform float uCells, uGap, uAspect; in vec2 vUv; out vec4 o;
+uniform sampler2D uTex; uniform float uCells, uGap, uAspect, uMix; in vec2 vUv; out vec4 o;
 const vec2 HS = vec2(1., 1.7320508);
 void main(){
   float k = uCells; vec2 p = vUv * vec2(uAspect, 1.) * k / uAspect;
@@ -60,7 +60,7 @@ void main(){
   vec2 q = abs(g); float d = max(dot(q, normalize(HS)), q.x);   /* .5 at the edge */
   vec3 c = texture(uTex, clamp(id * uAspect / k / vec2(uAspect, 1.), 0., 1.)).rgb;
   float m = 1. - smoothstep(.5 - uGap * .5 - .02, .5 - uGap * .5, d);
-  o = vec4(c * m, 1.); }`;
+  o = vec4(mix(texture(uTex, vUv).rgb, c * m, uMix), 1.); }`;   /* uMix: fades in and out of the honeycomb */
 
 // NDI frame: flipped (top row first after readPixels) and swizzled to BGRA, optionally as solid LED blocks
 const NDI_FS = `#version 300 es
@@ -399,9 +399,9 @@ export class Engine {
       while(this.groupReaders.length > s.groups.length) this.freeReader(this.groupReaders.pop());
     }
     // hexagon view: honeycomb version of the frame, used for the screen and NDI (DMX keeps the real pixels)
-    const hex = s.hexView;
+    const hex = (s.hexMix ?? (s.hexView ? 1 : 0)) > .001;
     const hexOf = (src, dst) => { this.target(dst); gl.useProgram(this.hexP.p); this.tex(0, src.tex); gl.uniform1i(this.hexP.u.uTex, 0);
-      gl.uniform1f(this.hexP.u.uCells, Math.max(2, s.hexCells || 20)); gl.uniform1f(this.hexP.u.uGap, s.blockGap || 0); gl.uniform1f(this.hexP.u.uAspect, this.W / this.H); this.draw(); return dst; };
+      gl.uniform1f(this.hexP.u.uCells, Math.max(2, s.hexCells || 20)); gl.uniform1f(this.hexP.u.uGap, s.blockGap || 0); gl.uniform1f(this.hexP.u.uAspect, this.W / this.H); gl.uniform1f(this.hexP.u.uMix, s.hexMix ?? 1); this.draw(); return dst; };
     let view = hex ? hexOf(OUT, this.hexT) : OUT;                                   // the outgoing picture
     let screen = OUT === this.finalT ? view : hex ? hexOf(this.finalT, this.hexT2) : this.finalT;   // your preview
     if(s.watchLive) screen = view;

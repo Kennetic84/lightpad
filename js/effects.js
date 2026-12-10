@@ -984,6 +984,28 @@ vec3 look(vec2 p, vec2 o, float s, float k, float age){ float w = lw() / s; floa
   { id: 'g_rings', name: 'Grid Rings', cat: 'grid', selfrun: true, knobs: { size: 'Columns', heat: 'Rows', density: 'Amount', flow: 'Phase', speed: 'Fade' }, src: GRID('floor(max(abs(gi.x + .5 - nx * .5), abs(gi.y + .5 - ny * .5))) / ceil(max(nx, ny) * .5)', 'ceil(max(nx, ny) * .5)', false) },
   { id: 'g_random', name: 'Grid Random', cat: 'grid', selfrun: true, knobs: { size: 'Columns', heat: 'Rows', density: 'Amount', flow: 'Phase', speed: 'Fade' }, src: GRID('h21(gi + cyc * 7.3)', 'nx * ny', true) },
 
+  // Sunstrip: a wall of warm halogen bars – each lamp a glowing filament with a soft amber halo; dimmer lamps go redder like real halogen
+  { id: 'g_sunstrip', name: 'Sunstrip', cat: 'grid', selfrun: true, knobs: { size: 'Lamps across', heat: 'Rows', density: 'Glow', flow: 'Phase', speed: 'Rate' },
+    steps: { flow: [[.04, 'In sync'], [.5, 'Wave'], [.8, 'Rolling'], [1.01, 'Chaos']] }, src: `
+vec3 fx(vec2 uv){
+  float nx = floor(4. + uSize * 28.), ny = floor(1. + uHeat * 11.);   /* 4–32 lamps across, 1–12 rows */
+  vec2 g = vec2(uv.x * nx, uv.y * ny); vec2 id = floor(g), q = fract(g) - .5;
+  float cw = A / nx, ch = 1. / ny; q *= vec2(cw, ch) / min(cw, ch);   /* round lamps whatever the cell shape */
+  /* Phase: 0 = all together, then a wave across the bars, then rolling, then each lamp on its own */
+  float wave = (id.x / nx + id.y / max(ny, 1.) * .35), rnd = h21(id + 3.7);
+  float off = mix(wave * TAU * uFlow * 2., rnd * TAU, ss(.75, 1., uFlow));
+  float s = .5 + .5 * sin(T * 1.6 - off);
+  float lv = pow(s, 1.7);   /* halogen: slow to glow, lingers when dimming */
+  /* fingers wake the lamps near them */
+  vec3 n = nearest(asp(uv)); lv = clamp(lv + anyTouch() * exp(-n.x * n.x * 18.) * .8, 0., 1.);
+  float r = length(q);
+  float fil = exp(-(q.x * q.x * 60. + q.y * q.y * 900.));                       /* the coil */
+  float bulb = exp(-r * r * (9. - uDensity * 7.));                                /* the glass glow */
+  float refl = ss(.43, .38, r) * ss(.2, .36, r) * .12;                            /* the lit reflector dish */
+  vec3 hot = vec3(1., .82, .55), warm = vec3(1., .42, .08), ember = vec3(.75, .1, .0);
+  vec3 tone = mix(ember, mix(warm, hot, ss(.55, 1., lv)), ss(.0, .5, lv));
+  return tone * (fil * 1.6 * lv + bulb * .9 * lv * lv + refl * lv) * 1.25; }` },
+
   // ───────────── TWO-SHOT (hold builds, release fires) ─────────────
   { id: 'nova', name: 'Nova', cat: 'twoshot', twoshot: true, knobs: { size: 'Size', flow: 'Rays', density: 'Sparks' }, src: TS + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0);
