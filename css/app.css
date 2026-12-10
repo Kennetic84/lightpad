@@ -369,3 +369,5 @@ body.watchlive .stage{box-shadow:0 0 0 3px var(--red)}
 body.watchlive .stage::before{content:"LIVE VIEW";position:absolute;left:10px;top:8px;z-index:5;font:700 12px/1 var(--cond);letter-spacing:.06em;color:#fff;background:var(--red);padding:5px 8px;border-radius:6px;pointer-events:none}
 .sl-row button.del{flex:0 0 30px;color:var(--faint)}
 .sl-row button.del:hover{color:#fff;background:var(--red);border-color:transparent}
+.fmttag{position:absolute;right:8px;top:8px;z-index:4;font:600 11px/1 var(--cond);letter-spacing:.04em;color:rgba(255,255,255,.55);background:rgba(0,0,0,.45);padding:4px 7px;border-radius:5px;pointer-events:none}
+.outonly .fmttag{display:none}

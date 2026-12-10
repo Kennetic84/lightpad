@@ -136,8 +136,11 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1600); }
 
 // ───────────────────────── stage fit ─────────────────────────
+let fmtFromPC = false;
+function renderFmtTag(){ const t = $('#fmtTag'); if(t) t.textContent = S.out.w + ' × ' + S.out.h + (fmtFromPC && S.out.remote === 'send' ? ' · from PC' : ''); }
 function fitStage(){
   const wrap = $('#stagewrap'), st = $('#stage'); const ar = S.out.w / S.out.h;
+  renderFmtTag();
   if(OUTPUT_ONLY){ let w = innerWidth, h = innerWidth / ar; if(h > innerHeight){ h = innerHeight; w = h * ar; } st.style.width = w + 'px'; st.style.height = h + 'px'; touches.aspect = ar; return; }
   const narrow = matchMedia('(max-width:820px)').matches;
   if(narrow){ const w = wrap.clientWidth || innerWidth - 20; wrap.style.height = Math.round(w / ar) + 'px'; st.style.width = w + 'px'; st.style.height = Math.round(w / ar) + 'px'; touches.aspect = ar; return; }
@@ -813,7 +816,7 @@ bindForm($('#page-output'), (p, v, type) => {
   if(p === 'blockView' && v) S.hexView = false; if(p === 'hexView' && v) S.blockView = false;
   if(p === 'blockView' || p === 'hexView' || p === 'latch'){ if(p === 'latch' && !v){ releaseLatched(); if(auto) $('#autoBtn').click(); } renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
-  if(p === 'out.remote') renderLayers();
+  if(p === 'out.remote'){ lookSynced = bankSynced = false; lastLookIn = lastBankIn = lastLookSent = lastBankSent = ''; renderLayers(); }
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
   if(p.startsWith('out.ndi.') && type === 'change') sendNdiConfig();
   if(p === 'out.proto' && v === 'sacn' && type === 'change'){ if(S.out.dest === '255.255.255.255') { S.out.dest = 'multicast'; renderOutput(); sendBridgeConfig(); }
@@ -832,7 +835,7 @@ $('#bkReset').addEventListener('click', e => { if(performance.now() - resetArmed
 function setResolution(w, h){
   const max = E.gl.getParameter(E.gl.MAX_TEXTURE_SIZE);
   w = Math.round(clamp(+w || 1280, 16, Math.min(8192, max))); h = Math.round(clamp(+h || 720, 16, Math.min(8192, max)));
-  S.out.w = w; S.out.h = h; S.out.cw = w; S.out.ch = h; E.resize(w, h); fitStage(); save();
+  S.out.w = w; S.out.h = h; S.out.cw = w; S.out.ch = h; E.resize(w, h); fitStage(); renderFmtTag(); save();
   // update the fields in place (re-rendering the card would eat what you are typing in the other field)
   const sel = $('#outCard [data-p="out.res"]'); if(sel) sel.value = RES.some(r => r[0] === w && r[1] === h) ? w + 'x' + h : 'custom';
   const cw = $('#outCard [data-p="out.cw"]'), chh = $('#outCard [data-p="out.ch"]');
@@ -953,31 +956,60 @@ const REMOTE_SLOTS = OUTPUT_ONLY ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [5, 6, 7, 8,
 let remoteSeen = 0, lastRelay = 0, lastStateJson = '';
 bridge.onRelay = m => {
   // the PC (receiver) announces its format; a tablet playing for it takes the same format so fingers match the picture
-  if(m.fmt){ if(S.out.remote === 'send' && (m.fmt[0] !== S.out.w || m.fmt[1] !== S.out.h)){ setResolution(m.fmt[0], m.fmt[1]); toast(`Format from PC: ${m.fmt[0]} × ${m.fmt[1]}`); } return; }
+  if(m.fmt){ if(S.out.remote === 'send'){ if(!fmtFromPC){ fmtFromPC = true; renderFmtTag(); } if(m.fmt[0] !== S.out.w || m.fmt[1] !== S.out.h){ setResolution(m.fmt[0], m.fmt[1]); toast(`Format from PC: ${m.fmt[0]} × ${m.fmt[1]}`); }
+      if((!lookSynced || !bankSynced) && performance.now() - lastWant > 1500){ lastWant = performance.now(); bridge.relay({ want: 1 }); } } return; }
+  // two-way sync: the PC answers a tablet that just connected with its look and its scene bank (the PC wins at the start)
+  if(m.want && S.out.remote !== 'send' && !OUTPUT_ONLY){ lastLookSent = ''; lastBankSent = ''; return; }
+  if(m.bank && !OUTPUT_ONLY && S.out.remote !== 'solo') applyBank(m.bank);
+  if(m.look && S.out.remote !== 'solo') applyLook(m.look);
   if(S.out.remote !== 'recv') return;
   remoteSeen = performance.now();
   if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; if(!OUTPUT_ONLY) sl.reserved = true; }); }
-  if(m.state){ const st = m.state; Object.assign(S.faders, st.faders);
+  if(m.state){ const st = m.state; if(!st.v2) Object.assign(S.faders, st.faders);
     if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
     if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout();
     if(st.text !== undefined && st.text !== S.text){ S.text = st.text; applyText(); }
-    if(OUTPUT_ONLY && st.grid){ S.blockView = st.blockView; S.hexView = !!st.hexView; S.hexCells = st.hexCells || 20; S.out.gap = st.gap; if(st.grid[0] !== S.out.cols || st.grid[1] !== S.out.rows){ S.out.cols = st.grid[0]; S.out.rows = st.grid[1]; E.setGrid(S.out.cols, S.out.rows); } } if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
-    if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx);
+    if(OUTPUT_ONLY && st.grid){ S.blockView = st.blockView; S.hexView = !!st.hexView; S.hexCells = st.hexCells || 20; S.out.gap = st.gap; if(st.grid[0] !== S.out.cols || st.grid[1] !== S.out.rows){ S.out.cols = st.grid[0]; S.out.rows = st.grid[1]; E.setGrid(S.out.cols, S.out.rows); } } if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); if(!st.v2){ S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
+    if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx); }
     if(st.bpm && Math.abs(st.bpm - tempo.bpm) > .05) tempo.setBpm(st.bpm);
     FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } }
   if(m.sync) tempo.sync();
   if(m.media === 'reload'){ try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){} }
 };
 let lastFmt = 0;
+// ── two-way look + bank sync between PC and tablet: whoever changes something last wins; on connect the tablet takes the PC's ──
+let lookSynced = false, bankSynced = false, lastWant = 0, lastLookSent = '', lastLookIn = '', lastBankSent = '', lastBankIn = '', lastBankCheck = 0;
+const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: prep ? prep.faders : S.faders, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx });
+function applyLook(L){ const js = JSON.stringify(L); if(js === lastLookIn) return; lastLookIn = js; lastLookSent = js; lookSynced = true;
+  if(js === JSON.stringify(lookOf()) || prep) return;
+  S.layers = L.layers; Object.assign(S.faders, L.faders); S.mirror = L.mirror; S.latch = L.latch; touches.mirror = S.mirror;
+  if(L.palette.join() !== S.palette.join()) setPalette(L.palette, L.palIdx); else S.palIdx = L.palIdx;
+  FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } save(); }
+const bankOf = () => ({ scenes: S.scenes.map(sc => sc && { ...sc, thumb: undefined }), customPals: S.customPals, customFx: S.customFx || [] });
+function applyBank(B){ const js = JSON.stringify(B); if(js === lastBankIn) return; lastBankIn = js; lastBankSent = js; bankSynced = true;
+  if(js === JSON.stringify(bankOf())) return;
+  (B.customFx || []).forEach(d => { if(!(S.customFx || []).some(x => x.id === d.id)){ try { addCustomEffect(d); (S.customFx = S.customFx || []).push(d); } catch(_){} } });
+  const old = S.scenes; S.scenes = B.scenes.map((sc, i) => sc && { ...sc, thumb: old[i] && old[i].name === sc.name ? old[i].thumb : undefined });
+  while(S.scenes.length < 16) S.scenes.push(null); S.customPals = B.customPals || S.customPals;
+  renderScenes(); save(); toast(S.out.remote === 'send' ? 'Scenes synced from the PC' : 'Scenes synced from the tablet'); }
+function syncSend(now, msg){
+  if(OUTPUT_ONLY || S.out.remote === 'solo' || bridge.status !== 'online') return;
+  if(S.out.remote === 'send' && !lookSynced) return;   // a tablet first takes the PC's look and bank, then it may send its own changes
+  const lk = JSON.stringify(lookOf()); if(lk !== lastLookSent){ lastLookSent = lk; msg.look = JSON.parse(lk); }
+  if((S.out.remote !== 'send' || bankSynced) && now - lastBankCheck > 1000){ lastBankCheck = now; const bk = JSON.stringify(bankOf()); if(bk !== lastBankSent){ lastBankSent = bk; msg.bank = JSON.parse(bk); } }
+}
 function remoteSend(now){
-  if(S.out.remote === 'recv' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h] }); }
+  if(S.out.remote === 'recv' && !OUTPUT_ONLY && bridge.status === 'online'){ const msg = {}; syncSend(now, msg); if(msg.look || msg.bank) bridge.relay(msg); }
+  if(S.out.remote !== 'send' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h] }); }   // the PC tells the tablet its format
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
   const state = { faders: prep ? prep.faders : S.faders, layers: prep ? prep.layers : S.layers, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, bpm: +tempo.bpm.toFixed(2),
     res: [S.out.w, S.out.h], blackout: blackout || !live, bumps, blockView: S.blockView, hexView: !!S.hexView, hexCells: S.hexCells, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text };
+  if(S.out.remote === 'send'){ state.v2 = 1; delete state.layers; delete state.faders; delete state.mirror; delete state.latch; delete state.palette; delete state.palIdx; }
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
+  syncSend(now, msg);
   bridge.relay(msg);
 }
 
@@ -991,7 +1023,7 @@ function ndiStatusText(){
   return `NDI source "${ndiState.name || S.out.ndi.name}" running · ${ndiState.frames} frames sent${ndiState.dropped ? ` · ${ndiState.dropped} dropped` : ''}${ndiState.errors ? ` · ${ndiState.errors} errors (see the bridge window)` : ''}`;
 }
 function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps, smooth: S.out.ndi.smooth !== false }); }
-bridge.onOpen = () => sendNdiConfig();
+bridge.onOpen = () => { sendNdiConfig(); lookSynced = bankSynced = false; lastLookIn = lastBankIn = ''; };
 bridge.onNdi = m => {
   if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
   else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped, errors: m.errors || 0 });

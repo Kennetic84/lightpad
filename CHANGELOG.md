@@ -99,3 +99,4 @@
 - **GO** no longer flashes the new look (its preview trails were drawn at full strength).
 - **Auto** moves in plain seconds – the BPM/Tap no longer changes its speed.
 - 1.7.2: **Liquid** no longer jumps: the liquid stays put in space instead of sliding with the centre of the fingers (that centre jumped when Auto/Wrap moved a point across the edge or a loop restarted).
+- 1.7.3: **PC ↔ iPad sync**: the iPad takes the PC's format, look and scene bank when it connects; after that whoever changes something last wins (scenes, layers, faders, colours) – the iPad no longer pulls the PC back to its own look every second. New scenes saved on either side are copied to the other. The picture format is shown in the top-right corner of the stage ("· from PC" on the iPad).
