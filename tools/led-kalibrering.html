@@ -39,6 +39,11 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 .mod.on{background:var(--acc);color:#04140b}
 .mod small{display:block;font-weight:400;opacity:.75;font-size:12px}
 .whole{margin-top:10px;width:100%;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 15px Inter,sans-serif;border-radius:8px;padding:11px;cursor:pointer}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.btns .whole{margin-top:10px}
+.mod.inb{outline:2px dashed var(--acc);outline-offset:-4px}
+.cab.cur{box-shadow:inset 0 0 0 2px #fff}
+.warn{margin:10px 0 0;font-size:14px;color:light-dark(#8a4b00,#ffc46b)}
 .whole.on{border-color:var(--acc);background:var(--mist)}
 .read{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
 .what{color:var(--mute);font-size:15px;margin:0 0 14px}
@@ -62,7 +67,7 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 
 <div class="band">
   <h1>Find modulet på LED-væggen</h1>
-  <p class="lead">Klik på kabinettet, og klik så på det lille modul. Tallene til <b>Select by Pixel</b> i NovaLCT står ude i siden.</p>
+  <p class="lead">Klik på kabinettet, og klik så på det lille modul. Tallene til <b>Select by Pixel</b> i NovaLCT står ude i siden. Hold <b>Shift</b> (eller slå <b>Flervalg</b> til) for at vælge flere moduler eller kabinetter på én gang.</p>
   <div class="wall" id="wall" role="group" aria-label="Kabinetter"></div>
   <div class="axis"><span>← venstre (Column 0)</span><span id="wtxt"></span><span>højre →</span></div>
   <div class="opts">
@@ -78,7 +83,7 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
     <div>
       <h2 id="cabtitle"></h2>
       <div class="cabview" id="cabview"></div>
-      <button class="whole" id="whole">Vælg hele kabinettet (72 × 72)</button>
+      <div class="btns"><button class="whole" id="whole">Hele kabinettet (72 × 72)</button><button class="whole" id="multi" aria-pressed="false">Flervalg</button><button class="whole" id="clear">Ryd valg</button></div>
     </div>
     <aside class="read" aria-live="polite">
       <p class="what" id="what"></p>
@@ -89,6 +94,7 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
         <div class="num"><span>Height</span><b id="nh">24</b></div>
       </div>
       <p class="sum" id="sum"></p>
+      <p class="warn" id="warn" hidden></p>
     </aside>
   </div>
 </div>
@@ -120,20 +126,29 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 <script>
 {
 const C=72,ROWS=3,rn=['øverste','midterste','nederste'];
-let st={n:16,o:'w',cx:0,cy:1,mx:0,my:0,whole:false};
-try{const s=JSON.parse(localStorage.getItem('ledcal')||'null');if(s)st={...st,...s}}catch(e){}
+let st={n:16,o:'w',cx:0,cy:1,sel:[],multi:false};
+try{const s=JSON.parse(localStorage.getItem('ledcal2')||'null');if(s)st={...st,...s}}catch(e){}
 const $=id=>document.getElementById(id);
 const dims=()=>st.o==='w'?{cols:6,rows:3,w:12,h:24}:{cols:3,rows:6,w:24,h:12};
-function save(){try{localStorage.setItem('ledcal',JSON.stringify(st))}catch(e){}}
+function save(){try{localStorage.setItem('ledcal2',JSON.stringify(st))}catch(e){}}
+const key=r=>r.join(',');
+const has=r=>st.sel.some(q=>key(q)===key(r));
+const toggle=r=>{st.sel=has(r)?st.sel.filter(q=>key(q)!==key(r)):[...st.sel,r]};
+const inside=(r,q)=>r[0]>=q[0]&&r[1]>=q[1]&&r[0]+r[2]<=q[0]+q[2]&&r[1]+r[3]<=q[1]+q[3];
+const overlap=(r,q)=>r[0]<q[0]+q[2]&&q[0]<r[0]+r[2]&&r[1]<q[1]+q[3]&&q[1]<r[1]+r[3];
+function bbox(){if(!st.sel.length)return null;let x0=1e9,y0=1e9,x1=0,y1=0;
+  st.sel.forEach(([x,y,w,h])=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+w);y1=Math.max(y1,y+h)});return [x0,y0,x1-x0,y1-y0]}
+function covered(r){return st.sel.some(q=>inside(r,q))}
 function render(){
   const d=dims();
   if(st.cx>=st.n)st.cx=st.n-1;
-  if(st.mx>=d.cols)st.mx=d.cols-1;if(st.my>=d.rows)st.my=d.rows-1;
+  st.sel=st.sel.filter(r=>r[0]+r[2]<=st.n*C);
+  const bb=bbox();
   const wall=$('wall');wall.style.gridTemplateColumns=`repeat(${st.n},minmax(0,1fr))`;
   let h='';
   for(let y=0;y<ROWS;y++)for(let x=0;x<st.n;x++){
-    const on=x===st.cx&&y===st.cy;
-    h+=`<button class="cab${on?' on':''}" data-x="${x}" data-y="${y}" aria-label="Kabinet ${x+1} fra venstre, ${rn[y]}" aria-pressed="${on}">${x+1}</button>`;
+    const cr=[x*C,y*C,C,C],cur=x===st.cx&&y===st.cy,on=st.sel.some(q=>overlap(q,cr));
+    h+=`<button class="cab${on?' on':''}${cur?' cur':''}" data-x="${x}" data-y="${y}" aria-label="Kabinet ${x+1} fra venstre, ${rn[y]}" aria-pressed="${on}">${x+1}</button>`;
   }
   wall.innerHTML=h;
   $('wtxt').textContent=`${st.n*C} × ${ROWS*C} px`;
@@ -142,26 +157,44 @@ function render(){
   cv.style.aspectRatio='1';cv.style.gridTemplateRows=`repeat(${d.rows},minmax(0,1fr))`;
   const bx=st.cx*C,by=st.cy*C;let m='';
   for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){
-    const on=!st.whole&&x===st.mx&&y===st.my;
-    m+=`<button class="mod${on?' on':''}" data-x="${x}" data-y="${y}" aria-pressed="${on}">${bx+x*d.w}, ${by+y*d.h}<small>+${x*d.w} / +${y*d.h}</small></button>`;
+    const r=[bx+x*d.w,by+y*d.h,d.w,d.h],on=covered(r),inb=!on&&bb&&st.sel.length>1&&inside(r,bb);
+    m+=`<button class="mod${on?' on':''}${inb?' inb':''}" data-x="${x}" data-y="${y}" aria-pressed="${on}">${r[0]}, ${r[1]}<small>+${x*d.w} / +${y*d.h}</small></button>`;
   }
   cv.innerHTML=m;
-  $('whole').classList.toggle('on',st.whole);
-  let X,Y,W,H,what,sum;
-  if(st.whole){X=bx;Y=by;W=C;H=C;what=`Hele kabinet ${st.cx+1}, ${rn[st.cy]}`;sum=`Column ${st.cx} × 72 = ${bx} · Row ${st.cy} × 72 = ${by}`}
-  else{X=bx+st.mx*d.w;Y=by+st.my*d.h;W=d.w;H=d.h;
-    what=`Kabinet ${st.cx+1}, ${rn[st.cy]} · modul kolonne ${st.mx+1}, række ${st.my+1}`;
-    sum=`Column ${bx} + ${st.mx*d.w} = ${X} · Row ${by} + ${st.my*d.h} = ${Y}`}
-  $('nx').textContent=X;$('ny').textContent=Y;$('nw').textContent=W;$('nh').textContent=H;
-  $('what').textContent=what;$('sum').textContent=sum;
+  const cabR=[bx,by,C,C];
+  $('whole').classList.toggle('on',has(cabR));
+  $('multi').classList.toggle('on',st.multi);$('multi').setAttribute('aria-pressed',st.multi);
+  let what,sum,warn='';
+  if(!bb){$('nx').textContent=$('ny').textContent=$('nw').textContent=$('nh').textContent='–';what='Klik på et modul';sum=''}
+  else{
+    const [X,Y,W,H]=bb;$('nx').textContent=X;$('ny').textContent=Y;$('nw').textContent=W;$('nh').textContent=H;
+    if(st.sel.length===1){const r=st.sel[0];const cx=Math.floor(r[0]/C),cy=Math.floor(r[1]/C);
+      if(r[2]===C&&r[3]===C)what=`Hele kabinet ${cx+1}, ${rn[cy]}`;
+      else what=`Kabinet ${cx+1}, ${rn[cy]} · modul kolonne ${(r[0]-cx*C)/d.w+1}, række ${(r[1]-cy*C)/d.h+1}`;
+      sum=`Column ${cx*C} + ${r[0]-cx*C} = ${X} · Row ${cy*C} + ${r[1]-cy*C} = ${Y}`}
+    else{
+      const area=st.sel.reduce((a,r)=>a+r[2]*r[3],0);
+      what=`${st.sel.length} valgt · samlet firkant`;
+      sum=`Fra pixel ${X},${Y} til ${X+W-1},${Y+H-1}`;
+      if(area<W*H)warn=`NovaLCT kan kun vælge en firkant. Den her firkant tager også de stiplede moduler med, som du ikke har valgt.`;
+    }
+  }
+  $('what').textContent=what;$('sum').textContent=sum;$('warn').textContent=warn;$('warn').hidden=!warn;
+  $('clear').hidden=!st.sel.length;
   document.querySelectorAll('#orient button').forEach(b=>b.classList.toggle('on',b.dataset.o===st.o));
   document.querySelectorAll('#ncab button').forEach(b=>b.classList.toggle('on',+b.dataset.n===st.n));
   save();
 }
-$('wall').addEventListener('click',e=>{const b=e.target.closest('.cab');if(!b)return;st.cx=+b.dataset.x;st.cy=+b.dataset.y;render()});
-$('cabview').addEventListener('click',e=>{const b=e.target.closest('.mod');if(!b)return;st.mx=+b.dataset.x;st.my=+b.dataset.y;st.whole=false;render()});
-$('whole').addEventListener('click',()=>{st.whole=!st.whole;render()});
-$('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.o=b.dataset.o;render()});
+const add=e=>e.shiftKey||st.multi;
+$('wall').addEventListener('click',e=>{const b=e.target.closest('.cab');if(!b)return;const x=+b.dataset.x,y=+b.dataset.y;
+  if(add(e)){toggle([x*C,y*C,C,C])}st.cx=x;st.cy=y;render()});
+$('cabview').addEventListener('click',e=>{const b=e.target.closest('.mod');if(!b)return;const d=dims();
+  const r=[st.cx*C+(+b.dataset.x)*d.w,st.cy*C+(+b.dataset.y)*d.h,d.w,d.h];
+  if(add(e))toggle(r);else st.sel=[r];render()});
+$('whole').addEventListener('click',e=>{const r=[st.cx*C,st.cy*C,C,C];if(add(e))toggle(r);else st.sel=has(r)&&st.sel.length===1?[]:[r];render()});
+$('multi').addEventListener('click',()=>{st.multi=!st.multi;render()});
+$('clear').addEventListener('click',()=>{st.sel=[];render()});
+$('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(st.o!==b.dataset.o)st.sel=[];st.o=b.dataset.o;render()});
 $('ncab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.n=+b.dataset.n;render()});
 render();
 }
