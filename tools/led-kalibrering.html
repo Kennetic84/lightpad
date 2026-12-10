@@ -49,7 +49,12 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 .sum{margin:14px 0 0;font-size:14px;color:var(--mute)}
 .sum code{font:13px ui-monospace,monospace;color:var(--ink)}
 .steps{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
-.steps li{margin-bottom:4px}
+.steps li{margin-bottom:6px}
+.guide{border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.guide summary{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;cursor:pointer;min-height:32px}
+.guide h3{font:700 16px "Space Grotesk",sans-serif;margin:16px 0 6px}
+.guide b{color:var(--ink)}
+.guide code{font:13px ui-monospace,monospace}
 @media(max-width:760px){.work{grid-template-columns:minmax(0,1fr)}.read{top:auto;position:sticky;bottom:0;order:-1;z-index:2;padding:12px;box-shadow:0 -1px 0 var(--line)}.nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.num{padding:8px}.num b{font-size:24px}.what{margin-bottom:8px}.cab{font-size:9px}.mod{font-size:11px}.mod small{font-size:10px}}
 </style>
 </head>
@@ -89,12 +94,27 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 </div>
 
 <div class="band" style="padding-top:0">
-  <h2>Husk</h2>
-  <ol class="steps">
-    <li>Tag backup først: <i>Save calibration coefficients to database</i>.</li>
-    <li>Test med hele kabinettet (72 × 72), før du går ned på de små moduler.</li>
-    <li>Tæller fra øverste venstre hjørne. Row 0 = øverste kabinet, 72 = midterste, 144 = nederste.</li>
-  </ol>
+  <details class="guide" open>
+    <summary>Sådan gør du i NovaLCT</summary>
+    <ol class="steps">
+      <li><b>Log ind:</b> User → <i>Advanced Synchronous System User Login</i> (kode typisk <code>admin</code>).</li>
+      <li><b>Åbn:</b> <i>Screen Calibration</i> → fanen <i>Manage Coefficients</i> → <i>Adjust coefficients (Color is not uniform on screen)</i>.</li>
+      <li><b>Vælg område:</b> <i>Select by Pixel</i>. Skriv Column, Row, Width og Height fra kortet ovenfor. Coef Type: <i>Brightness</i>. Tryk <i>Next</i>.</li>
+      <li><b>Vælg metode:</b> <i>Adjust its own effect</i> → <i>Next</i>. Vent på "Completed the pre-processing…" og tryk OK.</li>
+      <li><b>Justér:</b> Sænk rød, grøn og blå lige meget (start fx på 90) og kig på væggen. Har modulet et farveskær, så sænk den farve lidt mere.</li>
+      <li><b>Flere moduler:</b> Tryk <i>Back</i> til Select by Pixel og tag det næste. Gem først, når du har lavet en håndfuld.</li>
+      <li><b>Gem:</b> <i>Save</i> (skriver til modtagerkortene) → <i>Finish</i>. Det kan tage flere minutter.</li>
+    </ol>
+    <h3>Pas på</h3>
+    <ul class="steps">
+      <li>Gem aldrig, når et kabinet er slukket eller har mistet strøm. Så hænger gemningen, fordi den venter på et kort, der ikke svarer.</li>
+      <li>Sluk ikke væggen og luk ikke programmet, mens den gemmer.</li>
+      <li>Er der flere kabinetter i opsætningen, end der hænger? Gem den fulde opsætning som fil, og læg en opsætning med kun de hængende kabinetter ind, mens du kalibrerer.</li>
+      <li>Reagerer intet? Tjek at <i>Brightness</i> er slået til under <i>Enable/Disable Calibration</i> og tryk Save. Hjælper det ikke, så tag strømmen fra sendekortet (MCTRL300) i 30 sek. og start NovaLCT igen.</li>
+      <li>Tag gerne backup først: <i>Save calibration coefficients to database</i>.</li>
+      <li>Test med et helt kabinet (72 × 72), før du går ned på de små moduler.</li>
+    </ul>
+  </details>
 </div>
 
 <script>
