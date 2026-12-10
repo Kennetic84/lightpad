@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Resolume setup LED og projektor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, technical pixel map
+   IDEA the Resolume Advanced Output view: comp on top, outputs below
+   PICTURE two to-scale strips per setup, with arrows down to outputs
+   COLOUR white ground, ink, LED green, projector blue
+   TYPE Space Grotesk + Inter
+   LAYOUT stacked full-width bands, one per setup; phone scrolls diagram sideways */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0f0d);--ink:light-dark(#0b0b10,#eef3f0);--mute:light-dark(#5b6360,#93a39a);--line:light-dark(#d9dedb,#24302a);--led:#00a862;--ledbg:light-dark(#d8f5e6,#103524);--proj:#2f6fe0;--projbg:light-dark(#dde8fb,#142440);--gap:light-dark(#f1f3f2,#151b18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.4vw,44px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h2{font:700 24px/1.15 "Space Grotesk",sans-serif;margin:0 0 4px}
+.lead{color:var(--mute);margin:0;max-width:66ch}
+.sub{color:var(--mute);margin:0 0 14px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;padding:12px}
+svg{display:block;min-width:760px;width:100%;height:auto}
+svg text{font:13px Inter,sans-serif;fill:var(--ink)}
+svg .m{fill:var(--mute)}
+svg .b{font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:14px}
+.f{border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.f b{display:block;font:700 22px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.f span{color:var(--mute);font-size:14px}
+.f.led{border-color:var(--led)}.f.proj{border-color:var(--proj)}
+table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;min-width:560px;width:100%}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--mute);font-weight:600}
+tr.grp td{text-align:left;font-weight:700;padding-top:14px}
+h3{font:700 18px "Space Grotesk",sans-serif;margin:22px 0 2px}
+.note{color:var(--mute);font-size:14px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<div class="band">
+  <h1>Resolume: nu og med projektor</h1>
+  <p class="lead">4 LED-søjler i hver side med et mellemrum på en søjles bredde (1,2 m) og 6 søjler tæt sammen i bagvæggen. Øverst ses kompositionen, altså hele rummet set forfra. Nedenunder ses outputtet, hvor Resolume klipper søjlerne ud og lægger dem tæt sammen.</p>
+</div>
+<div class="band" style="padding-top:0">
+  <h2>1 · Nu: LED hele vejen</h2>
+  <p class="sub">Komposition 1440 × 216 · LED-output 1008 × 216 (14 søjler)</p>
+  <div class="scroll"><svg id="s1" viewBox="0 0 1000 300"></svg></div>
+  <div class="facts">
+    <div class="f"><b>1440 × 216</b><span>Komposition og Lightpad</span></div>
+    <div class="f led"><b>1008 × 216</b><span>Output til NovaStar, 8 sidesøjler + bagvæg på 6</span></div>
+  </div>
+</div>
+<div class="band" style="padding-top:0">
+  <h2>2 · Faktor 5: LED i siderne, projektor i midten</h2>
+  <p class="sub">Komposition <b>6768 × 1080</b> · alt fra i dag ganget med 5</p>
+  <div class="scroll"><svg id="f5" viewBox="0 0 1000 340"></svg></div>
+  <div class="facts">
+    <div class="f"><b>6768 × 1080</b><span>Composition → Settings i Resolume</span></div>
+    <div class="f led"><b>576 × 216</b><span>Screen 1 → NovaStar (8 søjler à 72 × 216)</span></div>
+    <div class="f proj"><b>1920 × 1200</b><span>Screen 2 → PT-DZ870, midten 1728 × 1080 skaleres op</span></div>
+  </div>
+  <h3>Slices i Advanced Output</h3>
+  <p class="sub">Input Selection = hvor sliced tager fra i kompositionen. Output Transformation = hvor det lægges på skærmen.</p>
+  <div class="scroll"><table>
+    <thead><tr><th rowspan="2">Slice</th><th colspan="4">Input (komposition)</th><th colspan="4">Output (skærm)</th></tr>
+    <tr><th>X</th><th>Y</th><th>W</th><th>H</th><th>X</th><th>Y</th><th>W</th><th>H</th></tr></thead>
+    <tbody><tr class="grp"><td colspan="9">Screen 1 · LED 576 × 216</td></tr><tr><td>Søjle 1</td><td>0</td><td>0</td><td>360</td><td>1080</td><td>0</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 2</td><td>720</td><td>0</td><td>360</td><td>1080</td><td>72</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 3</td><td>1440</td><td>0</td><td>360</td><td>1080</td><td>144</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 4</td><td>2160</td><td>0</td><td>360</td><td>1080</td><td>216</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 5</td><td>4248</td><td>0</td><td>360</td><td>1080</td><td>288</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 6</td><td>4968</td><td>0</td><td>360</td><td>1080</td><td>360</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 7</td><td>5688</td><td>0</td><td>360</td><td>1080</td><td>432</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 8</td><td>6408</td><td>0</td><td>360</td><td>1080</td><td>504</td><td>0</td><td>72</td><td>216</td></tr>
+    <tr class="grp"><td colspan="9">Screen 2 · projektor 1920 × 1200</td></tr>
+    <tr><td>Midten</td><td>2520</td><td>0</td><td>1728</td><td>1080</td><td>0</td><td>0</td><td>1920</td><td>1200</td></tr></tbody>
+  </table></div>
+</div>
+<div class="band" style="padding-top:0">
+  <h2>3 · Faktor 4: LED i siderne, projektor i midten</h2>
+  <p class="sub">Komposition <b>5414 × 864</b> · alt fra i dag ganget med 4</p>
+  <div class="scroll"><svg id="f4" viewBox="0 0 1000 340"></svg></div>
+  <div class="facts">
+    <div class="f"><b>5414 × 864</b><span>Composition → Settings i Resolume</span></div>
+    <div class="f led"><b>576 × 216</b><span>Screen 1 → NovaStar (8 søjler à 72 × 216)</span></div>
+    <div class="f proj"><b>1920 × 1200</b><span>Screen 2 → PT-DZ870, midten 1382 × 864 skaleres op</span></div>
+  </div>
+  <h3>Slices i Advanced Output</h3>
+  <p class="sub">Input Selection = hvor sliced tager fra i kompositionen. Output Transformation = hvor det lægges på skærmen.</p>
+  <div class="scroll"><table>
+    <thead><tr><th rowspan="2">Slice</th><th colspan="4">Input (komposition)</th><th colspan="4">Output (skærm)</th></tr>
+    <tr><th>X</th><th>Y</th><th>W</th><th>H</th><th>X</th><th>Y</th><th>W</th><th>H</th></tr></thead>
+    <tbody><tr class="grp"><td colspan="9">Screen 1 · LED 576 × 216</td></tr><tr><td>Søjle 1</td><td>0</td><td>0</td><td>288</td><td>864</td><td>0</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 2</td><td>576</td><td>0</td><td>288</td><td>864</td><td>72</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 3</td><td>1152</td><td>0</td><td>288</td><td>864</td><td>144</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 4</td><td>1728</td><td>0</td><td>288</td><td>864</td><td>216</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 5</td><td>3398</td><td>0</td><td>288</td><td>864</td><td>288</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 6</td><td>3974</td><td>0</td><td>288</td><td>864</td><td>360</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 7</td><td>4550</td><td>0</td><td>288</td><td>864</td><td>432</td><td>0</td><td>72</td><td>216</td></tr><tr><td>Søjle 8</td><td>5126</td><td>0</td><td>288</td><td>864</td><td>504</td><td>0</td><td>72</td><td>216</td></tr>
+    <tr class="grp"><td colspan="9">Screen 2 · projektor 1920 × 1200</td></tr>
+    <tr><td>Midten</td><td>2016</td><td>0</td><td>1382</td><td>864</td><td>0</td><td>0</td><td>1920</td><td>1200</td></tr></tbody>
+  </table></div>
+</div>
+<div class="band" style="padding-top:0"><p class="note">Faktor 4 er lettest for computeren (ca. 4,7 mio. pixels mod 7,3 mio.). NovaStar skal sættes til de 8 sidesøjler, når bagvæggen ryger. Lightpad kan blive på 1440 × 216: læg den på hele kompositionen, så skalerer Resolume den op. Kommer der en femte søjle i hver side senere, skal kompositionen være bredere. Se LED-væg-pixelkortet.</p></div>
+<script>
+{
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const N=4;function side(x0,w,colW,gapW){const r=[];let x=x0;for(let i=0;i<N;i++){r.push([x,colW]);x+=colW+gapW}return r}
+function draw(id,o){
+  const s=document.getElementById(id);const W=1000,P=10,sc=(W-2*P)/o.compW;
+  const cy=40,ch=o.compH*sc*o.hBoost;let h='';
+  h+=`<text x="${P}" y="${cy-10}" class="b">Komposition ${o.compW} × ${o.compH}</text>`;
+  h+=`<rect x="${P}" y="${cy}" width="${W-2*P}" height="${ch}" fill="var(--gap)" stroke="var(--line)"/>`;
+  o.cols.forEach(([x,w],i)=>{h+=`<rect x="${P+x*sc}" y="${cy}" width="${w*sc}" height="${ch}" fill="var(--ledbg)" stroke="var(--led)"/>`;
+    h+=`<text x="${P+(x+w/2)*sc}" y="${cy+ch/2+5}" text-anchor="middle" class="b">${i+1}</text>`});
+  if(o.mid){const [x,w,kind]=o.mid;const c=kind==='p'?'proj':'led';
+    h+=`<rect x="${P+x*sc}" y="${cy}" width="${w*sc}" height="${ch}" fill="var(--${c}bg)" stroke="var(--${c})"/>`;
+    h+=`<text x="${P+(x+w/2)*sc}" y="${cy+ch/2-4}" text-anchor="middle" class="b">${o.midLabel}</text><text x="${P+(x+w/2)*sc}" y="${cy+ch/2+14}" text-anchor="middle" class="m">${o.midSub}</text>`}
+  const oy=cy+ch+70;
+  // LED output
+  const ow=o.outW*o.outSc,oh=o.outH*o.outSc*o.hBoostOut;
+  h+=`<text x="${P}" y="${oy-10}" class="b">${o.outName}</text>`;
+  h+=`<rect x="${P}" y="${oy}" width="${ow}" height="${oh}" fill="none" stroke="var(--led)"/>`;
+  o.outSlices.forEach(([lab,w],i,arr)=>{const x=P+arr.slice(0,i).reduce((a,b)=>a+b[1],0)*o.outSc;
+    h+=`<rect x="${x}" y="${oy}" width="${w*o.outSc}" height="${oh}" fill="var(--ledbg)" stroke="var(--led)"/>`;
+    h+=`<text x="${x+w*o.outSc/2}" y="${oy+oh/2+5}" text-anchor="middle" class="b">${lab}</text>`});
+  h+=`<text x="${P+ow+10}" y="${oy+oh/2+5}" class="m">${o.outNote}</text>`;
+  h+=`<path d="M${P+(W-2*P)*.25} ${cy+ch+6} L${P+ow*.5} ${oy-26}" stroke="var(--led)" stroke-width="1.5" marker-end="url(#a${id})" fill="none"/>`;
+  if(o.proj){const pw=170,ph=pw/1.6,px=W-P-pw;
+    h+=`<text x="${px}" y="${oy-10}" class="b">Screen 2 · projektor</text>`;
+    h+=`<rect x="${px}" y="${oy}" width="${pw}" height="${ph}" fill="var(--projbg)" stroke="var(--proj)"/><text x="${px+pw/2}" y="${oy+ph/2+5}" text-anchor="middle" class="b">1920 × 1200</text>`;
+    const mx=P+(o.mid[0]+o.mid[1]/2)*sc;h+=`<path d="M${mx} ${cy+ch+6} L${px+pw/2} ${oy-26}" stroke="var(--proj)" stroke-width="1.5" marker-end="url(#p${id})" fill="none"/>`}
+  h=`<defs><marker id="a${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--led)"/></marker><marker id="p${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--proj)"/></marker></defs>`+h;
+  s.innerHTML=h;
+  const bottom=Math.max(oy+oh,o.proj?oy+170/1.6:0)+12;s.setAttribute('viewBox',`0 0 1000 ${bottom}`);
+}
+draw('s1',{compW:1440,compH:216,hBoost:1.3,cols:[...side(0,1440,72,72),...side(936,1440,72,72)],mid:[504,432,'l'],midLabel:'Bagvæg 6 søjler',midSub:'432 × 216',
+  outName:'Screen 1 · LED → NovaStar 1008 × 216',outW:1008,outH:216,outSc:.62,hBoostOut:1,
+  outSlices:[...[1,2,3,4].map(n=>[n,72]),['Bagvæg',432],...[5,6,7,8].map(n=>[n,72])],outNote:'tæt sammen'});
+draw('f5',{compW:6768,compH:1080,hBoost:1,cols:[[0, 360], [720, 360], [1440, 360], [2160, 360], [4248, 360], [4968, 360], [5688, 360], [6408, 360]],mid:[2520,1728,'p'],midLabel:'Projektor',midSub:'1728 × 1080',
+  outName:'Screen 1 · LED → NovaStar 576 × 216',outW:576,outH:216,outSc:.62,hBoostOut:1,
+  outSlices:[...[1,2,3,4,5,6,7,8].map(n=>[n,72])],outNote:'',proj:true});
+draw('f4',{compW:5414,compH:864,hBoost:1,cols:[[0, 288], [576, 288], [1152, 288], [1728, 288], [3398, 288], [3974, 288], [4550, 288], [5126, 288]],mid:[2016,1382,'p'],midLabel:'Projektor',midSub:'1382 × 864',
+  outName:'Screen 1 · LED → NovaStar 576 × 216',outW:576,outH:216,outSc:.62,hBoostOut:1,
+  outSlices:[...[1,2,3,4,5,6,7,8].map(n=>[n,72])],outNote:'',proj:true});
+}
+</script>
+</body>
+</html>
