@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>LED-væg modulfinder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a tool for the rig
+   IDEA the LED wall itself seen from the front, cabinets as lit tiles
+   PICTURE the 16 x 3 wall grid, then the chosen cabinet's 18 modules drawn large
+   COLOUR near-black panel ground, white ink, signal green for selection
+   TYPE Space Grotesk + Inter
+   LAYOUT laptop: wall across top, cabinet left, readout right; phone: wall, readout bar, cabinet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eef6f1);--mute:light-dark(#5b6360,#93a39a);--panel:light-dark(#0b0b10,#0d1f16);--tile:light-dark(#1d2421,#173023);--tileh:light-dark(#2c3833,#21412f);--line:light-dark(#d9dedb,#1f3a2b);--acc:#00a862;--mist:light-dark(#eafaf2,#0f2a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:62ch}
+.wall{background:var(--panel);border-radius:10px;padding:10px;display:grid;gap:3px}
+.cab{aspect-ratio:1;background:var(--tile);border:0;border-radius:3px;color:#cfe3d7;font:600 11px Inter,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center}
+.cab:hover{background:var(--tileh)}
+.cab.on{background:var(--acc);color:#04140b}
+.cab:focus-visible,.mod:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.axis{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:6px}
+.opts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:16px 0 0;font-size:15px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);font:600 14px Inter,sans-serif;padding:9px 12px;cursor:pointer;min-height:40px}
+.seg button.on{background:var(--acc);color:#04140b}
+.work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.cabview{background:var(--panel);border-radius:10px;padding:12px;display:grid;gap:4px}
+.mod{background:var(--tile);border:0;border-radius:3px;color:#cfe3d7;font:600 13px Inter,sans-serif;cursor:pointer;display:grid;place-items:center;padding:4px;text-align:center;line-height:1.25}
+.mod:hover{background:var(--tileh)}
+.mod.on{background:var(--acc);color:#04140b}
+.mod small{display:block;font-weight:400;opacity:.75;font-size:12px}
+.whole{margin-top:10px;width:100%;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 15px Inter,sans-serif;border-radius:8px;padding:11px;cursor:pointer}
+.whole.on{border-color:var(--acc);background:var(--mist)}
+.read{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.what{color:var(--mute);font-size:15px;margin:0 0 14px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.num{background:var(--mist);border-radius:8px;padding:10px 12px}
+.num span{display:block;font-size:13px;color:var(--mute)}
+.num b{font:700 clamp(30px,4vw,44px)/1.05 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.sum{margin:14px 0 0;font-size:14px;color:var(--mute)}
+.sum code{font:13px ui-monospace,monospace;color:var(--ink)}
+.steps{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
+.steps li{margin-bottom:4px}
+@media(max-width:760px){.work{grid-template-columns:minmax(0,1fr)}.read{top:auto;position:sticky;bottom:0;order:-1;z-index:2;padding:12px;box-shadow:0 -1px 0 var(--line)}.nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.num{padding:8px}.num b{font-size:24px}.what{margin-bottom:8px}.cab{font-size:9px}.mod{font-size:11px}.mod small{font-size:10px}}
+</style>
+</head>
+<body>
+
+<div class="band">
+  <h1>Find modulet på LED-væggen</h1>
+  <p class="lead">Klik på kabinettet, og klik så på det lille modul. Tallene til <b>Select by Pixel</b> i NovaLCT står ude i siden.</p>
+  <div class="wall" id="wall" role="group" aria-label="Kabinetter"></div>
+  <div class="axis"><span>← venstre (Column 0)</span><span id="wtxt"></span><span>højre →</span></div>
+  <div class="opts">
+    <span>Små moduler pr. kabinet:</span>
+    <div class="seg" id="orient"><button data-o="w" class="on">6 bred × 3 høj (12×24 px)</button><button data-o="h">3 bred × 6 høj (24×12 px)</button></div>
+    <span>Kabinetter i bredden:</span>
+    <div class="seg" id="ncab"><button data-n="16" class="on">16</button><button data-n="20">20</button></div>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <div class="work">
+    <div>
+      <h2 id="cabtitle"></h2>
+      <div class="cabview" id="cabview"></div>
+      <button class="whole" id="whole">Vælg hele kabinettet (72 × 72)</button>
+    </div>
+    <aside class="read" aria-live="polite">
+      <p class="what" id="what"></p>
+      <div class="nums">
+        <div class="num"><span>Column</span><b id="nx">0</b></div>
+        <div class="num"><span>Row</span><b id="ny">0</b></div>
+        <div class="num"><span>Width</span><b id="nw">12</b></div>
+        <div class="num"><span>Height</span><b id="nh">24</b></div>
+      </div>
+      <p class="sum" id="sum"></p>
+    </aside>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <h2>Husk</h2>
+  <ol class="steps">
+    <li>Tag backup først: <i>Save calibration coefficients to database</i>.</li>
+    <li>Test med hele kabinettet (72 × 72), før du går ned på de små moduler.</li>
+    <li>Tæller fra øverste venstre hjørne. Row 0 = øverste kabinet, 72 = midterste, 144 = nederste.</li>
+  </ol>
+</div>
+
+<script>
+{
+const C=72,ROWS=3,rn=['øverste','midterste','nederste'];
+let st={n:16,o:'w',cx:0,cy:1,mx:0,my:0,whole:false};
+try{const s=JSON.parse(localStorage.getItem('ledcal')||'null');if(s)st={...st,...s}}catch(e){}
+const $=id=>document.getElementById(id);
+const dims=()=>st.o==='w'?{cols:6,rows:3,w:12,h:24}:{cols:3,rows:6,w:24,h:12};
+function save(){try{localStorage.setItem('ledcal',JSON.stringify(st))}catch(e){}}
+function render(){
+  const d=dims();
+  if(st.cx>=st.n)st.cx=st.n-1;
+  if(st.mx>=d.cols)st.mx=d.cols-1;if(st.my>=d.rows)st.my=d.rows-1;
+  const wall=$('wall');wall.style.gridTemplateColumns=`repeat(${st.n},minmax(0,1fr))`;
+  let h='';
+  for(let y=0;y<ROWS;y++)for(let x=0;x<st.n;x++){
+    const on=x===st.cx&&y===st.cy;
+    h+=`<button class="cab${on?' on':''}" data-x="${x}" data-y="${y}" aria-label="Kabinet ${x+1} fra venstre, ${rn[y]}" aria-pressed="${on}">${x+1}</button>`;
+  }
+  wall.innerHTML=h;
+  $('wtxt').textContent=`${st.n*C} × ${ROWS*C} px`;
+  $('cabtitle').textContent=`Kabinet ${st.cx+1} fra venstre, ${rn[st.cy]}`;
+  const cv=$('cabview');cv.style.gridTemplateColumns=`repeat(${d.cols},minmax(0,1fr))`;
+  cv.style.aspectRatio='1';cv.style.gridTemplateRows=`repeat(${d.rows},minmax(0,1fr))`;
+  const bx=st.cx*C,by=st.cy*C;let m='';
+  for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){
+    const on=!st.whole&&x===st.mx&&y===st.my;
+    m+=`<button class="mod${on?' on':''}" data-x="${x}" data-y="${y}" aria-pressed="${on}">${bx+x*d.w}, ${by+y*d.h}<small>+${x*d.w} / +${y*d.h}</small></button>`;
+  }
+  cv.innerHTML=m;
+  $('whole').classList.toggle('on',st.whole);
+  let X,Y,W,H,what,sum;
+  if(st.whole){X=bx;Y=by;W=C;H=C;what=`Hele kabinet ${st.cx+1}, ${rn[st.cy]}`;sum=`Column ${st.cx} × 72 = ${bx} · Row ${st.cy} × 72 = ${by}`}
+  else{X=bx+st.mx*d.w;Y=by+st.my*d.h;W=d.w;H=d.h;
+    what=`Kabinet ${st.cx+1}, ${rn[st.cy]} · modul kolonne ${st.mx+1}, række ${st.my+1}`;
+    sum=`Column ${bx} + ${st.mx*d.w} = ${X} · Row ${by} + ${st.my*d.h} = ${Y}`}
+  $('nx').textContent=X;$('ny').textContent=Y;$('nw').textContent=W;$('nh').textContent=H;
+  $('what').textContent=what;$('sum').textContent=sum;
+  document.querySelectorAll('#orient button').forEach(b=>b.classList.toggle('on',b.dataset.o===st.o));
+  document.querySelectorAll('#ncab button').forEach(b=>b.classList.toggle('on',+b.dataset.n===st.n));
+  save();
+}
+$('wall').addEventListener('click',e=>{const b=e.target.closest('.cab');if(!b)return;st.cx=+b.dataset.x;st.cy=+b.dataset.y;render()});
+$('cabview').addEventListener('click',e=>{const b=e.target.closest('.mod');if(!b)return;st.mx=+b.dataset.x;st.my=+b.dataset.y;st.whole=false;render()});
+$('whole').addEventListener('click',()=>{st.whole=!st.whole;render()});
+$('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.o=b.dataset.o;render()});
+$('ncab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.n=+b.dataset.n;render()});
+render();
+}
+</script>
+</body>
+</html>
