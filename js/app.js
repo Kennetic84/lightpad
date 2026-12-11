@@ -7,6 +7,7 @@ import { Touches } from './touch.js';
 import { buildUniverses, universeSummary, groupSummary, PIXEL_ORDERS, LAYOUTS, PROFILES, CONTROL_CHANNELS } from './dmx.js';
 import { BridgeClient } from './bridge.js';
 import { Midi, midiKey, midiLabel } from './midi.js';
+import { FACTORY_SCENES } from './scenes.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -21,18 +22,7 @@ const FADERS = [
 const emptyLayer = () => ({ fx: null, opacity: 1, blend: 'add', on: true, hold: false });
 // factory scenes, so there is something good under every number from the first second
 const L_ = (fx, opacity = 1, blend = 'add', hold = false) => ({ fx, opacity, blend, on: true, hold });
-const pad6 = a => [...a, ...Array(6 - a.length).fill(0).map(emptyLayer)];
 const FF = (o) => ({ master: 1, size: .4, heat: .5, trails: .35, flow: .5, speed: .45, density: .5, ...o });
-const FACTORY_SCENES = [
-  { name: 'Warm glow', layers: pad6([L_('glow'), L_('halo', .7)]), faders: FF({ trails: .5 }), mirror: 0, palette: PALETTES[0].c, palIdx: 0 },
-  { name: 'Ice rain', layers: pad6([L_('rain'), L_('beams', .5, 'screen')]), faders: FF({ density: .7, trails: .2 }), mirror: 0, palette: PALETTES[1].c, palIdx: 1 },
-  { name: 'Neon pulse', layers: pad6([L_('shock'), L_('sparkle', .6)]), faders: FF({ size: .6, trails: .3 }), mirror: 0, palette: PALETTES[2].c, palIdx: 2 },
-  { name: 'Lava', layers: pad6([L_('fluid'), L_('fire', .7, 'screen')]), faders: FF({ flow: .6, density: .7, trails: .1 }), mirror: 0, palette: PALETTES[6].c, palIdx: 6 },
-  { name: 'Northern lights', layers: pad6([L_('aurora'), L_('stars', .7)]), faders: FF({ trails: .6, speed: .3 }), mirror: 0, palette: PALETTES[5].c, palIdx: 5 },
-  { name: 'Techno', layers: pad6([L_('chase'), L_('scanner', .7, 'screen'), L_('strobe', 1, 'add', true)]), faders: FF({ density: .45, trails: .15 }), mirror: 1, palette: PALETTES[10].c, palIdx: 10 },
-  { name: 'Kaleido', layers: pad6([L_('kplasma'), L_('spiral', .6, 'screen')]), faders: FF({ trails: .4 }), mirror: 4, palette: PALETTES[7].c, palIdx: 7 },
-  { name: 'Particles', layers: pad6([L_('particles'), L_('glow', .5)]), faders: FF({ size: .3, flow: .7, trails: .25 }), mirror: 0, palette: PALETTES[17].c, palIdx: 17 },
-];
 const DEFAULT = () => ({
   v: 1,
   layers: [{ ...emptyLayer(), fx: 'glow' }, { ...emptyLayer(), fx: 'rings', opacity: .6 }, emptyLayer(), emptyLayer()],

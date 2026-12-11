@@ -104,3 +104,4 @@
 - **Hexagons** fade in and out with the scene fade time.
 - 1.7.5: **Quick colours on the Play page**: your 8 most used palettes (one tap), the three palette colours as colour pickers, and a **Hue** slider that turns all three colours at once (double-click resets it).
 - 1.7.6: **Hex pulse** Rate goes much slower: a wave every 64, 32, 16, 8, 4, 2 or 1 beats (follows the BPM); waves from your fingers travel at the same pace.
+- 1.7.7: The factory scene bank is now Kenneth's own 16 scenes – every new install, new iPad or cleared browser starts with them.
