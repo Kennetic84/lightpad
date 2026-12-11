@@ -691,7 +691,7 @@ vec3 fx(vec2 uv){ float rows = 6. + floor(uDensity * 50.); float r = floor(uv.y 
   return pal(.3 + .7 * (1. - fx_) + boost * .2) * streak * lane * (1.5 + boost); }` },
 
   { id: 't_hex', name: 'Hex pulse', cat: 'techno', selfrun: true, knobs: { size: 'Edge', heat: 'Shape', flow: 'Size', speed: 'Rate', density: 'Cells' },
-    steps: { speed: [[.2, '16 beats'], [.4, '8 beats'], [.6, '4 beats'], [.8, '2 beats'], [1.01, '1 beat']], heat: [[.2, 'Hexagon'], [.4, 'Triangle'], [.6, 'Square'], [.8, 'Circle'], [1.01, 'Diamond']] }, src: TK + `
+    steps: { speed: [[.143, '64 beats'], [.286, '32 beats'], [.429, '16 beats'], [.571, '8 beats'], [.714, '4 beats'], [.857, '2 beats'], [1.01, '1 beat']], heat: [[.2, 'Hexagon'], [.4, 'Triangle'], [.6, 'Square'], [.8, 'Circle'], [1.01, 'Diamond']] }, src: TK + `
 vec3 palN(float t){ return pal(t - (uHeat - .5) * .7); }               /* Heat is the Shape here, so keep the colours where they were */
 vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 16.); vec2 p = asp(uv) * N; vec2 c; float ed;   /* c = cell centre, ed = distance to the cell's edge (0 at the edge) */
   if(uHeat < .2){ const vec2 s = vec2(1., 1.7320508);                    /* hexagons */
@@ -703,12 +703,13 @@ vec3 fx(vec2 uv){ float N = 4. + floor(uDensity * 16.); vec2 p = asp(uv) * N; ve
   else { vec2 g = floor(p); vec2 f = fract(p) - .5; c = (g + .5) / N;  /* squares, circles, diamonds */
     ed = uHeat < .6 ? .5 - max(abs(f.x), abs(f.y)) : uHeat < .8 ? .45 - length(f) : .5 - (abs(f.x) + abs(f.y)); }
   float sp = .6 + uFlow * 1.5; float dist = length(c - vec2(A * .5, .5));   /* Size: how far a wave travels */
-  float P = uSpeed < .2 ? 16. : uSpeed < .4 ? 8. : uSpeed < .6 ? 4. : uSpeed < .8 ? 2. : 1.;          /* Rate: a wave every 1 … 16 beats */
+  float P = exp2(6. - min(6., floor(uSpeed * 7.)));          /* Rate: a wave every 64, 32, 16, 8, 4, 2 or 1 beats – follows the BPM */
   float ph = fract((uBeatCount + uBeat) / P);
   float wave = (exp(-abs(dist - ph * sp) * 6.) + exp(-abs(dist - (ph + 1.) * sp) * 6.) * .4) * (1. - anyTouch());
   // every finger sends its own wave when it lands, and keeps pulsing from there while held
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am < .01) continue; float d = length(c - tp(i));
-    wave += exp(-abs(d - uT[i].w * sp * 1.5) * 6.) * exp(-uT[i].w * .6) * am * 1.5
+    float wb = uT[i].w * uBpm / 60. / P;   /* a finger's own wave travels at the same pace as the Rate */
+    wave += exp(-abs(d - wb * sp) * 6.) * exp(-wb * 2.) * am * 1.5
           + (exp(-abs(d - ph * sp) * 6.) + exp(-abs(d - (ph + 1.) * sp) * 6.) * .4) * am + exp(-d * 18.) * am; }
   float inside = step(0., ed); float rim = ss(.02 + uSize * .12, 0., ed) * inside;
   return palN(clamp(wave, 0., 1.)) * (wave * (1. - rim * .6) + rim * .15) * inside * 1.4; }` },
