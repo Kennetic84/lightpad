@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.8 – 12. dec. 2026
+- Clouds, Smoke og Smoke beams: Heat-faderen er nu **Dark** (op = mere mørke/kontrast, ned = fyldigere; midt = som før). Farverne bliver hvor de var
+- Ingen hård linje når en ny finger lander: nærmeste finger blendes blødt (påvirker alle effekter, der lyser op om fingeren)
+- Bridge 1.6.3: tydeligere fejlbesked fra yt-dlp
+
 ## 1.1 – 3. dec. 2026
 - NDI direkte fra bridgen (valgfrit modul `grandi`, `install-ndi.bat`): BGRA-frames fra GPU med async readback, frame-drop i stedet for forsinkelse, LED-blok-tilstand
 - Hurtigere WebSocket-modtagelse til store frames

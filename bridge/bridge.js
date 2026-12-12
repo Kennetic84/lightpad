@@ -14,7 +14,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn } = require('child_process');
 
-const VERSION = '1.6.2';
+const VERSION = '1.6.3';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -304,7 +304,9 @@ function ytFetch(c, url){
   p.on('error', e => { say({ state: 'error', error: e.code === 'ENOENT' ? 'missing' : e.message }); });
   p.on('close', code => {
     if(code === 0 && fs.existsSync(out)){ log('YouTube ready:', title || id); say({ state: 'done', src: '/ytcache/' + id + '.mp4', title }); }
-    else if(code !== null && code !== 0){ const line = errText.split('\n').filter(l => /ERROR/.test(l)).pop() || errText.trim().split('\n').pop() || 'yt-dlp failed'; say({ state: 'error', error: line.replace(/^ERROR:\s*/, '').slice(0, 300) }); }
+    else { const line = errText.split('\n').filter(l => /ERROR/.test(l)).pop() || errText.trim().split('\n').pop()
+        || (code === 0 ? 'yt-dlp finished but no mp4 came out' : 'yt-dlp stopped (code ' + code + ') without saying why') + ' – update it (winget upgrade yt-dlp) and install Deno (winget install DenoLand.Deno)';
+      log('YouTube error:', line); say({ state: 'error', error: line.replace(/^ERROR:\s*/, '').slice(0, 300) }); }
   });
 }
 

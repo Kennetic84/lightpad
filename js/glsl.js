@@ -50,12 +50,17 @@ float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clam
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // beat envelope: 1 at the beat, decays
 float kick(float k){ return exp(-uBeat * k) * uPulse; }
-// nearest touch: returns distance and index amount in .y
+// nearest touch: distance in .x, amount in .y, index in .z. Blended softly between fingers (weighted by how far and how strong
+// each is), so a finger that is just landing or fading grows its own area smoothly instead of cutting a hard line through the light
 vec3 nearest(vec2 p){
-  float d = 1e3, am = 0., id = 0.;
+  float best = -1e9, id = 0., any = 0.;
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(uT[i].z <= .001) continue;
-    float di = length(p - tp(i)); if(di < d){ d = di; am = uT[i].z; id = float(i); } }
-  return vec3(d, am, id);
+    float lw = 4. * log(uT[i].z) - 24. * length(p - tp(i)); if(lw > best){ best = lw; id = float(i); } any = 1.; }
+  if(any < .5) return vec3(1e3, 0., 0.);
+  float sw = 0., sd = 0., sa = 0.;
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; if(uT[i].z <= .001) continue;
+    float di = length(p - tp(i)); float w = exp(4. * log(uT[i].z) - 24. * di - best); sw += w; sd += w * di; sa += w * uT[i].z; }
+  return vec3(sd / sw, sa / sw, id);
 }
 // how close x (or y, in aspect units) is to the nearest finger, 0..1 – every finger lights its own area instead of the middle between them
 float nearX(float x, float k){ float v = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; v = max(v, exp(-abs(x - uT[i].x * A) * k) * uT[i].z); } return v; }

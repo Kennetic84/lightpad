@@ -225,14 +225,16 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float pot = 0.;
   float m = pow(1. - lines, 6. - uSize * 5.);
   vec3 n = nearest(p); return pal(1. - n.x) * m * anyTouch() * exp(-n.x * 1.5); }` },
 
-  { id: 'smoke', name: 'Smoke', cat: 'touch', knobs: { density: 'Gravity' }, src: `
+  { id: 'smoke', name: 'Smoke', cat: 'touch', knobs: { density: 'Gravity', heat: 'Dark' }, src: `
+vec3 palK(float t){ return pal(t - (uHeat - .5) * .7); }   /* Heat is Dark here, so keep the colours where they were */
+float dk(float x){ float t = uHeat - .5; return t > 0. ? max(x - t * .8, 0.) / (1. - t * .8) : x * (1. - t * 1.6); }   /* Dark: up = only the thick parts stay, down = fuller */
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float g = ss(0., .6, uDensity);   // Gravity: down = smoke drifts out every way, up = rises
   ${LOOP(`vec2 d = p - q; float up = max(d.y, 0.); vec2 w = vec2(d.x + (fbm(vec2(d.y * 3., T * .5) + q * 7.) - .5) * up * 1.5, d.y);
     float col = exp(-w.x * w.x / (.002 + uSize * .02 + up * up * .2 * uFlow + up * .02));
-    float n = fbm(vec2(w.x * 6., d.y * 4. - T * 1.5) + float(i)); float m = col * n * ss(-.05, .05, d.y) * exp(-up * (2.5 - uSize * 1.5));
+    float n = dk(fbm(vec2(w.x * 6., d.y * 4. - T * 1.5) + float(i))); float m = col * n * ss(-.05, .05, d.y) * exp(-up * (2.5 - uSize * 1.5));
     float r = length(d), a = atan(d.y, d.x);                     // weightless: the same billows, pushed outward from the finger
-    float nr = fbm(vec2(cos(a), sin(a)) * (1.5 + uFlow * 2.) + vec2(r * 4. - T * 1.2, float(i) * 3.)); float mr = nr * nr * ss(0., .04, r) * exp(-r * (5.5 - uSize * 3.5)) * 1.1;
-    c += mix(pal(1. - r * 1.5) * mr, pal(1. - up * 1.5) * m, g) * am * 1.8;`)}
+    float nr = fbm(vec2(cos(a), sin(a)) * (1.5 + uFlow * 2.) + vec2(r * 4. - T * 1.2, float(i) * 3.)); float mr = dk(nr) * dk(nr) * ss(0., .04, r) * exp(-r * (5.5 - uSize * 3.5)) * 1.1;
+    c += mix(palK(1. - r * 1.5) * mr, palK(1. - up * 1.5) * m, g) * am * 1.8;`)}
   return c; }` },
 
   { id: 'fire', name: 'Fire', cat: 'touch', knobs: { flow: 'Gravity' }, src: `
@@ -425,10 +427,13 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); float N = 3. + floor(uDensity * 
   float v = sin(p.x * 3. + T) + sin(p.y * 4. - T * 1.3) + sin(length(p) * 3. - T * .7);
   return pal(.5 + .5 * sin(v * (1. + uFlow * 2.))) * ss(-.5, 1.5, v) * anyTouch(); }` },
 
-  { id: 'clouds', name: 'Clouds', cat: 'wash', src: `
+  { id: 'clouds', name: 'Clouds', cat: 'wash', knobs: { heat: 'Dark' }, src: `
+vec3 palK(float t){ return pal(t - (uHeat - .5) * .7); }   /* Heat is Dark here, so keep the colours where they were */
+float dk(float x){ float t = uHeat - .5; return t > 0. ? max(x - t * .8, 0.) / (1. - t * .8) : x * (1. - t * 1.6); }   /* Dark: up = only the thick parts stay, down = fuller */
 vec3 fx(vec2 uv){ vec2 p = asp(uv) * (1. + uDensity * 4.); float v = fbm(p + vec2(T * .2, 0.) + fbm(p * 2. - T * .1) * uFlow * 2.);
-  vec3 n = nearest(asp(uv)); float light = exp(-n.x * (3. - uSize * 2.5)) * n.y;
-  return pal(v + light * .3) * ss(.3, .7, v) * light * 1.6; }` },
+  vec3 n = nearest(asp(uv)); float light = exp(-n.x * (3. - uSize * 2.5)) * n.y; float t = uHeat - .5;
+  float lo = .3 + t * .5, hi = .7 + max(t, 0.) * .2;                          /* Dark: up = more sky between the clouds, down = fuller */
+  return palK(v + light * .3) * ss(lo, hi, v) * light * 1.6; }` },
 
   { id: 'prism', name: 'Prism', cat: 'wash', src: `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - tcenter(); p *= rot(FT * .2); float N = 2. + floor(uDensity * 10.);
@@ -762,10 +767,12 @@ vec3 fx(vec2 uv){ float N = 2. + floor(uDensity * 10.); float r = floor(uv.y * N
   ${LOOP(`if(floor(uT[i].y * N) == r) body = max(body, am);`)}                     /* the row under your finger stays lit */
   return ink() * body * edge * (.35 + .65 * kick(3.)) * 1.1; }` },
 
-  { id: 'd_cones', name: 'Smoke beams', cat: 'techno', selfrun: true, knobs: { size: 'Width', flow: 'Swing', density: 'Lamps' }, src: DK + `
+  { id: 'd_cones', name: 'Smoke beams', cat: 'techno', selfrun: true, knobs: { size: 'Width', flow: 'Swing', density: 'Lamps', heat: 'Dark' }, src: DK + `
+vec3 palK(float t){ return pal(t - (uHeat - .5) * .7); }   /* Heat is Dark here, so keep the colours where they were */
+float dk(float x){ float t = uHeat - .5; return t > 0. ? max(x - t * .8, 0.) / (1. - t * .8) : x * (1. - t * 1.6); }   /* Dark: up = only the thick parts stay, down = fuller */
 vec3 cone(vec2 p, vec2 src, vec2 dir, float w){ vec2 d = p - src; float along = dot(d, dir); if(along <= 0.) return vec3(0);
   float across = abs(d.x * dir.y - d.y * dir.x); float spread = w + along * (.04 + uSize * .2);
-  return ink() * exp(-across * across / (spread * spread)) * exp(-along * .6) * (.35 + .9 * fog(p)); }
+  return palK(.85) * exp(-across * across / (spread * spread)) * exp(-along * .6) * (.35 * (1. - max(uHeat - .5, 0.) * 1.4) + .9 * dk(fog(p))); }
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 4. + floor(uDensity * 20.); float at = anyTouch();
   for(int k = 0; k < 24; k++){ if(float(k) >= M) break; float fk = float(k);
     vec2 src = vec2((fk + .5) / M * A, 1.02);                                       /* a fixed rig of lamps along the top */
@@ -778,7 +785,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 4. + floor(uDens
       if(near > best){ best = near; aim = tp(i); } }
     if(best > .01){ dir = normalize(mix(dir, normalize(aim - src), ss(0., .3, best))); lvl += best * (.45 + .4 * sw); }   /* …and turn to point at it */
     c += cone(p, src, dir, .01) * lvl;
-    c += ink() * exp(-length(p - vec2(src.x, .985)) * 90.) * (.3 + lvl);             /* the lamp itself */
+    c += palK(.85) * exp(-length(p - vec2(src.x, .985)) * 90.) * (.3 + lvl);             /* the lamp itself */
   }
   return c * .9; }` },
 
