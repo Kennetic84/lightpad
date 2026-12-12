@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.9 – 12. dec. 2026
+- Ridgelines: bevæger sig roligt op og ned på uret i stedet for at hoppe på BPM. Ny fader **Bounce** (Speed): ned = intet beat, op = hopper med musikken (blødt anslag)
+
 ## 1.7.8 – 12. dec. 2026
 - Clouds, Smoke og Smoke beams: Heat-faderen er nu **Dark** (op = mere mørke/kontrast, ned = fyldigere; midt = som før). Farverne bliver hvor de var
 - Ingen hård linje når en ny finger lander: nærmeste finger blendes blødt (påvirker alle effekter, der lyser op om fingeren)

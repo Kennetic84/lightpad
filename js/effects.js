@@ -789,14 +789,16 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float M = 4. + floor(uDens
   }
   return c * .9; }` },
 
-  { id: 'd_ridge', name: 'Ridgelines', cat: 'techno', selfrun: true, knobs: { size: 'Height', flow: 'Ring', density: 'Lines' }, src: DK + `
-vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 8. + floor(uDensity * 40.); vec3 c = vec3(0); float k = kick(4.);
+  { id: 'd_ridge', name: 'Ridgelines', cat: 'techno', selfrun: true, knobs: { size: 'Height', flow: 'Ring', speed: 'Bounce', density: 'Lines' }, src: DK + `
+vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 8. + floor(uDensity * 40.); vec3 c = vec3(0); float bo = uSpeed * uSpeed; float k = ss(0., .1, uBeat) * exp(-uBeat * 2.5) * bo * 1.6;   /* Bounce: down = no beat at all, up = the lines jump with the music – soft attack, no hard hop */
+  float tt = uTime * .25;                                                         /* calm drift on the clock, not on the BPM */
   vec2 ctr0 = vec2(A * .5, .5); float ring = abs(length(p - ctr0) - .3) ; c += ink() * exp(-ring * 60.) * uFlow * (.4 + .8 * k);   /* a glowing ring behind */
   for(int j = 0; j < 48; j++){ if(float(j) >= N) break; float fj = float(j);
     float base = .9 - fj / N * .8;                                                  /* back (top) to front (bottom) */
     float mid = exp(-pow((p.x - A * .5) / max(.35, A * .12), 2.));                          /* the peaks gather in the middle */
-    float n = fbm(vec2(p.x * 6., fj * 1.7 + T * .3)); float hgt = (.03 + uSize * .35) * mid * n * n * (.6 + .9 * k);
-    for(int i = 0; i < 10; i++){ if(i >= uTN) break; hgt += uT[i].z * .12 * exp(-pow((p.x - tp(i).x) * 8., 2.)) * exp(-abs(base - uT[i].y) * 8.) * (1. + k); }
+    float n = fbm(vec2(p.x * 6., fj * 1.7 + tt)); float sway = 1. + .25 * sin(uTime * .6 - fj * .35);   /* a slow wave rolls up through the lines */
+    float hgt = (.03 + uSize * .35) * mid * n * n * (.75 + .9 * k) * sway;
+    for(int i = 0; i < 10; i++){ if(i >= uTN) break; hgt += uT[i].z * .12 * exp(-pow((p.x - tp(i).x) * 8., 2.)) * exp(-abs(base - uT[i].y) * 8.) * (1. + k * .5); }
     float y = base + hgt;
     c *= step(y, p.y);                                                              /* each line hides what is behind it */
     c += ink() * exp(-abs(p.y - y) * 900.) * (.5 + .5 * mid); }
