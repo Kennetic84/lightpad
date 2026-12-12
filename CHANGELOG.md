@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.10 – 12. dec. 2026
+- Åbnes Lightpad fra PC'ens IP (iPad, hjemmeskærm-ikon) uden gemte indstillinger, forbinder den selv til broen og står på *Play from here*
+
 ## 1.7.9 – 12. dec. 2026
 - Ridgelines: bevæger sig roligt op og ned på uret i stedet for at hoppe på BPM. Ny fader **Bounce** (Speed): ned = intet beat, op = hopper med musikken (blødt anslag)
 

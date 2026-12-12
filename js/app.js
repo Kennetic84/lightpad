@@ -32,7 +32,7 @@ const DEFAULT = () => ({
   palIdx: 0, palette: PALETTES[0].c.slice(), palFade: 600, sceneFade: 1, customPals: [], fxMem: {}, customFx: [],
   scenes: JSON.parse(JSON.stringify(FACTORY_SCENES)),
   out: { w: 1280, h: 720, cols: 32, rows: 18, gap: .08, test: false, fps: 40, fadeIn: 40, fadeOut: 700,
-    bridgeUrl: defaultBridgeUrl(), bridgeOn: false, remote: 'solo',
+    bridgeUrl: defaultBridgeUrl(), bridgeOn: ON_LAN, remote: ON_LAN ? 'send' : 'solo',   // opened from the PC's IP (a tablet, a home-screen icon): connect and play the PC straight away
     ndi: { on: false, name: 'Lightpad', res: 'out', fps: 30, smooth: true }, fade: 1, proto: 'artnet', dest: '255.255.255.255', sourceName: 'Lightpad' },
   patch: {
     pixels: { enabled: true, universe: 0, address: 1, order: 'RGB', layout: 'snake', flipY: false, gamma: false, level: 1 },
@@ -51,6 +51,7 @@ const DEFAULT = () => ({
   autoSpeed: 'rolig', autoRate: null,
   cat: 'all',
 });
+const ON_LAN = location.protocol === 'http:' && /^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1';
 function defaultBridgeUrl(){
   const h = location.hostname;
   if(location.protocol === 'http:' && (h === 'localhost' || h === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(h))) return `ws://${location.host}/ws`;
