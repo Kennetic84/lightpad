@@ -10,7 +10,7 @@
 <style>
 /* VOICE work, a tool for the rig
    IDEA the LED wall itself seen from the front, cabinets as lit tiles
-   PICTURE the 16 x 3 wall grid, then the chosen cabinet's 18 modules drawn large
+   PICTURE the wall grid (any cabinets wide x high), then the chosen cabinet's 18 modules drawn large
    COLOUR near-black panel ground, white ink, signal green for selection
    TYPE Space Grotesk + Inter
    LAYOUT laptop: wall across top, cabinet left, readout right; phone: wall, readout bar, cabinet */
@@ -32,6 +32,10 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{border:0;background:transparent;color:var(--ink);font:600 14px Inter,sans-serif;padding:9px 12px;cursor:pointer;min-height:40px}
 .seg button.on{background:var(--acc);color:#04140b}
+.dim{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dim input{width:4.2em;min-height:40px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:600 16px Inter,sans-serif;padding:6px 8px;text-align:center}
+.dim input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.mute{color:var(--mute)}
 .work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
 .cabview{background:var(--panel);border-radius:10px;padding:12px;display:grid;gap:4px}
 .mod{background:var(--tile);border:0;border-radius:3px;color:#cfe3d7;font:600 13px Inter,sans-serif;cursor:pointer;display:grid;place-items:center;padding:4px;text-align:center;line-height:1.25}
@@ -73,8 +77,12 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
   <div class="opts">
     <span>Små moduler pr. kabinet:</span>
     <div class="seg" id="orient"><button data-o="w" class="on">6 bred × 3 høj (12×24 px)</button><button data-o="h">3 bred × 6 høj (24×12 px)</button></div>
-    <span>Kabinetter i bredden:</span>
-    <div class="seg" id="ncab"><button data-n="16" class="on">16</button><button data-n="20">20</button></div>
+    <span>Opsætning:</span>
+    <label class="dim">Bredde <input id="inw" type="number" inputmode="numeric" min="1" max="40" value="16"></label>
+    <span aria-hidden="true">×</span>
+    <label class="dim">Højde <input id="inh" type="number" inputmode="numeric" min="1" max="20" value="3"></label>
+    <span class="mute">kabinetter</span>
+    <div class="seg" id="ncab"><button data-n="16" data-r="3">16 × 3</button><button data-n="20" data-r="3">20 × 3</button><button data-n="5" data-r="2">5 × 2</button></div>
   </div>
 </div>
 
@@ -96,6 +104,18 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
       <p class="sum" id="sum"></p>
       <p class="warn" id="warn" hidden></p>
     </aside>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <div class="guide">
+    <h2>Testbillede til Resolume / Lightpad</h2>
+    <p class="what" id="imgtxt"></p>
+    <div class="opts" style="margin-top:0">
+      <label class="dim"><input type="checkbox" id="imgsel" checked style="width:auto;min-height:0"> Marker valgte moduler med grønt</label>
+      <label class="dim"><input type="checkbox" id="imgmod" checked style="width:auto;min-height:0"> Vis små moduler</label>
+    </div>
+    <div class="btns" style="max-width:420px"><button class="whole" id="png">Hent PNG</button><button class="whole" id="jpg">Hent JPG</button></div>
   </div>
 </div>
 
@@ -125,10 +145,13 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 
 <script>
 {
-const C=72,ROWS=3,rn=['øverste','midterste','nederste'];
-let st={n:16,o:'w',cx:0,cy:1,sel:[],multi:false};
+const C=72;
+let st={n:16,r:3,o:'w',cx:0,cy:1,sel:[],multi:false};
 try{const s=JSON.parse(localStorage.getItem('ledcal2')||'null');if(s)st={...st,...s}}catch(e){}
 const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v)||a));
+st.n=clamp(st.n,1,40);st.r=clamp(st.r,1,20);
+const rowName=y=>st.r===1?'eneste række':st.r===2?['øverste','nederste'][y]:st.r===3?['øverste','midterste','nederste'][y]:`række ${y+1} fra toppen`;
 const dims=()=>st.o==='w'?{cols:6,rows:3,w:12,h:24}:{cols:3,rows:6,w:24,h:12};
 function save(){try{localStorage.setItem('ledcal2',JSON.stringify(st))}catch(e){}}
 const key=r=>r.join(',');
@@ -142,17 +165,19 @@ function covered(r){return st.sel.some(q=>inside(r,q))}
 function render(){
   const d=dims();
   if(st.cx>=st.n)st.cx=st.n-1;
-  st.sel=st.sel.filter(r=>r[0]+r[2]<=st.n*C);
+  if(st.cy>=st.r)st.cy=st.r-1;
+  st.sel=st.sel.filter(r=>r[0]+r[2]<=st.n*C&&r[1]+r[3]<=st.r*C);
   const bb=bbox();
-  const wall=$('wall');wall.style.gridTemplateColumns=`repeat(${st.n},minmax(0,1fr))`;
+  const wall=$('wall');wall.style.gridTemplateColumns=`repeat(${st.n},minmax(0,1fr))`;wall.style.maxWidth=`${st.n*80+20}px`;
   let h='';
-  for(let y=0;y<ROWS;y++)for(let x=0;x<st.n;x++){
+  for(let y=0;y<st.r;y++)for(let x=0;x<st.n;x++){
     const cr=[x*C,y*C,C,C],cur=x===st.cx&&y===st.cy,on=st.sel.some(q=>overlap(q,cr));
-    h+=`<button class="cab${on?' on':''}${cur?' cur':''}" data-x="${x}" data-y="${y}" aria-label="Kabinet ${x+1} fra venstre, ${rn[y]}" aria-pressed="${on}">${x+1}</button>`;
+    h+=`<button class="cab${on?' on':''}${cur?' cur':''}" data-x="${x}" data-y="${y}" aria-label="Kabinet ${x+1} fra venstre, ${rowName(y)}" aria-pressed="${on}">${x+1}</button>`;
   }
   wall.innerHTML=h;
-  $('wtxt').textContent=`${st.n*C} × ${ROWS*C} px`;
-  $('cabtitle').textContent=`Kabinet ${st.cx+1} fra venstre, ${rn[st.cy]}`;
+  $('imgtxt').textContent=`Billedet bliver ${st.n*C} × ${st.r*C} px, 1 pixel pr. LED. Hvert kabinet får sit nummer og en kant, så du kan se på væggen, om rækkefølgen passer.`;
+  $('wtxt').textContent=`${st.n} × ${st.r} kabinetter · ${st.n*C} × ${st.r*C} px`;
+  $('cabtitle').textContent=`Kabinet ${st.cx+1} fra venstre, ${rowName(st.cy)}`;
   const cv=$('cabview');cv.style.gridTemplateColumns=`repeat(${d.cols},minmax(0,1fr))`;
   cv.style.aspectRatio='1';cv.style.gridTemplateRows=`repeat(${d.rows},minmax(0,1fr))`;
   const bx=st.cx*C,by=st.cy*C;let m='';
@@ -169,8 +194,8 @@ function render(){
   else{
     const [X,Y,W,H]=bb;$('nx').textContent=X;$('ny').textContent=Y;$('nw').textContent=W;$('nh').textContent=H;
     if(st.sel.length===1){const r=st.sel[0];const cx=Math.floor(r[0]/C),cy=Math.floor(r[1]/C);
-      if(r[2]===C&&r[3]===C)what=`Hele kabinet ${cx+1}, ${rn[cy]}`;
-      else what=`Kabinet ${cx+1}, ${rn[cy]} · modul kolonne ${(r[0]-cx*C)/d.w+1}, række ${(r[1]-cy*C)/d.h+1}`;
+      if(r[2]===C&&r[3]===C)what=`Hele kabinet ${cx+1}, ${rowName(cy)}`;
+      else what=`Kabinet ${cx+1}, ${rowName(cy)} · modul kolonne ${(r[0]-cx*C)/d.w+1}, række ${(r[1]-cy*C)/d.h+1}`;
       sum=`Column ${cx*C} + ${r[0]-cx*C} = ${X} · Row ${cy*C} + ${r[1]-cy*C} = ${Y}`}
     else{
       const area=st.sel.reduce((a,r)=>a+r[2]*r[3],0);
@@ -182,7 +207,9 @@ function render(){
   $('what').textContent=what;$('sum').textContent=sum;$('warn').textContent=warn;$('warn').hidden=!warn;
   $('clear').hidden=!st.sel.length;
   document.querySelectorAll('#orient button').forEach(b=>b.classList.toggle('on',b.dataset.o===st.o));
-  document.querySelectorAll('#ncab button').forEach(b=>b.classList.toggle('on',+b.dataset.n===st.n));
+  document.querySelectorAll('#ncab button').forEach(b=>b.classList.toggle('on',+b.dataset.n===st.n&&+b.dataset.r===st.r));
+  if(document.activeElement!==$('inw'))$('inw').value=st.n;
+  if(document.activeElement!==$('inh'))$('inh').value=st.r;
   save();
 }
 const add=e=>e.shiftKey||st.multi;
@@ -195,7 +222,32 @@ $('whole').addEventListener('click',e=>{const r=[st.cx*C,st.cy*C,C,C];if(add(e))
 $('multi').addEventListener('click',()=>{st.multi=!st.multi;render()});
 $('clear').addEventListener('click',()=>{st.sel=[];render()});
 $('orient').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(st.o!==b.dataset.o)st.sel=[];st.o=b.dataset.o;render()});
-$('ncab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.n=+b.dataset.n;render()});
+$('ncab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.n=+b.dataset.n;st.r=+b.dataset.r;render()});
+const setDim=(k,el,max)=>{if(el.value==='')return;st[k]=clamp(el.value,1,max);render()};
+$('inw').addEventListener('input',e=>setDim('n',e.target,40));
+$('inh').addEventListener('input',e=>setDim('r',e.target,20));
+['inw','inh'].forEach(id=>$(id).addEventListener('change',()=>{$('inw').value=st.n;$('inh').value=st.r}));
+function makeImage(type){
+  const d=dims(),W=st.n*C,H=st.r*C,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);
+  const showSel=$('imgsel').checked,showMod=$('imgmod').checked;
+  for(let y=0;y<st.r;y++)for(let x=0;x<st.n;x++){
+    const X=x*C,Y=y*C;
+    g.fillStyle=(x+y)%2?'#202020':'#383838';g.fillRect(X,Y,C,C);
+    if(showSel)st.sel.forEach(r=>{const x0=Math.max(r[0],X),y0=Math.max(r[1],Y),x1=Math.min(r[0]+r[2],X+C),y1=Math.min(r[1]+r[3],Y+C);
+      if(x1>x0&&y1>y0){g.fillStyle='#00c070';g.fillRect(x0,y0,x1-x0,y1-y0)}});
+    if(showMod){g.fillStyle='#707070';
+      for(let i=1;i<d.cols;i++)g.fillRect(X+i*d.w,Y,1,C);
+      for(let j=1;j<d.rows;j++)g.fillRect(X,Y+j*d.h,C,1)}
+    g.strokeStyle='#ffffff';g.lineWidth=1;g.strokeRect(X+.5,Y+.5,C-1,C-1);
+    g.fillStyle='#ffffff';g.font='bold 22px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(st.r>1?`${x+1}.${y+1}`:`${x+1}`,X+C/2,Y+C/2);
+  }
+  const a=document.createElement('a');a.download=`ledvaeg-${st.n}x${st.r}-${W}x${H}.${type==='image/png'?'png':'jpg'}`;
+  a.href=cv.toDataURL(type,0.95);document.body.appendChild(a);a.click();a.remove();
+}
+$('png').addEventListener('click',()=>makeImage('image/png'));
+$('jpg').addEventListener('click',()=>makeImage('image/jpeg'));
 render();
 }
 </script>
