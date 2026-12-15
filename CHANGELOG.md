@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 – 15. dec. 2026
+- Ny fane **Event** med **New Year countdown**: nedtælling til midnat på computerens ur (store guldtal med glans, de sidste 10 sekunder slår ind med en ring), kl. 00.00 hvidt blitz, salut af guld-fyrværkeri i hele bredden og derefter skiftevis *2027* og *HAPPY NEW YEAR* med fyrværkeri der bliver ved. Tryk = fyrværkeri hvor du rører. Size = tekststørrelse, Heat = guld → paletfarver, Flow = glans, Density = fyrværkeri og glimmer
+- Generalprøve: tryk på effekten igen og vælg et klokkeslæt (fx 23:59:30). Gemmes aldrig – *Real time* eller genindlæsning sætter den tilbage på det rigtige ur, og laget viser *REHEARSAL* imens. Følger med til output-vinduet og fra iPad til PC
+- En effekt kan have sine egne standard-fadere (New Year starter uden Trails, så tallene ikke smitter af på hinanden)
+
 ## 1.7.10 – 12. dec. 2026
 - Åbnes Lightpad fra PC'ens IP (iPad, hjemmeskærm-ikon) uden gemte indstillinger, forbinder den selv til broen og står på *Play from here*
 

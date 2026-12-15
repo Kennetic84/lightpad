@@ -19,6 +19,7 @@ const FADERS = [
   { k: 'master', n: 'Master', d: 1 }, { k: 'size', n: 'Size', d: .4 }, { k: 'heat', n: 'Heat', d: .5 },
   { k: 'trails', n: 'Trails', d: .35 }, { k: 'flow', n: 'Flow', d: .5 }, { k: 'speed', n: 'Speed', d: .45 }, { k: 'density', n: 'Density', d: .5 },
 ];
+let cdOffset = 0;   // New Year countdown rehearsal: ms added to the real clock (never saved)
 const emptyLayer = () => ({ fx: null, opacity: 1, blend: 'add', on: true, hold: false });
 // factory scenes, so there is something good under every number from the first second
 const L_ = (fx, opacity = 1, blend = 'add', hold = false) => ({ fx, opacity, blend, on: true, hold });
@@ -180,7 +181,7 @@ function buildFaders(){
   });
   // ↺ puts the selected layer's effect back to its default faders
   $('#faders').insertAdjacentHTML('beforeend', '<button class="freset" id="fReset" title="Reset this effect\'s faders to default">↺</button>');
-  $('#fReset').addEventListener('click', () => { const L = S.layers[S.sel]; if(!L || !L.fx) return; const d = FDEF(); PER.forEach(k => { S.faders[k] = d[k]; updateFader(k); }); toast('Faders reset'); save(); });
+  $('#fReset').addEventListener('click', () => { const L = S.layers[S.sel]; if(!L || !L.fx) return; const d = FDEF(EFFECTS.find(e => e.id === L.fx)); PER.forEach(k => { S.faders[k] = d[k]; updateFader(k); }); toast('Faders reset'); save(); });
 }
 // while sound drives a fader, a thin line inside it shows where the music has it right now
 function showAudLevels(){ const ks = audKeys(S.layers[S.sel]); const on = ks.length && audio.ok;
@@ -206,7 +207,7 @@ function updateFaderLabels(){
   FADERS.forEach(f => { const el = $(`.fader[data-k="${f.k}"] label`); if(!el) return; const unused = off.includes(f.k); el.textContent = unused ? '—' : kn[f.k] || f.n; el.title = unused ? f.n + ' (not used by this effect)' : f.n; el.classList.toggle('custom', !!kn[f.k]); el.closest('.fader').classList.toggle('unused', unused);
     const aud = audKeys(S.layers[S.sel]).includes(f.k); el.closest('.fader').classList.toggle('aud', aud); updateFader(f.k); });
 }
-const fxName = id => (allEffects().find(e => e.id === id) || {}).name || id;
+const fxName = id => ((allEffects().find(e => e.id === id) || {}).name || id) + (id === 'newyear' && cdOffset ? ' · REHEARSAL' : '');
 const BLENDS = ['add', 'screen', 'max', 'mask'];
 const SRCS = ['all', 'local', 'remote']; const SRC_N = { all: 'BOTH', local: 'PC', remote: 'IPAD' };
 const BLEND_N = { add: 'ADD', screen: 'SCREEN', max: 'MAX', mask: 'MASK' };
@@ -264,10 +265,12 @@ $('#fxgrid').addEventListener('click', e => { const b = e.target.closest('.fx');
   // media effects: pick a file the first time, or when you tap the effect that is already on the layer
   if(fx.media && (!mediaLoaded || L.fx === fx.id)) $('#mediaFile').click();
   if(fx.textfx && L.fx === fx.id) openTextSheet();
+  if(fx.cdfx && L.fx === fx.id) openCdSheet();
+  else if(fx.cdfx && L.fx !== fx.id) toast('New Year countdown – tap it again to rehearse');
   if(!L.fx) L.on = true;
   // each effect remembers its own faders from last time (or starts at the defaults)
   if(L.fx && L.f) S.fxMem[L.fx] = { ...L.f };
-  if(L.fx !== fx.id){ L.f = { ...(S.fxMem[fx.id] || FDEF()) }; selShown = null; }
+  if(L.fx !== fx.id){ L.f = { ...(S.fxMem[fx.id] || FDEF(fx)) }; selShown = null; }
   L.fx = fx.id; L.hold = !!fx.flash;
   // with Latch on and nothing lit, a new effect starts right away from the middle instead of waiting for a touch
   if(S.latch && !SELFRUN.has(fx.id) && !touches.slots.some(s => s.down || s.latched)){ touches.inject(0, .5, .5, true); Object.assign(touches.slots[0], { latched: true, anchor: [.5, .5] }); }
@@ -344,6 +347,50 @@ $('#textForm').addEventListener('submit', e => { e.preventDefault(); S.text = $(
 $('#textCancel').addEventListener('click', () => $('#textSheet').hidden = true);
 $('#textSheet').addEventListener('click', e => { if(e.target.id === 'textSheet') $('#textSheet').hidden = true; });
 
+// ── New Year countdown: counts down to the next midnight, then fireworks and "HAPPY NEW YEAR" ──
+// Rehearsal moves the clock (cdOffset, ms). It is never saved, so after a reload the real night always runs on the real clock.
+let cdLast = { left: 8.6, fade: 1 };
+const pad2 = n => String(n).padStart(2, '0');
+function cdInfo(){
+  const now = new Date(Date.now() + cdOffset), prev = new Date(now); prev.setHours(0, 0, 0, 0);
+  const mid = new Date(prev); mid.setDate(mid.getDate() + 1);
+  const since = (now - prev) / 1000;
+  if(since < 6 * 3600){   // from 00:00 to 06:00: it's the new year
+    const yr = String(prev.getMonth() === 0 ? prev.getFullYear() : prev.getFullYear() + 1);
+    // "2027" first, then "HAPPY NEW YEAR" and the year take turns
+    let str, u, len;
+    if(since < 5){ str = yr; u = since; len = 5; }
+    else { const ph = (since - 5) % 9; if(ph < 5){ str = 'HAPPY NEW YEAR'; u = ph; len = 5; } else { str = yr; u = ph - 5; len = 4; } }
+    const fade = Math.max(0, Math.min(1, since < 5 ? 1 : u / .4, (len - u) / .4));
+    return { left: -since, fade, str };
+  }
+  const left = (mid - now) / 1000, n = Math.ceil(left);
+  const str = n > 3600 ? `${Math.floor(n / 3600)}:${pad2(Math.floor(n % 3600 / 60))}:${pad2(n % 60)}` : n > 60 ? `${Math.floor(n / 60)}:${pad2(n % 60)}` : String(n);
+  return { left, fade: 1, str };
+}
+function cdTick(){ const c = cdInfo(); E.setCountdown(c.str, TEXT_FONT); cdLast = { left: c.left, fade: c.fade }; return cdLast; }
+cdTick(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { E.cdStr = null; cdTick(); });
+function setCdOffset(ms){ cdOffset = ms; renderLayers(); }
+let cdTimer = null;
+function cdStatus(){
+  const now = new Date(Date.now() + cdOffset), c = cdInfo();
+  const clock = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  $('#cdStatus').innerHTML = (cdOffset ? `<b style="color:var(--red)">REHEARSAL</b> – the countdown thinks it is ${clock}. Press <b>Real time</b> before the show (a reload does it too).`
+    : `Real time – it is ${clock}.`) + (c.left > 0 ? ` Midnight in ${c.str}.` : ' Happy new year is running.');
+}
+function openCdSheet(){ cdStatus(); clearInterval(cdTimer); cdTimer = setInterval(cdStatus, 500); $('#cdSheet').hidden = false; }
+function closeCdSheet(){ clearInterval(cdTimer); $('#cdSheet').hidden = true; }
+function startRehearsal(hms){
+  const [h, m, sec] = (hms || '23:59:30').split(':').map(v => +v || 0);
+  const fake = new Date(); fake.setHours(h, m, sec, 0); setCdOffset(fake - Date.now()); $('#cdTime').value = `${pad2(h)}:${pad2(m)}:${pad2(sec)}`;
+  cdStatus(); toast(`Rehearsal from ${pad2(h)}:${pad2(m)}:${pad2(sec)}`);
+}
+$('#cdForm').addEventListener('submit', e => { e.preventDefault(); startRehearsal($('#cdTime').value); });
+$('#cdQuick').addEventListener('click', e => { const b = e.target.closest('[data-cdq]'); if(b) startRehearsal(b.dataset.cdq); });
+$('#cdReal').addEventListener('click', () => { setCdOffset(0); cdStatus(); toast('Countdown on the real clock'); });
+$('#cdClose').addEventListener('click', closeCdSheet);
+$('#cdSheet').addEventListener('click', e => { if(e.target.id === 'cdSheet') closeCdSheet(); });
+
 // ── your own effects: paste or load a package made with Claude ──
 function renderCustomList(){
   $('#cfxList').innerHTML = S.customFx.length ? S.customFx.map(d => `<div class="row cfx"><span>${esc(d.name)}${E.errors['u_' + d.id] ? ' <em class="bad">– error</em>' : ''}</span><span><button class="btn" data-save="${esc(d.id)}">Save file</button> <button class="btn" data-del="${esc(d.id)}">Remove</button></span></div>`).join('') : '<p class="note">No effects of your own yet.</p>';
@@ -381,7 +428,7 @@ function makeThumbs(){
   [[.28, .4], [.6, .62], [.75, .3]].forEach(([x, y], i) => { arr[i * 4] = x; arr[i * 4 + 1] = y; arr[i * 4 + 2] = 1; arr[i * 4 + 3] = 1; vel[i * 2] = .5; });
   const rel = new Float32Array(20); for(let i = 0; i < 10; i++){ rel[i * 2] = i === 1 ? .35 : -1; rel[i * 2 + 1] = 1.5; }
   const st = { relArr: rel, time: 3.3, dt: 1 / 60, beat: .03, bar: .3, bpm: 124, beatCount: 7, touchArr: arr, velArr: vel, palette: pal,
-    faders: { ...Object.fromEntries(FADERS.map(f => [f.k, f.d])), master: 1 } };
+    faders: { ...Object.fromEntries(FADERS.map(f => [f.k, f.d])), master: 1 }, cd: cdLast };
   const ids = EFFECTS.map(e => e.id); let i = 0;
   const step = () => { const t = performance.now(); while(i < ids.length && performance.now() - t < 10){ const id = ids[i++]; try { thumbs[id] = E.thumb(id, st); } catch(_){} }
     if(i < ids.length) setTimeout(step, 16); else { thumbs._pal = S.palette.join(); renderFxGrid(); } };
@@ -976,6 +1023,7 @@ bridge.onRelay = m => {
     if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
     if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout();
     if(st.text !== undefined && st.text !== S.text){ S.text = st.text; applyText(); }
+    if(st.cd !== undefined && st.cd !== cdOffset) setCdOffset(st.cd);
     if(OUTPUT_ONLY && st.grid){ S.blockView = st.blockView; S.hexView = !!st.hexView; S.hexCells = st.hexCells || 20; S.out.gap = st.gap; if(st.grid[0] !== S.out.cols || st.grid[1] !== S.out.rows){ S.out.cols = st.grid[0]; S.out.rows = st.grid[1]; E.setGrid(S.out.cols, S.out.rows); } } if(st.bumps) st.bumps.forEach((v, i) => bumps[i] = v); if(!st.v2){ S.layers = st.layers; S.mirror = st.mirror; S.latch = st.latch; touches.mirror = S.mirror;
     if(st.palette.join() !== S.palette.join()) setPalette(st.palette, st.palIdx); }
     if(st.bpm && Math.abs(st.bpm - tempo.bpm) > .05) tempo.setBpm(st.bpm);
@@ -1012,7 +1060,7 @@ function remoteSend(now){
   lastRelay = now;
   const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
   const state = { faders: prep ? prep.faders : S.faders, layers: prep ? prep.layers : S.layers, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, bpm: +tempo.bpm.toFixed(2),
-    res: [S.out.w, S.out.h], blackout: blackout || !live, bumps, blockView: S.blockView, hexView: !!S.hexView, hexCells: S.hexCells, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text };
+    res: [S.out.w, S.out.h], blackout: blackout || !live, bumps, blockView: S.blockView, hexView: !!S.hexView, hexCells: S.hexCells, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text, cd: cdOffset };
   if(S.out.remote === 'send'){ state.v2 = 1; delete state.layers; delete state.faders; delete state.mirror; delete state.latch; delete state.palette; delete state.palIdx; }
   const js = JSON.stringify(state); const msg = { pts };
   if(js !== lastStateJson || now % 1000 < 17){ msg.state = state; lastStateJson = js; }
@@ -1118,7 +1166,7 @@ function frame(now){
 }
 // every layer keeps its own Size/Heat/Trails/Flow/Speed/Density: the faders show and edit the selected layer only (Master stays shared)
 const PER = ['size', 'heat', 'trails', 'flow', 'speed', 'density'];
-const FDEF = () => Object.fromEntries(PER.map(k => [k, FADERS.find(f => f.k === k).d]));
+const FDEF = fx => ({ ...Object.fromEntries(PER.map(k => [k, FADERS.find(f => f.k === k).d])), ...((fx && fx.def) || {}) });   // an effect may start from its own defaults (fx New Year: no Trails)
 let selShown = null;
 function syncLayerFaders(){
   if(OUTPUT_ONLY) return;   // the output view just renders what it is sent
@@ -1161,7 +1209,7 @@ function step(now){
     env: Math.max(envV, 0), testPattern: S.out.test,
     grid: E.gridSize, blockView: S.blockView, hexView: !!S.hexView, hexCells: +S.hexCells || 20, blockGap: S.out.gap, bump: bumpColor(), groups: OUTPUT_ONLY ? [] : liveGroups(),
     readGrid: (bridgeOn && !OUTPUT_ONLY) || page === 'output' || page === 'patch',
-    ndi: null, ndiActive: S.out.ndi.on && !OUTPUT_ONLY,
+    ndi: null, ndiActive: S.out.ndi.on && !OUTPUT_ONLY, cd: cdTick(),
   };
   if(xT < 1){ xT = Math.min(1, xT + dt / xDur); if(xT >= 1){ ghosts = null; E.endGhosts(); } }
   if(xT < 1){ const k = xT * xT * (3 - 2 * xT); st.layers = S.layers.map(L => ({ ...L, opacity: L.opacity * k })); st.ghosts = ghosts && ghosts.map(L => ({ ...L, opacity: L.opacity * (1 - k) })); }
@@ -1231,4 +1279,4 @@ document.addEventListener('pointerdown', askWake, { once: true }); document.addE
 try { if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(_){}
 
 // for testing / automation
-window.lightpad = { get outLevel(){ return outLevel; }, S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid };
+window.lightpad = { get outLevel(){ return outLevel; }, S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid, startRehearsal, setCdOffset, setResolution };

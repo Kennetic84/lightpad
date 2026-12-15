@@ -585,6 +585,75 @@ vec3 fx(vec2 uv){
   { id: 'diaripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Diamond ripple', cat: 'beat', src: SHAPE_RIPPLE(`return abs(p.x) + abs(p.y);`) },
   { id: 'starripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Star ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
   { id: 'mixripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Shape mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
+// ───────────── EVENT: New Year countdown (clock comes from the app: uCdLeft = seconds to midnight, negative after) ─────────────
+  { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, def: { trails: 0 },
+    knobs: { size: 'Text size', heat: 'Gold → palette', flow: 'Shine', density: 'Fireworks', off: ['speed'] }, src: `
+uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade;
+vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
+// Heat: middle and down = pure gold, up = the palette's colours take over
+vec3 tint(vec3 g, float k){ return mix(g, pal(k) * (.55 + .6 * dot(g, vec3(.333))), clamp((uHeat - .5) * 2., 0., 1.)); }
+float textH(){ return min(.3 + uSize * .62, A * .94 / max(uCdAspect, .1)); }   // never wider than the frame
+// the clock text: x = sharp letters, y = soft glow (baked into the texture's green channel)
+vec2 cdText(vec2 p, float scale){ float h = textH() * scale;
+  vec2 q = vec2((p.x - A * .5) / (h * uCdAspect) + .5, (p.y - .5) / h + .5);
+  if(q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return vec2(0);
+  return texture(uCdTex, q).rg; }
+// gold fill: dark at the bottom, light at the top, with a highlight sweeping across (Shine)
+vec3 goldFill(vec2 p, float speed){ float ny = clamp((p.y - .5) / textH() + .5, 0., 1.);
+  float sweep = (p.x - A * .5) * .22 + p.y * .6 - (fract(uTime * speed) * 4. - 2.);
+  return tint(gold(.3 + .7 * ny), .85) + vec3(1., .95, .85) * exp(-sweep * sweep * 30.) * (.15 + uFlow * 1.1); }
+// twinkling gold dust
+float glitter(vec2 p, float amt){ vec2 g = p * 46.; vec2 id = floor(g); float h = h21(id); if(h > amt) return 0.;
+  vec2 o = h22(id) - .5; float d = length(fract(g) - .5 - o * .6);
+  return exp(-d / .045) * pow(.5 + .5 * sin(uTime * (1.5 + h * 4.) + h * 60.), 6.); }
+// one firework: c = where it bursts, t = seconds since the bang, s = seed, R = how far it reaches
+vec3 burst(vec2 p, vec2 c, float t, float s, float R){
+  if(t < 0. || t > 2.6) return vec3(0);
+  c.y -= .09 * t * t;                                   // gravity pulls the whole shell down
+  vec2 d = p - c; float r = length(d);
+  float reach = R * (1. - exp(-3.2 * t));               // fast out, then slowing down
+  if(r > reach * 1.25 + .08) return vec3(0);
+  float N = 26. + floor(h11(s * 7.1) * 14.);
+  float k0 = floor(atan(d.y, d.x) / TAU * N + .5);
+  float w = .0035 + R * .008, life = 1. - t / 2.6; life *= life;
+  vec3 col = tint(gold(.55 + .45 * h11(s * 3.7)), h11(s * 5.3));
+  float o = 0.;
+  for(int j = -1; j <= 1; j++){ float k = k0 + float(j); float hk = h11(k * 1.37 + s * 11.);
+    float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang));
+    vec2 head = dir * reach * (.7 + .45 * hk); vec2 tail = head * (1. - .3 * life);
+    float tw = t > 1.1 ? step(.35, h11(k + floor(uTime * 24.) * .73 + s)) : 1.;   // crackles as it dies
+    o += (exp(-length(d - head) / w) * 2. + exp(-sdSeg(d, tail, head) / (w * .7)) * .7) * tw; }
+  vec3 hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));        // white-hot first, then its colour
+  return hot * o * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-r / (.03 + R * .06)) * 1.3; }
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
+  // fingers: a firework where you touch, again every 1.6 s while you hold
+  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
+    c += burst(p, tp(i), mod(ag, 1.6), float(i) * 13. + floor(ag / 1.6), .3 + uSize * .2) * am; }
+  if(L > 0.){
+    float l10 = ss(10.5, 0., L), l60 = ss(60., 0., L);
+    float ts = 1. - fract(L);                                            // seconds since this number appeared
+    float punch = L < 10.5 ? exp(-ts * 7.) * (.3 + .35 * l10) : 0.;       // the last ten numbers punch in
+    vec2 t = cdText(p, 1. + punch);
+    vec3 fill = mix(goldFill(p, .18), vec3(1., .97, .92), l10 * l10 * .55 + punch * .7);   // white-hot at the very end
+    c += fill * t.x + tint(gold(.55), .6) * t.y * (.3 + .5 * l10 + punch) * uCdFade;
+    if(L < 10.5){ float rr = length((p - vec2(A * .5, .5)) * vec2(.35, 1.));                // a ring goes out on every tick
+      c += tint(gold(.9), .9) * exp(-abs(rr - ts * 1.1) / .012) * (1. - ts) * (1. - ts) * l10; }
+    c += tint(gold(.8), h11(floor(p.x * 46.))) * glitter(p, .02 + uDensity * .08 + l60 * .12 + l10 * .25) * (.6 + l10);
+    return c; }
+  // midnight: white flash, a salvo across the whole width, then fireworks that keep going
+  float el = -L;
+  c += vec3(1., .95, .85) * exp(-el * 4.) * 1.4;
+  float lanes = 3. + floor(uDensity * 7.);
+  for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;
+    float P = 2.1 + h11(fi * 3.3) * 1.4, sal = el - fi * .14, tt, n; vec2 cc;
+    if(sal < 2.6){ tt = sal; n = -1. - fi; cc = vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)); }
+    else { float lt = el - 2. + h11(fi * 9.7) * P; n = floor(lt / P); tt = mod(lt, P);
+      cc = vec2((.06 + .88 * h11(n * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(n * 5.9 + fi * 2.3)); }
+    c += burst(p, cc, tt, h11(n * 1.91 + fi * 7.3) + fi, .28 + .25 * h11(n * 2.7 + fi) + uSize * .2); }
+  vec2 t = cdText(p, 1. + .25 * exp(-el * 3.));
+  c += (goldFill(p, .25) * t.x + tint(gold(.55), .6) * t.y * .45) * uCdFade * ss(.15, .9, el);
+  c += tint(gold(.8), .5) * glitter(p, .1 + uDensity * .15) * .8;
+  return c; }` },
 // ───────────── TECHNO (self-running, and fingers add to it) ─────────────
   { id: 't_tunnel', name: 'Tunnel', cat: 'techno', selfrun: true, knobs: { size: 'Thickness', flow: 'Turn', density: 'Depth' }, src: TK + `
 vec3 fx(vec2 uv){ vec2 p = asp(uv) - ctr(); float hold = anyTouch(); p *= rot(FT * .6 + hold * sin(T * 3.) * .15);
@@ -1098,6 +1167,7 @@ export const CATS = [
   { id: 'pixel', name: 'Pixel' },
   { id: 'wash', name: 'Wash' },
   { id: 'media', name: 'Image' },
+  { id: 'event', name: 'Event' },
   { id: 'techno', name: 'Techno' },
   { id: 'laser', name: 'Laser' },
   { id: 'owl', name: 'Odeology' },
