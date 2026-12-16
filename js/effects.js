@@ -70,10 +70,12 @@ vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 5. + .5); float nx = max(1., f
   return pal(.3 + .7 * s + boost * .3) * line * (.7 + .3 * kick(4.) + boost * (1. + kick(3.))) * ss(0., .05, s); }`;
 
 // Odeology owl: the logo as 19 line segments (left half + centre, mirrored), drawn like a laser
-const OWLH = LZ + `
+const OWLD = `
 const int OWLN = 19;
 const vec4 OWL[19] = vec4[19](vec4(-0.1112,0.1992,0.0000,0.1992),vec4(-0.1112,0.1992,-0.1876,0.0747),vec4(-0.0946,0.1784,-0.0008,0.0954),vec4(-0.0008,0.0954,-0.0008,0.0041),vec4(-0.1817,0.0705,-0.0008,-0.0083),vec4(-0.1876,0.0747,-0.0008,-0.2448),vec4(0.0548,-0.1784,-0.1154,-0.4896),vec4(-0.2191,-0.0788,-0.0755,-0.1643),vec4(-0.0697,-0.1743,-0.2066,-0.3112),vec4(-0.3037,0.2780,-0.2996,0.0581),vec4(-0.5469,0.1245,-0.2996,0.0581),vec4(-0.2996,0.0581,-0.2191,-0.0788),vec4(-0.2191,-0.0788,-0.4349,-0.1328),vec4(-0.5012,0.4896,-0.1552,0.1436),vec4(-0.5012,0.4896,-0.5469,0.1245),vec4(-0.5469,0.1245,-0.4349,-0.1328),vec4(-0.4349,-0.1328,-0.2066,-0.3112),vec4(-0.2066,-0.3112,-0.1154,-0.4896),vec4(-0.1154,-0.4896,0.0000,-0.4896));
 float owlD(vec2 p){ p.x = -abs(p.x); float d = 1e9; for(int k = 0; k < OWLN; k++) d = min(d, sdSeg(p, OWL[k].xy, OWL[k].zw)); return d; }
+`;
+const OWLH = LZ + OWLD + `
 vec2 owlP(vec2 p, float s){ vec2 c = ctr(); return (p - c) / (s * (1. + anyTouch() * .3)); }     // owl space; fingers move it, holding makes it bigger
 float owlS(){ return .35 + uDensity * .6; }
 `;
@@ -586,49 +588,83 @@ vec3 fx(vec2 uv){
   { id: 'starripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Star ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
   { id: 'mixripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Shape mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
 // ───────────── EVENT: New Year countdown (clock comes from the app: uCdLeft = seconds to midnight, negative after) ─────────────
-  { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, def: { trails: 0 },
-    knobs: { size: 'Text size', heat: 'Gold → palette', flow: 'Shine', density: 'Fireworks', off: ['speed'] }, src: `
-uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade;
+  { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0 },
+    knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Shine', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
+uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade, uCdLines;
+uniform float uFwTrail;   // the Trails fader, used here for the fireworks only (the text never smears)
 vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
 // Heat: middle and down = pure gold, up = the palette's colours take over
 vec3 tint(vec3 g, float k){ return mix(g, pal(k) * (.55 + .6 * dot(g, vec3(.333))), clamp((uHeat - .5) * 2., 0., 1.)); }
-float textH(){ return min(.3 + uSize * .62, A * .94 / max(uCdAspect, .1)); }   // never wider than the frame
+float textH(){ return min(min((.3 + uSize * .62) * (1. + .62 * (uCdLines - 1.)), .98), A * .94 / max(uCdAspect, .1)); }   // never wider or taller than the frame; stacked lines get a taller block
 // the clock text: x = sharp letters, y = soft glow (baked into the texture's green channel)
 vec2 cdText(vec2 p, float scale){ float h = textH() * scale;
   vec2 q = vec2((p.x - A * .5) / (h * uCdAspect) + .5, (p.y - .5) / h + .5);
   if(q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return vec2(0);
   return texture(uCdTex, q).rg; }
 // gold fill: dark at the bottom, light at the top, with a highlight sweeping across (Shine)
-vec3 goldFill(vec2 p, float speed){ float ny = clamp((p.y - .5) / textH() + .5, 0., 1.);
+vec3 goldFill(vec2 p, float speed){ float ny = clamp((p.y - .5) / textH() + .5, 0., 1.); ny = fract(min(ny, .999) * uCdLines);   // dark → light on every line
   float sweep = (p.x - A * .5) * .22 + p.y * .6 - (fract(uTime * speed) * 4. - 2.);
   return tint(gold(.3 + .7 * ny), .85) + vec3(1., .95, .85) * exp(-sweep * sweep * 30.) * (.15 + uFlow * 1.1); }
 // twinkling gold dust
 float glitter(vec2 p, float amt){ vec2 g = p * 46.; vec2 id = floor(g); float h = h21(id); if(h > amt) return 0.;
   vec2 o = h22(id) - .5; float d = length(fract(g) - .5 - o * .6);
   return exp(-d / .045) * pow(.5 + .5 * sin(uTime * (1.5 + h * 4.) + h * 60.), 6.); }
-// one firework: c = where it bursts, t = seconds since the bang, s = seed, R = how far it reaches
-vec3 burst(vec2 p, vec2 c, float t, float s, float R){
-  if(t < 0. || t > 2.6) return vec3(0);
-  c.y -= .09 * t * t;                                   // gravity pulls the whole shell down
-  vec2 d = p - c; float r = length(d);
-  float reach = R * (1. - exp(-3.2 * t));               // fast out, then slowing down
-  if(r > reach * 1.25 + .08) return vec3(0);
+// ── fireworks ──
+float reachAt(float t, float R){ return R * (1. - exp(-3.2 * max(t, 0.))); }   // fast out, then slowing down
+vec2 gravAt(float t){ return vec2(0., -.09 * t * t); }                        // gravity pulls the whole shell down
+float trailT(){ return .06 + uFwTrail * .85; }                                 // how many seconds of path each spark drags behind it
+float spark(vec2 p, float k){ return .55 + .45 * step(.4, h21(floor(p * 260.) + floor(uTime * 26.) + k)); }   // trails crackle a little
+// the rocket going up – it arrives at c when t = 0
+vec3 rocket(vec2 p, vec2 c, float t, float s){
+  if(t < -.75 || t >= 0. || p.y > c.y + .08) return vec3(0);
+  float sway = (h11(c.x * 7.7) - .5) * .14, tr = (.1 + uFwTrail * .35) / .75;
+  vec2 P0; float o = 0.;
+  for(int i = 0; i <= 4; i++){ float u = (t + .75) / .75 - tr * float(i) / 4.; if(u < 0.) break;
+    float e = 1. - (1. - u) * (1. - u); vec2 P = vec2(c.x + (1. - u) * sway, mix(-.08, c.y, e));
+    if(i == 0) o += exp(-length(p - P) / .006) * 2.2; else o += exp(-sdSeg(p, P0, P) / .0045) * (1. - float(i) / 5.) * .9 * spark(p, s);
+    P0 = P; }
+  return vec3(1., .82, .55) * o; }
+// a classic shell: sparks fly out, each dragging its own (gravity-bent) trail
+vec3 shell(vec2 p, vec2 c, float t, float s, float R){
+  vec2 d = p - c; float tau = trailT();
+  if(length(d - gravAt(t) * .5) > R * 1.3 + .12 + .05 * t * t) return vec3(0);
   float N = 26. + floor(h11(s * 7.1) * 14.);
-  float k0 = floor(atan(d.y, d.x) / TAU * N + .5);
+  vec2 dc = d - gravAt(t); float k0 = floor(atan(dc.y, dc.x) / TAU * N + .5);
   float w = .0035 + R * .008, life = 1. - t / 2.6; life *= life;
   vec3 col = tint(gold(.55 + .45 * h11(s * 3.7)), h11(s * 5.3));
   float o = 0.;
   for(int j = -1; j <= 1; j++){ float k = k0 + float(j); float hk = h11(k * 1.37 + s * 11.);
-    float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang));
-    vec2 head = dir * reach * (.7 + .45 * hk); vec2 tail = head * (1. - .3 * life);
+    float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang)); float m = .7 + .45 * hk;
     float tw = t > 1.1 ? step(.35, h11(k + floor(uTime * 24.) * .73 + s)) : 1.;   // crackles as it dies
-    o += (exp(-length(d - head) / w) * 2. + exp(-sdSeg(d, tail, head) / (w * .7)) * .7) * tw; }
+    vec2 P0 = dir * reachAt(t, R) * m + gravAt(t);
+    o += exp(-length(d - P0) / w) * 2. * tw;
+    for(int i = 1; i <= 3; i++){ float tk = max(t - tau * float(i) / 3., 0.);
+      vec2 P = dir * reachAt(tk, R) * m + gravAt(tk);
+      o += exp(-sdSeg(d, P0, P) / (w * .7)) * (1.15 - float(i) * .3) * 1.1 * tw * spark(p, k); P0 = P; } }
   vec3 hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));        // white-hot first, then its colour
-  return hot * o * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-r / (.03 + R * .06)) * 1.3; }
+  return hot * o * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+// the Odeology owl as a firework: the outline flies out of the centre as a ring of sparks, streaks behind it
+vec3 owlShell(vec2 p, vec2 c, float t, float s, float R){
+  float tau = trailT(), rc = reachAt(t, R) * 1.3;
+  vec2 d = p - c - gravAt(t); if(rc < .004 || length(d) > rc * 1.2 + .07) return vec3(0);
+  float w = .004 + R * .007, life = 1. - t / 2.6; life *= life;
+  float a = atan(d.y, d.x), cr = .5 + .5 * cos(a * 120. + s * 20.), ray = pow(cr, 10.);   // the streaks are thin separate sparks
+  float o = exp(-owlD(d / rc) * rc / w) * (1.3 + .9 * pow(cr, 3.));
+  for(int i = 1; i <= 4; i++){ float tk = max(t - tau * float(i) / 4., 0.); float rk = reachAt(tk, R) * 1.3; if(rk < .004) break;
+    vec2 dk = p - c - gravAt(tk); o += exp(-owlD(dk / rk) * rk / w) * ray * (1.1 - float(i) * .22) * .6 * spark(p, s); }
+  float tw = t > 1.3 ? .45 + .55 * step(.3, h21(floor(d * 90.) + floor(uTime * 22.) + s)) : 1.;
+  vec3 col = tint(gold(.6 + .4 * h11(s * 3.7)), h11(s * 5.3));
+  return mix(vec3(1., .97, .9), col, ss(0., .5, t)) * o * life * tw + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+// one firework: rocket first when t < 0, then the burst. Owl logo fader = how many of them are owls
+vec3 burst(vec2 p, vec2 c, float t, float s, float R){
+  if(t < 0.) return rocket(p, c, t, s);
+  if(t > 2.6) return vec3(0);
+  return h11(s * 17.3 + 3.1) < uSpeed * 1.001 - .001 ? owlShell(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
   // fingers: a firework where you touch, again every 1.6 s while you hold
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
     c += burst(p, tp(i), mod(ag, 1.6), float(i) * 13. + floor(ag / 1.6), .3 + uSize * .2) * am; }
+  float lanes = 3. + floor(uDensity * 7.);
   if(L > 0.){
     float l10 = ss(10.5, 0., L), l60 = ss(60., 0., L);
     float ts = 1. - fract(L);                                            // seconds since this number appeared
@@ -639,15 +675,16 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
     if(L < 10.5){ float rr = length((p - vec2(A * .5, .5)) * vec2(.35, 1.));                // a ring goes out on every tick
       c += tint(gold(.9), .9) * exp(-abs(rr - ts * 1.1) / .012) * (1. - ts) * (1. - ts) * l10; }
     c += tint(gold(.8), h11(floor(p.x * 46.))) * glitter(p, .02 + uDensity * .08 + l60 * .12 + l10 * .25) * (.6 + l10);
+    if(L < .8) for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;   // the salvo's rockets are already on their way up
+      c += rocket(p, vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)), -L - fi * .14, -1. - fi); }
     return c; }
   // midnight: white flash, a salvo across the whole width, then fireworks that keep going
   float el = -L;
   c += vec3(1., .95, .85) * exp(-el * 4.) * 1.4;
-  float lanes = 3. + floor(uDensity * 7.);
   for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;
     float P = 2.1 + h11(fi * 3.3) * 1.4, sal = el - fi * .14, tt, n; vec2 cc;
     if(sal < 2.6){ tt = sal; n = -1. - fi; cc = vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)); }
-    else { float lt = el - 2. + h11(fi * 9.7) * P; n = floor(lt / P); tt = mod(lt, P);
+    else { float lt = el - 2. + h11(fi * 9.7) * P; n = floor(lt / P); tt = mod(lt, P) - .75;   /* rocket first */
       cc = vec2((.06 + .88 * h11(n * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(n * 5.9 + fi * 2.3)); }
     c += burst(p, cc, tt, h11(n * 1.91 + fi * 7.3) + fi, .28 + .25 * h11(n * 2.7 + fi) + uSize * .2); }
   vec2 t = cdText(p, 1. + .25 * exp(-el * 3.));

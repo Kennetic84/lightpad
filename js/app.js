@@ -360,7 +360,7 @@ function cdInfo(){
     // "2027" first, then "HAPPY NEW YEAR" and the year take turns
     let str, u, len;
     if(since < 5){ str = yr; u = since; len = 5; }
-    else { const ph = (since - 5) % 9; if(ph < 5){ str = 'HAPPY NEW YEAR'; u = ph; len = 5; } else { str = yr; u = ph - 5; len = 4; } }
+    else { const ph = (since - 5) % 9; if(ph < 5){ str = ['HAPPY NEW YEAR', 'HAPPY\nNEW YEAR', 'HAPPY\nNEW\nYEAR'][cdLines() - 1]; u = ph; len = 5; } else { str = yr; u = ph - 5; len = 4; } }
     const fade = Math.max(0, Math.min(1, since < 5 ? 1 : u / .4, (len - u) / .4));
     return { left: -since, fade, str };
   }
@@ -368,6 +368,10 @@ function cdInfo(){
   const str = n > 3600 ? `${Math.floor(n / 3600)}:${pad2(Math.floor(n % 3600 / 60))}:${pad2(n % 60)}` : n > 60 ? `${Math.floor(n / 60)}:${pad2(n % 60)}` : String(n);
   return { left, fade: 1, str };
 }
+// how HAPPY NEW YEAR is set: 1 = one line, 2 = HAPPY over NEW YEAR, 3 = one word per line (kept on the layer, so it follows scenes and the iPad)
+const cdLines = () => Math.min(3, Math.max(1, ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).cdLines || 1));
+function setCdLines(n){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.cdLines = n; }); save(); renderCdLines(); renderLayers(); }
+function renderCdLines(){ const n = cdLines(); document.querySelectorAll('[data-cdl]').forEach(b => b.classList.toggle('on', +b.dataset.cdl === n)); }
 function cdTick(){ const c = cdInfo(); E.setCountdown(c.str, TEXT_FONT); cdLast = { left: c.left, fade: c.fade }; return cdLast; }
 cdTick(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { E.cdStr = null; cdTick(); });
 function setCdOffset(ms){ cdOffset = ms; renderLayers(); }
@@ -378,7 +382,7 @@ function cdStatus(){
   $('#cdStatus').innerHTML = (cdOffset ? `<b style="color:var(--red)">REHEARSAL</b> – the countdown thinks it is ${clock}. Press <b>Real time</b> before the show (a reload does it too).`
     : `Real time – it is ${clock}.`) + (c.left > 0 ? ` Midnight in ${c.str}.` : ' Happy new year is running.');
 }
-function openCdSheet(){ cdStatus(); clearInterval(cdTimer); cdTimer = setInterval(cdStatus, 500); $('#cdSheet').hidden = false; }
+function openCdSheet(){ renderCdLines(); cdStatus(); clearInterval(cdTimer); cdTimer = setInterval(cdStatus, 500); $('#cdSheet').hidden = false; }
 function closeCdSheet(){ clearInterval(cdTimer); $('#cdSheet').hidden = true; }
 function startRehearsal(hms){
   const [h, m, sec] = (hms || '23:59:30').split(':').map(v => +v || 0);
@@ -389,6 +393,7 @@ $('#cdForm').addEventListener('submit', e => { e.preventDefault(); startRehearsa
 $('#cdQuick').addEventListener('click', e => { const b = e.target.closest('[data-cdq]'); if(b) startRehearsal(b.dataset.cdq); });
 $('#cdReal').addEventListener('click', () => { setCdOffset(0); cdStatus(); toast('Countdown on the real clock'); });
 $('#cdClose').addEventListener('click', closeCdSheet);
+$('#cdLines').addEventListener('click', e => { const b = e.target.closest('[data-cdl]'); if(b) setCdLines(+b.dataset.cdl); });
 $('#cdSheet').addEventListener('click', e => { if(e.target.id === 'cdSheet') closeCdSheet(); });
 
 // ── your own effects: paste or load a package made with Claude ──

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1 – 16. dec. 2026
+- New Year: **HAPPY NEW YEAR kan stå over hinanden** – tryk på effekten igen og vælg *På én linje*, *HAPPY / NEW YEAR* eller *Ét ord per linje* (gemmes på laget, følger scener og iPad)
+- New Year: **Trails virker kun på fyrværkeriet** – teksten bliver aldrig udtværet. Fyrværkeriet har trails fra start (55 %), raketterne stiger op med en gnistrende hale før de springer, også salutten ved midnat
+- New Year: ny fader **Owl logo** (Speed): 0 = normalt fyrværkeri, op = flere og flere af skuddene springer ud som Odeology-uglen, 100 % = kun ugler
+
 ## 1.8.0 – 15. dec. 2026
 - Ny fane **Event** med **New Year countdown**: nedtælling til midnat på computerens ur (store guldtal med glans, de sidste 10 sekunder slår ind med en ring), kl. 00.00 hvidt blitz, salut af guld-fyrværkeri i hele bredden og derefter skiftevis *2027* og *HAPPY NEW YEAR* med fyrværkeri der bliver ved. Tryk = fyrværkeri hvor du rører. Size = tekststørrelse, Heat = guld → paletfarver, Flow = glans, Density = fyrværkeri og glimmer
 - Generalprøve: tryk på effekten igen og vælg et klokkeslæt (fx 23:59:30). Gemmes aldrig – *Real time* eller genindlæsning sætter den tilbage på det rigtige ur, og laget viser *REHEARSAL* imens. Følger med til output-vinduet og fra iPad til PC

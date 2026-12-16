@@ -334,12 +334,15 @@ export class Engine {
       // this layer's own Trails (♪ can drive it too)
       let trL = L.f && L.f.trails != null ? L.f.trails : s.faders.trails;
       if(ak.includes('trails') && s.audioEnv != null) trL *= 1 - s.audioDepth + s.audioDepth * s.audioEnv;
+      const own = (this._own || (this._own = new Set(EFFECTS.filter(x => x.ownTrails).map(x => x.id)))).has(L.fx);   // the effect draws its own trails from the fader (fx New Year: only the fireworks smear, never the text)
+      const fwTrail = trL; if(own) trL = 0;
       const useT = trL > .001; let LT = null;
       if(useT){ LT = this.lfbFor(li); this.target(LT.s); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
       else { if(this.lfb && this.lfb[li]) this.lfb[li].dirty = true; this.target(dest); this.setBlend(L.blend); }
       gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, opacity); gl.uniform1f(P.u.uClamp, L.blend === 'screen' || L.blend === 'mask' ? 1 : 0);
       if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
       if(P.u.uCdTex) this.bindCountdown(P.u, s);
+      if(P.u.uFwTrail) gl.uniform1f(P.u.uFwTrail, fwTrail);
       if(P.u.uMedia){ this.updateMedia(); this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2);
         gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
       this.draw();
@@ -466,14 +469,16 @@ export class Engine {
   // New Year countdown: the clock text as a texture – red = sharp letters, green = soft glow. Digits get a fixed width so the clock never wobbles.
   setCountdown(str, font){
     if(str === this.cdStr) return; this.cdStr = str;
-    const h = 256, pad = Math.round(h * .3), c = this._cdC || (this._cdC = document.createElement('canvas')), x = c.getContext('2d');
+    const lines = String(str).split('\n'), n = lines.length;
+    const h = 256, lh = Math.round(h * .92), pad = Math.round(h * .3), c = this._cdC || (this._cdC = document.createElement('canvas')), x = c.getContext('2d');
     const F = `700 ${Math.round(h * .9)}px ${font}`; x.font = F;
     const dw = Math.max(...'0123456789'.split('').map(d => x.measureText(d).width));
     const adv = ch => /[0-9]/.test(ch) ? dw : x.measureText(ch).width;
-    const tw = [...str].reduce((a, ch) => a + adv(ch), 0);
-    c.width = Math.min(8192, Math.ceil(tw + pad * 2)); c.height = h;
-    x.font = F; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, h);
-    const draw = () => { let px = pad; for(const ch of str){ const a = adv(ch); x.fillText(ch, px + a / 2, h * .53); px += a; } };
+    const lw = lines.map(l => [...l].reduce((a, ch) => a + adv(ch), 0)), tw = Math.max(...lw);
+    const H = h + lh * (n - 1);
+    c.width = Math.min(8192, Math.ceil(tw + pad * 2)); c.height = H;
+    x.font = F; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, H);
+    const draw = () => lines.forEach((l, k) => { let px = (c.width - lw[k]) / 2; for(const ch of l){ const a = adv(ch); x.fillText(ch, px + a / 2, h * .53 + lh * k); px += a; } });   // every line centred
     x.save(); x.shadowColor = '#00ff00'; x.shadowBlur = h * .12; x.fillStyle = '#00ff00'; draw(); draw(); x.restore();
     x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff0000'; draw(); x.globalCompositeOperation = 'source-over';
     const gl = this.gl; if(!this.cdTex) this.cdTex = gl.createTexture();
@@ -481,11 +486,11 @@ export class Engine {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.cdAspect = c.width / h;
+    this.cdAspect = c.width / H; this.cdLines = n;
   }
   bindCountdown(u, s){ const gl = this.gl, cd = s.cd || { left: 8.6, fade: 1 };
     this.tex(4, this.cdTex || this.blackTex()); gl.uniform1i(u.uCdTex, 4); gl.uniform1f(u.uCdAspect, this.cdAspect || 4);
-    gl.uniform1f(u.uCdLeft, cd.left); gl.uniform1f(u.uCdFade, cd.fade); }
+    gl.uniform1f(u.uCdLeft, cd.left); gl.uniform1f(u.uCdFade, cd.fade); if(u.uCdLines) gl.uniform1f(u.uCdLines, this.cdLines || 1); }
   blackTex(){ if(!this._black){ const gl = this.gl; this._black = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._black);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); } return this._black; }
 
@@ -498,6 +503,7 @@ export class Engine {
     gl.useProgram(P.p); this.setCommon(P.u, s); gl.uniform1f(P.u.uOpacity, 1);
     if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
     if(P.u.uCdTex) this.bindCountdown(P.u, s);
+    if(P.u.uFwTrail) gl.uniform1f(P.u.uFwTrail, .55);
     if(P.u.uMedia){ this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2); gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
     this.draw();
     this.W = W; this.H = H;
