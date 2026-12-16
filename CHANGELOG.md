@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2 – 16. dec. 2026
+- New Year: Owl logo helt i bund = ingen ugler overhovedet
+- New Year: lettere at tegne – uglens streger regnes kun ud hvor der flyver gnister, og kun inden for uglens kasse
+
 ## 1.8.1 – 16. dec. 2026
 - New Year: **HAPPY NEW YEAR kan stå over hinanden** – tryk på effekten igen og vælg *På én linje*, *HAPPY / NEW YEAR* eller *Ét ord per linje* (gemmes på laget, følger scener og iPad)
 - New Year: **Trails virker kun på fyrværkeriet** – teksten bliver aldrig udtværet. Fyrværkeriet har trails fra start (55 %), raketterne stiger op med en gnistrende hale før de springer, også salutten ved midnat

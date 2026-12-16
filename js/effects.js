@@ -632,7 +632,7 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
   vec2 dc = d - gravAt(t); float k0 = floor(atan(dc.y, dc.x) / TAU * N + .5);
   float w = .0035 + R * .008, life = 1. - t / 2.6; life *= life;
   vec3 col = tint(gold(.55 + .45 * h11(s * 3.7)), h11(s * 5.3));
-  float o = 0.;
+  float o = 0., sp = spark(p, s);
   for(int j = -1; j <= 1; j++){ float k = k0 + float(j); float hk = h11(k * 1.37 + s * 11.);
     float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang)); float m = .7 + .45 * hk;
     float tw = t > 1.1 ? step(.35, h11(k + floor(uTime * 24.) * .73 + s)) : 1.;   // crackles as it dies
@@ -640,18 +640,19 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
     o += exp(-length(d - P0) / w) * 2. * tw;
     for(int i = 1; i <= 3; i++){ float tk = max(t - tau * float(i) / 3., 0.);
       vec2 P = dir * reachAt(tk, R) * m + gravAt(tk);
-      o += exp(-sdSeg(d, P0, P) / (w * .7)) * (1.15 - float(i) * .3) * 1.1 * tw * spark(p, k); P0 = P; } }
+      o += exp(-sdSeg(d, P0, P) / (w * .7)) * (1.15 - float(i) * .3) * 1.1 * tw * sp; P0 = P; } }
   vec3 hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));        // white-hot first, then its colour
   return hot * o * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
 // the Odeology owl as a firework: the outline flies out of the centre as a ring of sparks, streaks behind it
 vec3 owlShell(vec2 p, vec2 c, float t, float s, float R){
   float tau = trailT(), rc = reachAt(t, R) * 1.3;
-  vec2 d = p - c - gravAt(t); if(rc < .004 || length(d) > rc * 1.2 + .07) return vec3(0);
-  float w = .004 + R * .007, life = 1. - t / 2.6; life *= life;
+  vec2 d = p - c - gravAt(t); if(rc < .004 || abs(d.x) > rc * .58 + .06 || abs(d.y) > rc * .52 + .06) return vec3(0);   // outside the owl's box: nothing to draw
+  float w = .004 + R * .007, life = 1. - t / 2.6; life *= life; if(life < .003) return vec3(0);
   float a = atan(d.y, d.x), cr = .5 + .5 * cos(a * 120. + s * 20.), ray = pow(cr, 10.);   // the streaks are thin separate sparks
   float o = exp(-owlD(d / rc) * rc / w) * (1.3 + .9 * pow(cr, 3.));
-  for(int i = 1; i <= 4; i++){ float tk = max(t - tau * float(i) / 4., 0.); float rk = reachAt(tk, R) * 1.3; if(rk < .004) break;
-    vec2 dk = p - c - gravAt(tk); o += exp(-owlD(dk / rk) * rk / w) * ray * (1.1 - float(i) * .22) * .6 * spark(p, s); }
+  if(ray > .03){ float sp = spark(p, s);   // streaks only where a spark flies – skips the owl maths for most of the screen
+    for(int i = 1; i <= 3; i++){ float tk = max(t - tau * float(i) / 3., 0.); float rk = reachAt(tk, R) * 1.3; if(rk < .004) break;
+      vec2 dk = p - c - gravAt(tk); o += exp(-owlD(dk / rk) * rk / w) * ray * (1.1 - float(i) * .28) * .7 * sp; } }
   float tw = t > 1.3 ? .45 + .55 * step(.3, h21(floor(d * 90.) + floor(uTime * 22.) + s)) : 1.;
   vec3 col = tint(gold(.6 + .4 * h11(s * 3.7)), h11(s * 5.3));
   return mix(vec3(1., .97, .9), col, ss(0., .5, t)) * o * life * tw + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
@@ -659,7 +660,7 @@ vec3 owlShell(vec2 p, vec2 c, float t, float s, float R){
 vec3 burst(vec2 p, vec2 c, float t, float s, float R){
   if(t < 0.) return rocket(p, c, t, s);
   if(t > 2.6) return vec3(0);
-  return h11(s * 17.3 + 3.1) < uSpeed * 1.001 - .001 ? owlShell(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }
+  return uSpeed > .02 && h11(s * 17.3 + 3.1) < (uSpeed - .02) / .97 ? owlShell(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }   // all the way down = no owls at all
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
   // fingers: a firework where you touch, again every 1.6 s while you hold
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
