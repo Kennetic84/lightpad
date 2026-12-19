@@ -302,7 +302,7 @@ let ytHist = []; try { ytHist = JSON.parse(localStorage.getItem('lightpad.yt') |
 function bridgeHttp(){ const u = (bridge.url || '').replace(/^ws/, 'http'); try { return new URL(u).origin; } catch(_){ return location.origin; } }
 function ytSay(t){ $('#ytStatus').textContent = t; }
 function renderYtList(){
-  $('#ytList').innerHTML = ytHist.length ? '<h3 style="font-size:16px;margin-top:6px">Fetched</h3>' + ytHist.map(v => `<div class="row cfx"><span>${esc(v.title || v.id)}</span><span><button class="btn" data-ytplay="${esc(v.id)}">Play</button> <button class="btn" data-ytdel="${esc(v.id)}">✕</button></span></div>`).join('') : '';
+  $('#ytList').innerHTML = ytHist.length ? '<h3 style="font-size:16px;margin-top:6px">Fetched</h3>' + ytHist.map(v => `<div class="row cfx"><span>${esc(v.title || v.id)}</span><span><button class="btn" data-ytplay="${esc(v.id)}">Play</button> <button class="btn" data-ytshow="${esc(v.id)}" title="Show the file in its folder on the PC">📁</button> <button class="btn" data-ytdel="${esc(v.id)}">✕</button></span></div>`).join('') : '';
 }
 let ytVid = null, ytSound = localStorage.getItem('lightpad.ytSound') === '1';
 function ytPlay(src, id, title, sound){
@@ -331,6 +331,7 @@ bridge.onYt = m => {
     renderYtList(); ytSay('Loading…'); ytPlay(m.src, m.id, title, m.sound);
   }
 };
+$('#ytFolder').addEventListener('click', () => { if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'ytopen' }); toast('Opening the folder on the PC'); });
 $('#ytSound').checked = ytSound;
 $('#ytSound').addEventListener('change', e => { ytSound = e.target.checked; try { localStorage.setItem('lightpad.ytSound', ytSound ? '1' : '0'); } catch(_){}
   if(ytVid && !ytSound) ytVid.muted = true;                                // turning it off mutes the clip that's playing now
@@ -340,6 +341,7 @@ $('#ytForm').addEventListener('submit', e => { e.preventDefault(); const url = $
   if(bridge.status !== 'online'){ ytSay('The bridge is not connected – start it on the PC and turn Bridge on under Output.'); return; }
   ytSay('Asking the bridge…'); bridge.json({ t: 'yt', url, sound: ytSound }); });
 $('#ytList').addEventListener('click', e => {
+  const sf = e.target.closest('[data-ytshow]'); if(sf){ if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'ytopen', id: sf.dataset.ytshow }); toast('Opening the folder on the PC'); return; }
   const p = e.target.closest('[data-ytplay]'); if(p){ if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'yt', url: 'https://youtu.be/' + p.dataset.ytplay, sound: ytSound }); return; }
   const d = e.target.closest('[data-ytdel]'); if(d){ ytHist = ytHist.filter(x => x.id !== d.dataset.ytdel); try { localStorage.setItem('lightpad.yt', JSON.stringify(ytHist)); } catch(_){} renderYtList(); }
 });

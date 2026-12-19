@@ -14,7 +14,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn, spawnSync } = require('child_process');
 
-const VERSION = '1.6.4';
+const VERSION = '1.6.5';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -388,6 +388,12 @@ server.on('upgrade', (req, sock) => {
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'ndi'){ ndiConfig(c, m); return; }
       if(m.t === 'yt'){ ytFetch(c, m.url, !!m.sound); return; }
+      if(m.t === 'ytopen'){ // open the media-cache folder (or show one clip in it) in Explorer / Finder on this PC
+        fs.mkdirSync(YT_DIR, { recursive: true });
+        const f = m.id && /^[\w-]+$/.test(m.id) ? ['-s', ''].map(x => path.join(YT_DIR, m.id + x + '.mp4')).find(x => fs.existsSync(x)) : null;
+        try { if(process.platform === 'win32') spawn('explorer.exe', f ? ['/select,', f] : [YT_DIR], { detached: true, stdio: 'ignore' }).unref();
+              else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', f && process.platform === 'darwin' ? ['-R', f] : [YT_DIR], { detached: true, stdio: 'ignore' }).unref(); } catch(_){}
+        log('Opened', f || YT_DIR); return; }
       if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, errors: c.ndi ? c.ndi.errors || 0 : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
       if(m.t === 'config'){
         if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }

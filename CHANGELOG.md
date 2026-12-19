@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.13 – 19. dec. 2026
+- YouTube: knappen *📁 Open folder* åbner mappen med de hentede klip (lightpad-main\\media-cache) i Stifinder på PC'en, og 📁 ved hvert klip viser lige den fil. Bridge 1.6.5
+
 ## 1.8.12 – 19. dec. 2026
 - New Year: rettet at effekten kunne blive sort/ikke dukke op på Windows – shaderens løkker bygges nu som rigtige løkker, så Direct3D ikke skal folde alt ud (det tog minutter)
 - YouTube: ny afkrydsning *With sound* – klippet hentes med lyd og spiller ud af PC'ens lydkort (ikke over NDI). Med ffmpeg i fuld kvalitet, ellers den lille 360p-udgave med lyd. Slå lyden fra/til mens det spiller. Nyt klip stopper det forrige
