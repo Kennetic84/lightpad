@@ -343,8 +343,8 @@ function cueReset(){ clearTimeout(cueTimer); cueTimer = null; cueFired = false;
   if(cueEl){ [cueEl.v, cueEl.a].forEach(el => { if(el){ try { el.pause(); } catch(_){} } }); if(ytVid === cueEl.v) ytVid = null; if(ytAud === cueEl.a) ytAud = null; } cueEl = null; renderCue(); }
 function cuePrepare(){                                                    // load both files and park them at the start point
   if(cueEl || !cue.id) return;
-  const h = ytHist.find(x => x.id === cue.id); if(!h || !h.audio || !h.src) return;
-  const m = ytMake(h.src, h.audio, cue.from); m.v.loop = false; m.a.loop = false; cueEl = m; renderCue(); }
+  const h = ytHist.find(x => x.id === cue.id); if(!h || !h.audio) return;
+  const m = ytMake(h.src || '/ytcache/' + h.id + '.mp4', h.audio, cue.from); m.v.loop = false; m.a.loop = false; cueEl = m; renderCue(); }
 function cueFire(){
   if(cueFired || !cueEl) return; cueFired = true; clearTimeout(cueTimer); cueTimer = null; const { v, a } = cueEl;
   ytStop(); ytVid = v; ytAud = a;
@@ -361,12 +361,12 @@ function cueTickLeft(left){                                               // cal
   if(!cueFired && cueEl && t > 0 && t < 1.2 && !cueTimer) cueTimer = setTimeout(cueFire, t * 1000);   // to the millisecond, not just the next frame
   if(!cueFired && cueEl && t <= 0 && t > -5) cueFire(); }
 function renderCue(){ if(!$('#cueClip')) return;
-  const withSound = ytHist.filter(x => x.audio);
-  $('#cueClip').innerHTML = '<option value="">– nothing –</option>' + withSound.map(x => `<option value="${esc(x.id)}" ${x.id === cue.id ? 'selected' : ''}>${esc(x.title || x.id)}</option>`).join('');
+  const h = ytHist.find(x => x.id === cue.id);
+  $('#cueClip').innerHTML = '<option value="">– nothing –</option>' + ytHist.map(x => `<option value="${esc(x.id)}" ${x.id === cue.id ? 'selected' : ''}>${esc(x.title || x.id)}</option>`).join('');
   document.querySelectorAll('[data-cuem]').forEach(b => b.classList.toggle('on', b.dataset.cuem === cue.mode));
   $('#cueLayer').value = cue.layer; $('#cueLayerRow').hidden = cue.mode !== 'video'; $('#cueFrom').value = cue.from || 0; $('#cueLead').value = cue.lead || 0;
-  $('#cueState').textContent = !withSound.length ? 'Fetch the song first under Extra → YouTube with “With sound” ticked – then pick it here.'
-    : !cue.id ? 'Nothing starts at midnight.' : !cueHere() ? 'This device is a remote – the PC plays the midnight cue.'
+  $('#cueState').textContent = !ytHist.length ? 'Fetch the song first under Extra → YouTube – then pick it here.'
+    : !cue.id ? 'Nothing starts at midnight.' : h && !h.audio ? (bridge.status === 'online' ? 'Fetching the sound for this clip…' : 'This clip has no sound yet – connect the bridge and pick it again.') : !cueHere() ? 'This device is a remote – the PC plays the midnight cue.'
     : cueFired ? '▶ Playing.' : cueEl ? '✓ Loaded and waiting for ' + (cue.lead ? cue.lead + ' s before ' : '') + 'midnight.' : 'Loads itself 90 s before midnight (start a rehearsal at 23:59:30 to test it).'; }
 bridge.onYt = m => {
     if(m.state === 'start') ytSay('Downloading…');
@@ -394,7 +394,7 @@ $('#ytList').addEventListener('click', e => {
   const p = e.target.closest('[data-ytplay]'); if(p){ if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'yt', url: 'https://youtu.be/' + p.dataset.ytplay, sound: ytSound }); return; }
   const d = e.target.closest('[data-ytdel]'); if(d){ ytHist = ytHist.filter(x => x.id !== d.dataset.ytdel); try { localStorage.setItem('lightpad.yt', JSON.stringify(ytHist)); } catch(_){} renderYtList(); }
 });
-renderYtList();
+renderYtList(); renderCue();
 try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){}
 
 // ── text layer ──
@@ -461,7 +461,7 @@ function cdStatus(){
   $('#cdStatus').innerHTML = (cdOffset ? `<b style="color:var(--red)">REHEARSAL</b> – the countdown thinks it is ${clock}. Press <b>Real time</b> before the show (a reload does it too).`
     : `Real time – it is ${clock}.`) + (c.left > 0 ? ` Midnight in ${c.str}.` : ' Happy new year is running.');
 }
-function openCdSheet(){ renderCdLines(); renderCue(); cdStatus(); clearInterval(cdTimer); cdTimer = setInterval(cdStatus, 500); $('#cdSheet').hidden = false; }
+function openCdSheet(){ renderCdLines(); renderCue(); cueNeedSound(); cdStatus(); clearInterval(cdTimer); cdTimer = setInterval(cdStatus, 500); $('#cdSheet').hidden = false; }
 function closeCdSheet(){ clearInterval(cdTimer); $('#cdSheet').hidden = true; }
 function startRehearsal(hms){
   const [h, m, sec] = (hms || '23:59:30').split(':').map(v => +v || 0);
@@ -478,7 +478,9 @@ $('#cdTouch').addEventListener('click', e => { const b = e.target.closest('[data
 $('#owlStyle').addEventListener('click', e => { const b = e.target.closest('[data-owl]'); if(b) setOwlStyle(+b.dataset.owl); });
 $('#cdSheet').addEventListener('click', e => { if(e.target.id === 'cdSheet') closeCdSheet(); });
 const secs = v => { v = String(v).trim(); const m = /^(\d+):(\d+(?:[.,]\d+)?)$/.exec(v); const n = m ? +m[1] * 60 + +m[2].replace(',', '.') : +calc(v); return Math.max(0, isFinite(n) ? n : 0); };   // 65, 1:05 or 60+5
-$('#cueClip').addEventListener('change', e => { cue.id = e.target.value; cueSave(); });
+$('#cueClip').addEventListener('change', e => { cue.id = e.target.value; cueSave(); cueNeedSound(); });
+// a clip fetched without sound (or before sound existed): fetch its sound track now, quietly – the picture is already on the PC
+function cueNeedSound(){ const h = ytHist.find(x => x.id === cue.id); if(h && !h.audio && bridge.status === 'online') bridge.json({ t: 'yt', url: 'https://youtu.be/' + h.id, sound: true, prep: true }); }
 $('#cueMode').addEventListener('click', e => { const b = e.target.closest('[data-cuem]'); if(b){ cue.mode = b.dataset.cuem; cueSave(); } });
 $('#cueLayer').addEventListener('change', e => { cue.layer = +e.target.value; cueSave(); });
 $('#cueFrom').addEventListener('change', e => { cue.from = secs(e.target.value); cueSave(); });

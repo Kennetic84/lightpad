@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.2 – 19. dec. 2026
+- Midnight cue: alle hentede klip kan nu vælges – også dem hentet før 1.9.0 eller uden lyd. Mangler et klip lyd, henter broen lydsporet af sig selv i baggrunden (billedet ligger der allerede)
+
 ## 1.9.1 – 19. dec. 2026
 - YouTube-lyd spiller kun mens klippet faktisk er på et lag der er tændt (live, i Prep eller mens det fader ud). Vælg et andet look/en anden scene og lyden fader væk på et halvt sekund; kommer klippet tilbage, kommer lyden igen i takt. Undtagelse: midnat-cue i *Sound only*
 
