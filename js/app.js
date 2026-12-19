@@ -315,6 +315,7 @@ function ytToLayer(li, v){
   loadMediaFrom(v); const L = S.layers[li]; const fx = allEffects().find(x => x.id === 'video_raw');
   if(L.fx && L.f) S.fxMem[L.fx] = { ...L.f };
   if(L.fx !== fx.id){ L.f = { ...(S.fxMem[fx.id] || FDEF()) }; }
+  L.f.trails = 0;                                                         // a YouTube clip always starts clean – no trails
   L.fx = fx.id; L.hold = false; L.on = true; renderLayers(); renderFxGrid(); save(); }
 function ytMake(src, audio, from){
   const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = bridgeHttp() + src;

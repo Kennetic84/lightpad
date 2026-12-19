@@ -539,7 +539,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec2 c = tcenter(); float d = length(p - c);
   float rays = .5 + .5 * sin(atan(p.y - c.y, p.x - c.x) * floor(6. + uDensity * 24.) + FT * 3.);
   float v = ss(r, 0., d); return pal(v) * (v * .9 + rays * v * .4 * uFlow + .05) * anyTouch(); }` },
 // ───────────── media ─────────────
-  { id: 'video_raw', name: 'Video (as is)', cat: 'media', media: true, selfrun: true, knobs: { size: 'Frame' }, steps: { size: [[.5, 'Fit'], [1.01, 'Fill']] }, src: `
+  { id: 'video_raw', name: 'Video (as is)', cat: 'media', media: true, selfrun: true, def: { trails: 0 }, knobs: { size: 'Frame' }, steps: { size: [[.5, 'Fit'], [1.01, 'Fill']] }, src: `
 uniform sampler2D uMedia; uniform vec2 uMediaSize; uniform float uHasMedia;
 vec3 fx(vec2 uv){
   if(uHasMedia < .5){ vec2 g = abs(fract(asp(uv) * 6.) - .5); return vec3(.12) * step(.47, max(g.x, g.y)); }

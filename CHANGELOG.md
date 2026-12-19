@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.3 – 19. dec. 2026
+- YouTube-klip starter altid med Trails på 0 (også midnat-cue med video). *Video (as is)* har Trails på 0 som standard
+
 ## 1.9.2 – 19. dec. 2026
 - Midnight cue: alle hentede klip kan nu vælges – også dem hentet før 1.9.0 eller uden lyd. Mangler et klip lyd, henter broen lydsporet af sig selv i baggrunden (billedet ligger der allerede)
 
