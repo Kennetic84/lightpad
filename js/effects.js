@@ -649,27 +649,30 @@ float cr2(vec2 a, vec2 b){ return a.x * b.y - a.y * b.x; }
 float owlDots(float len){ return max(2., floor(len * 46.)); }      // sparks per owl line
 // BURST → OWL – it goes off as a round shell, and the same sparks fly on until they stand as the owl
 float owlR(vec2 Y, float t){ float r = length(Y); return r * (1. - exp(-1.25 * max(t, 0.) / max(r, .02))); }   // every spark leaves at the same speed (a round burst) and brakes until it stops on its own spot in the owl – never moves backwards
+// one spark of the owl after it has landed: it flickers softly, sinks a little and burns out at its own moment – so the owl fades like real embers instead of switching off
+float owlLife(float id, float t, float s){ float h = h11(id * .37 + s * 1.3), die = 2. + h * .55;
+  return (1. - ss(die - .85, die, t)) * (t > 1.1 ? .7 + .3 * sin(uTime * (18. + h * 14.) + id * 7.1) : 1.); }
+vec2 owlSag(float id, float t){ float k = max(t - 1.05, 0.); return vec2(0., -(.05 + .09 * h11(id * 2.3)) * k * k); }
 vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
   vec3 burst0 = shell(p, c, t, s, R * .8) * (1. - ss(.15, .55, t));   // the bursting charge: a quick round flash of sparks that burn out while the owl forms
   float rc = R * 1.25; vec2 d = p - c - gravAt(t) * .5;
-  if(abs(d.x) > rc * .62 + .06 || abs(d.y) > rc * .58 + .06) return burst0;
+  if(abs(d.x) > rc * .62 + .06 || d.y > rc * .58 + .06 || d.y < -rc * .58 - .1) return burst0;
   vec2 q = d / rc; q.x = -abs(q.x); float lq = length(q); vec2 u = q / max(lq, 1e-5);
   float tau = trailT() * .7, w = (.0032 + R * .006) / rc, head = 0., tr = 0., set = ss(.8, 1.05, t);
-  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42;
-    float tw = t > 1.15 ? .4 + .6 * step(.4, h11(float(k) * 31. + floor(uTime * 20.) * .47 + s)) : 1.;
+  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42, le = length(e);
     float den = cr2(u, e);
-    if(abs(den) > .4 * length(e)){ float mu = cr2(A, u) / den;                    // the spark that flies along this pixel's ray
-      if(mu >= 0. && mu <= 1. && cr2(A, e) / den > 0.){ vec2 Y = A + e * (floor(mu * n) + .5) / n, uy = normalize(Y);
-        float id = float(k) * 31. + floor(mu * n), tw2 = t > 1.15 ? .4 + .6 * step(.4, h11(id + floor(uTime * 20.) * .47 + s)) : 1.;
-        vec2 P0 = uy * owlR(Y, t), P1 = uy * owlR(Y, t - tau);
-        head += exp(-length(q - P0) / w) * tw2;
-        tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set) * ss(.15, .5, abs(den) / length(e)) * tw2; } }   // streaks only while flying, and not on lines that point at the centre (they'd join up)
+    if(abs(den) > .4 * le){ float mu = cr2(A, u) / den;                              // the spark that flies along this pixel's ray
+      if(mu >= 0. && mu <= 1. && cr2(A, e) / den > 0.){ float j = floor(mu * n); vec2 Y = A + e * (j + .5) / n, uy = normalize(Y);
+        float id = float(k) * 31. + j, lv = owlLife(id, t, s); vec2 sg = owlSag(id, t) / rc;
+        vec2 P0 = uy * owlR(Y, t) + sg, P1 = uy * owlR(Y, t - tau);
+        head += exp(-length(q - P0) / w) * lv;
+        tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set) * ss(.15, .5, abs(den) / le) * lv; } }   // streaks only while flying, and not on lines that point at the centre (they'd join up)
     else for(int j = 0; j < 12; j++){ if(float(j) >= n) break;                       // lines pointing at the centre: their sparks fly the same way, one by one
-      vec2 Y = A + e * (float(j) + .5) / n, uy = normalize(Y); vec2 P0 = uy * owlR(Y, t);
-      head += exp(-length(q - P0) / w) * tw; } }   // no streaks here – along these lines they would join up into one solid line
-  float life = 1. - ss(1.7, 2.6, t);
-  vec3 col = tint(gold(.65 + .35 * h11(s * 3.7)), h11(s * 5.3)), hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));
-  return burst0 + hot * (head * 1.8 + tr * .45 * spark(p, s)) * life + vec3(1., .95, .85) * exp(-abs(t - .95) * 10.) * head * .5
+      float id = float(k) * 31. + float(j); vec2 Y = A + e * (float(j) + .5) / n;
+      head += exp(-length(q - normalize(Y) * owlR(Y, t) - owlSag(id, t) / rc) / w) * owlLife(id, t, s); } }
+  vec3 col = tint(gold(.65 + .35 * h11(s * 3.7)), h11(s * 5.3));
+  vec3 hot = mix(mix(vec3(1., .97, .9), col, ss(0., .45, t)), col * vec3(1., .55, .3), ss(1.5, 2.4, t));   // white-hot → gold → glowing embers
+  return burst0 + hot * (head * 1.8 + tr * .45 * spark(p, s)) + vec3(1., .95, .85) * exp(-abs(t - .95) * 10.) * head * .45
        + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
 // PEONY OWL – a real shell whose sparks fly out and land exactly on the owl's lines, each with its own streak
 vec3 owlPeony(vec2 p, vec2 c, float t, float s, float R){
@@ -714,7 +717,8 @@ vec3 burst(vec2 p, vec2 c, float t, float s, float R){
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
   // fingers: a firework where you touch, again every 1.6 s while you hold
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
-    c += burst(p, tp(i), mod(ag, 1.6), float(i) * 13. + floor(ag / 1.6), .3 + uSize * .2) * am; }
+    c += burst(p, tp(i), mod(ag, 1.6), float(i) * 13. + floor(ag / 1.6), .3 + uSize * .2) * am;
+    if(ag > 1.6) c += burst(p, tp(i), mod(ag, 1.6) + 1.6, float(i) * 13. + floor(ag / 1.6) - 1., .3 + uSize * .2) * am; }   // the one before is still fading out
   float lanes = 3. + floor(uDensity * 7.);
   if(L > 0.){
     float l10 = ss(10.5, 0., L), l60 = ss(60., 0., L);
@@ -736,7 +740,9 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
     float P = 2.1 + h11(fi * 3.3) * 1.4, sal = el - fi * .14, tt, n; vec2 cc;
     if(sal < 2.6){ tt = sal; n = -1. - fi; cc = vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)); }
     else { float lt = el - 2. + h11(fi * 9.7) * P; n = floor(lt / P); tt = mod(lt, P) - .75;   /* rocket first */
-      cc = vec2((.06 + .88 * h11(n * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(n * 5.9 + fi * 2.3)); }
+      cc = vec2((.06 + .88 * h11(n * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(n * 5.9 + fi * 2.3));
+      float m = n - 1.; vec2 cm = vec2((.06 + .88 * h11(m * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(m * 5.9 + fi * 2.3));   // the lane's last shell may still be fading – let it finish
+      c += burst(p, cm, tt + P, h11(m * 1.91 + fi * 7.3) + fi, .28 + .25 * h11(m * 2.7 + fi) + uSize * .2); }
     c += burst(p, cc, tt, h11(n * 1.91 + fi * 7.3) + fi, .28 + .25 * h11(n * 2.7 + fi) + uSize * .2); }
   vec2 t = cdText(p, 1. + .25 * exp(-el * 3.));
   c += (goldFill(p, .25) * t.x + tint(gold(.55), .6) * t.y * .45) * uCdFade * ss(.15, .9, el);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.7 – 19. dec. 2026
+- Burst → owl fader ud som rigtigt fyrværkeri: hver gnist flimrer blødt, synker lidt, går fra guld til gløder og brænder ud på sit eget tidspunkt
+- Fyrværkeri bliver ikke længere klippet af, når næste skud i samme bane går op (også skud fra fingrene) – det gamle får lov at brænde færdigt
+
 ## 1.8.6 – 19. dec. 2026
 - Burst → owl: de tynde streger mellem vingespidserne er væk – uglen består nu kun af gnister, og striberne bag dem slukker når de lander
 
