@@ -12,9 +12,9 @@ const path = require('path');
 const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
-const VERSION = '1.6.3';
+const VERSION = '1.6.4';
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -282,15 +282,25 @@ function ytBinary(){
   for(const f of ['yt-dlp.exe', 'yt-dlp']){ const p = path.join(ROOT, f); if(fs.existsSync(p)) return p; }
   return process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
 }
-function ytFetch(c, url){
+// ffmpeg is needed to join YouTube's separate sound and picture into one file (sound on): next to Lightpad or installed
+let _ff; function ffmpegPath(){ if(_ff !== undefined) return _ff;
+  for(const f of ['ffmpeg.exe', 'ffmpeg']){ const p = path.join(ROOT, f); if(fs.existsSync(p)) return _ff = p; }
+  try { const r = spawnSync(process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg', ['-version'], { timeout: 4000 }); _ff = r.status === 0 ? 'ffmpeg' : null; } catch(_){ _ff = null; }
+  return _ff; }
+function ytFetch(c, url, sound){
   const id = ytId(url); const say = o => c.send(JSON.stringify({ t: 'yt', id, ...o }));
   if(!id){ say({ state: 'error', error: 'That doesn\'t look like a YouTube link.' }); return; }
-  const out = path.join(YT_DIR, id + '.mp4');
-  if(fs.existsSync(out)){ say({ state: 'done', src: '/ytcache/' + id + '.mp4', cached: true }); return; }
+  const name = id + (sound ? '-s' : ''), out = path.join(YT_DIR, name + '.mp4');
+  if(fs.existsSync(out)){ say({ state: 'done', src: '/ytcache/' + name + '.mp4', cached: true, sound: !!sound }); return; }
   fs.mkdirSync(YT_DIR, { recursive: true });
-  // video only (no sound is sent over NDI) as H.264 mp4 up to 1080p – plays in every browser and needs no ffmpeg
-  const argv = ['--no-playlist', '--newline', '--progress', '-f', 'bv*[ext=mp4][vcodec^=avc1][height<=1080]/b[ext=mp4][height<=1080]/b[ext=mp4]',
-    '-o', path.join(YT_DIR, id + '.%(ext)s'), '--print', 'after_move:title:%(title)s', 'https://www.youtube.com/watch?v=' + id];
+  // picture only: H.264 mp4 up to 1080p, needs no ffmpeg. With sound: picture + sound joined by ffmpeg (up to 1080p);
+  // without ffmpeg, YouTube's ready-made file with sound (usually 360p)
+  const ff = sound ? ffmpegPath() : null;
+  const fmt = !sound ? 'bv*[ext=mp4][vcodec^=avc1][height<=1080]/b[ext=mp4][height<=1080]/b[ext=mp4]'
+    : ff ? 'bv*[ext=mp4][vcodec^=avc1][height<=1080]+ba[ext=m4a]/b[ext=mp4][height<=1080]/b[ext=mp4]' : 'b[ext=mp4]/b';
+  if(sound && !ff) say({ state: 'note', note: 'No ffmpeg on this PC – fetching the small version with sound. For full quality: winget install Gyan.FFmpeg, then restart the bridge.' });
+  const argv = ['--no-playlist', '--newline', '--progress', '-f', fmt, ...(ff ? ['--merge-output-format', 'mp4', ...(ff !== 'ffmpeg' ? ['--ffmpeg-location', ff] : [])] : []),
+    '-o', path.join(YT_DIR, name + '.%(ext)s'), '--print', 'after_move:title:%(title)s', 'https://www.youtube.com/watch?v=' + id];
   let title = '', errText = '', p;
   try { p = spawn(ytBinary(), argv, { cwd: ROOT }); } catch(e){ say({ state: 'error', error: 'missing' }); return; }
   say({ state: 'start' }); log('YouTube download:', id);
@@ -303,7 +313,7 @@ function ytFetch(c, url){
   p.stderr.on('data', d => { errText = (errText + d).slice(-600); });
   p.on('error', e => { say({ state: 'error', error: e.code === 'ENOENT' ? 'missing' : e.message }); });
   p.on('close', code => {
-    if(code === 0 && fs.existsSync(out)){ log('YouTube ready:', title || id); say({ state: 'done', src: '/ytcache/' + id + '.mp4', title }); }
+    if(code === 0 && fs.existsSync(out)){ log('YouTube ready:', title || id); say({ state: 'done', src: '/ytcache/' + name + '.mp4', title, sound: !!sound }); }
     else { const line = errText.split('\n').filter(l => /ERROR/.test(l)).pop() || errText.trim().split('\n').pop()
         || (code === 0 ? 'yt-dlp finished but no mp4 came out' : 'yt-dlp stopped (code ' + code + ') without saying why') + ' – update it (winget upgrade yt-dlp) and install Deno (winget install DenoLand.Deno)';
       log('YouTube error:', line); say({ state: 'error', error: line.replace(/^ERROR:\s*/, '').slice(0, 300) }); }
@@ -377,7 +387,7 @@ server.on('upgrade', (req, sock) => {
       if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'ndi'){ ndiConfig(c, m); return; }
-      if(m.t === 'yt'){ ytFetch(c, m.url); return; }
+      if(m.t === 'yt'){ ytFetch(c, m.url, !!m.sound); return; }
       if(m.t === 'ndistat'){ c.send(JSON.stringify({ t: 'ndistat', frames: c.ndi ? c.ndi.frames : 0, dropped: c.ndi ? c.ndi.dropped : 0, errors: c.ndi ? c.ndi.errors || 0 : 0, mock: c.ndi && c.ndi.sender.last ? c.ndi.sender.last : null })); return; }
       if(m.t === 'config'){
         if(c.universes.size && (m.proto !== c.cfg.proto || m.dest !== c.cfg.dest)){ terminateOutput(c.cfg, c.universes); c.universes.clear(); }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.12 – 19. dec. 2026
+- New Year: rettet at effekten kunne blive sort/ikke dukke op på Windows – shaderens løkker bygges nu som rigtige løkker, så Direct3D ikke skal folde alt ud (det tog minutter)
+- YouTube: ny afkrydsning *With sound* – klippet hentes med lyd og spiller ud af PC'ens lydkort (ikke over NDI). Med ffmpeg i fuld kvalitet, ellers den lille 360p-udgave med lyd. Slå lyden fra/til mens det spiller. Nyt klip stopper det forrige
+- Bridge 1.6.4
+
 ## 1.8.11 – 19. dec. 2026
 - New Year: Shine er fjernet (glansen kører nu fast og blødt). Flow-faderen hedder nu **Text ← →** og flytter teksten til venstre/højre
 - New Year: ny skyder *Text up ↕ down* i effektens ark flytter teksten op/ned. Ringene ved nedtællingen følger teksten

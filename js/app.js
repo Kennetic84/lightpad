@@ -304,10 +304,12 @@ function ytSay(t){ $('#ytStatus').textContent = t; }
 function renderYtList(){
   $('#ytList').innerHTML = ytHist.length ? '<h3 style="font-size:16px;margin-top:6px">Fetched</h3>' + ytHist.map(v => `<div class="row cfx"><span>${esc(v.title || v.id)}</span><span><button class="btn" data-ytplay="${esc(v.id)}">Play</button> <button class="btn" data-ytdel="${esc(v.id)}">✕</button></span></div>`).join('') : '';
 }
-function ytPlay(src, id, title){
-  const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = true; v.loop = true; v.playsInline = true; v.src = bridgeHttp() + src;
+let ytVid = null, ytSound = localStorage.getItem('lightpad.ytSound') === '1';
+function ytPlay(src, id, title, sound){
+  if(ytVid){ try { ytVid.pause(); } catch(_){} }                         // the clip before stops – no two soundtracks at once
+  const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = !(sound && ytSound); v.loop = true; v.playsInline = true; v.src = bridgeHttp() + src; ytVid = v;
   v.addEventListener('loadeddata', () => {
-    loadMediaFrom(v); v.play().catch(() => {});
+    loadMediaFrom(v); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); if(sound) toast('Sound blocked by the browser – tap the screen and press Play again'); });
     // put it on the selected layer as the plain video effect
     const L = S.layers[S.sel]; const fx = allEffects().find(x => x.id === 'video_raw');
     if(L.fx && L.f) S.fxMem[L.fx] = { ...L.f };
@@ -318,6 +320,7 @@ function ytPlay(src, id, title){
   v.addEventListener('error', () => ytSay('Could not play the downloaded file.'), { once: true });
 }
 bridge.onYt = m => {
+  if(m.state === 'note'){ toast(m.note); return; }
   if(m.state === 'start') ytSay('Downloading…');
   else if(m.state === 'progress') ytSay('Downloading… ' + Math.round(m.pct) + ' %');
   else if(m.state === 'error') ytSay(m.error === 'missing' ? 'yt-dlp is not installed on the PC. Run "winget install yt-dlp" in a terminal (or put yt-dlp.exe in the Lightpad folder) and restart the bridge.' : 'YouTube: ' + m.error);
@@ -325,14 +328,19 @@ bridge.onYt = m => {
     const old = ytHist.find(x => x.id === m.id); const title = m.title || (old && old.title) || m.id;
     ytHist = [{ id: m.id, title }, ...ytHist.filter(x => x.id !== m.id)].slice(0, 20);
     try { localStorage.setItem('lightpad.yt', JSON.stringify(ytHist)); } catch(_){}
-    renderYtList(); ytSay('Loading…'); ytPlay(m.src, m.id, title);
+    renderYtList(); ytSay('Loading…'); ytPlay(m.src, m.id, title, m.sound);
   }
 };
+$('#ytSound').checked = ytSound;
+$('#ytSound').addEventListener('change', e => { ytSound = e.target.checked; try { localStorage.setItem('lightpad.ytSound', ytSound ? '1' : '0'); } catch(_){}
+  if(ytVid && !ytSound) ytVid.muted = true;                                // turning it off mutes the clip that's playing now
+  else if(ytVid && ytSound && /-s\.mp4/.test(ytVid.src)) { ytVid.muted = false; ytVid.play().catch(() => {}); }
+  else if(ytVid && ytSound) toast('Press Play on the clip again to fetch it with sound'); });
 $('#ytForm').addEventListener('submit', e => { e.preventDefault(); const url = $('#ytUrl').value.trim(); if(!url) return;
   if(bridge.status !== 'online'){ ytSay('The bridge is not connected – start it on the PC and turn Bridge on under Output.'); return; }
-  ytSay('Asking the bridge…'); bridge.json({ t: 'yt', url }); });
+  ytSay('Asking the bridge…'); bridge.json({ t: 'yt', url, sound: ytSound }); });
 $('#ytList').addEventListener('click', e => {
-  const p = e.target.closest('[data-ytplay]'); if(p){ if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'yt', url: 'https://youtu.be/' + p.dataset.ytplay }); return; }
+  const p = e.target.closest('[data-ytplay]'); if(p){ if(bridge.status !== 'online'){ ytSay('The bridge is not connected.'); return; } bridge.json({ t: 'yt', url: 'https://youtu.be/' + p.dataset.ytplay, sound: ytSound }); return; }
   const d = e.target.closest('[data-ytdel]'); if(d){ ytHist = ytHist.filter(x => x.id !== d.dataset.ytdel); try { localStorage.setItem('lightpad.yt', JSON.stringify(ytHist)); } catch(_){} renderYtList(); }
 });
 renderYtList();

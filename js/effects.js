@@ -591,6 +591,7 @@ vec3 fx(vec2 uv){
   { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0, flow: .5 },
     knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Text ← →', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
 uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade, uCdLines;
+uniform int uNU;   // always 0 – added to loop limits so the Windows (Direct3D) shader compiler keeps them as real loops instead of unrolling everything (that took minutes)
 uniform float uOwlStyle, uCdTouch, uCdY;   // uCdY = text height on the wall (New Year sheet)   // uCdTouch 0 = fingers do nothing on this layer
 uniform float uFwTrail;   // the Trails fader, used here for the fireworks only (the text never smears)
 vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
@@ -621,7 +622,7 @@ vec3 rocket(vec2 p, vec2 c, float t, float s){
   if(t < -.75 || t >= 0. || p.y > c.y + .08) return vec3(0);
   float sway = (h11(c.x * 7.7) - .5) * .14, tr = (.1 + uFwTrail * .6) / .75;
   vec2 P0; float o = 0.;
-  for(int i = 0; i <= 4; i++){ float u = (t + .75) / .75 - tr * float(i) / 4.; if(u < 0.) break;
+  for(int i = 0; i <= 4 + uNU; i++){ float u = (t + .75) / .75 - tr * float(i) / 4.; if(u < 0.) break;
     float e = 1. - (1. - u) * (1. - u); vec2 P = vec2(c.x + (1. - u) * sway, mix(-.08, c.y, e));
     if(i == 0) o += exp(-length(p - P) / .006) * 2.2; else o += exp(-sdSeg(p, P0, P) / .0045) * (1. - float(i) / 5.) * .9 * spark(p, s);
     P0 = P; }
@@ -639,12 +640,12 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
   float w = .0035 + R * .008, life = 1. - t / 2.6; life *= life;
   vec3 col = tint(gold(.55 + .45 * h11(s * 3.7)), h11(s * 5.3));
   float o = 0., tro = 0., sp = spark(p, s);
-  for(int j = 0; j < 9; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, N); float hk = h11(k * 1.37 + s * 11.);
+  for(int j = 0; j < 9 + uNU; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, N); float hk = h11(k * 1.37 + s * 11.);
     float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang)); float m = .7 + .45 * hk;
     float tw = t > 1.1 ? step(.35, h11(k + floor(uTime * 24.) * .73 + s)) : 1.;   // crackles as it dies
     vec2 P0 = dir * reachAt(t, R) * m + gravAt(t);
     o += exp(-length(d - P0) / w) * 2. * tw;
-    for(int i = 1; i <= 5; i++){ float tk = max(t - tau * float(i) / 5., 0.);
+    for(int i = 1; i <= 5 + uNU; i++){ float tk = max(t - tau * float(i) / 5., 0.);
       vec2 P = dir * reachAt(tk, R) * m + gravAt(tk);
       tro += exp(-sdSeg(d, P0, P) / (w * (.7 + uFwTrail * .5))) * (1.1 - float(i) * .17 * (1. - .65 * uFwTrail)) * mix(1., ss(.0, .3, tk), ss(.5, 1., t)) * tw * sp; P0 = P; if(tk <= 0.) break; } }   // once it has hung a while, the part of the streak nearest the burst has burnt out
   vec3 hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));        // white-hot first, then its colour
@@ -665,7 +666,7 @@ vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
   if(abs(d.x) > rc * .62 + .06 || d.y > rc * .58 + .06 || d.y < -rc * .58 - .1) return burst0;
   vec2 q = d / rc; q.x = -abs(q.x); float lq = length(q); vec2 u = q / max(lq, 1e-5);
   float tau = trailT() * .7, w = (.0032 + R * .006) / rc, head = 0., tr = 0., set = ss(.8, 1.05, t);
-  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42, le = length(e);
+  for(int k = 0; k < OWLN + uNU; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42, le = length(e);
     float den = cr2(u, e);
     if(abs(den) > .4 * le){ float mu = cr2(A, u) / den;                              // the spark that flies along this pixel's ray
       if(mu >= 0. && mu <= 1. && cr2(A, e) / den > 0.){ float j = floor(mu * n); vec2 Y = A + e * (j + .5) / n, uy = normalize(Y);
@@ -673,7 +674,7 @@ vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
         vec2 P0 = uy * owlR(Y, t) + sg, P1 = uy * owlR(Y, t - tau);
         head += exp(-length(q - P0) / w) * lv;
         tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set) * ss(.15, .5, abs(den) / le) * lv; } }   // streaks only while flying, and not on lines that point at the centre (they'd join up)
-    else for(int j = 0; j < 12; j++){ if(float(j) >= n) break;                       // lines pointing at the centre: their sparks fly the same way, one by one
+    else for(int j = 0; j < 12 + uNU; j++){ if(float(j) >= n) break;                       // lines pointing at the centre: their sparks fly the same way, one by one
       float id = float(k) * 31. + float(j); vec2 Y = A + e * (float(j) + .5) / n;
       head += exp(-length(q - normalize(Y) * owlR(Y, t) - owlSag(id, t) / rc) / w) * owlLife(id, t, s); } }
   vec3 col = tint(gold(.65 + .35 * h11(s * 3.7)), h11(s * 5.3));
@@ -686,7 +687,7 @@ vec3 owlPeony(vec2 p, vec2 c, float t, float s, float R){
   vec2 d = p - c - gravAt(t); if(rc < .004 || abs(d.x) > rc * .58 + .05 || abs(d.y) > rc * .52 + .05) return vec3(0);
   vec2 q = d / rc; q.x = -abs(q.x); float lq = length(q); vec2 u = q / max(lq, 1e-5);
   float w = (.0032 + R * .006) / rc, head = 0., tr = 0.;
-  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, B = OWL[k].zw, e = B - A; float n = owlDots(length(e));
+  for(int k = 0; k < OWLN + uNU; k++){ vec2 A = OWL[k].xy, B = OWL[k].zw, e = B - A; float n = owlDots(length(e));
     float mp = clamp(dot(q - A, e) / dot(e, e), 0., 1.); vec2 X = A + e * (floor(mp * n) + .5) / n;
     float id = float(k) * 31. + floor(mp * n);
     float tw = t > 1.05 ? step(.4, h11(id + floor(uTime * 22.) * .61 + s)) : 1.;
@@ -701,7 +702,7 @@ vec3 owlWillow(vec2 p, vec2 c, float t, float s, float R){
   float rc = reachAt(t * 1.6, R) * 1.25, drop = min(t * .16, .22) * (.6 + uFwTrail);
   vec2 d = p - c - gravAt(t) * .35; if(rc < .004 || abs(d.x) > rc * .58 + .05 || d.y > rc * .52 + .05 || d.y < -rc * .52 - drop - .05) return vec3(0);
   vec2 q = d / rc; q.x = -abs(q.x); float w = (.003 + R * .0055) / rc, head = 0., tail = 0., L = drop / rc;
-  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .7;
+  for(int k = 0; k < OWLN + uNU; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .7;
     float mp = clamp(dot(q - A, e) / dot(e, e), 0., 1.); vec2 X = A + e * (floor(mp * n) + .5) / n; float id = float(k) * 31. + floor(mp * n);
     float tw = t > .9 ? .35 + .65 * step(.45, h11(id + floor(uTime * 20.) * .53 + s)) : 1.;
     head += exp(-length(q - X) / w) * tw;
@@ -732,7 +733,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft, el = -L
     if(L < 10.5){ float rr = length((p - cdC()) * vec2(.35, 1.));                // a ring goes out on every tick
       c += tint(gold(.9), .9) * exp(-abs(rr - ts * 1.1) / .012) * (1. - ts) * (1. - ts) * l10; }
     c += tint(gold(.8), h11(floor(p.x * 46.))) * glitter(p, .02 + uDensity * .08 + l60 * .12 + l10 * .25) * (.6 + l10);
-    if(L < .8) for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;   // the salvo's rockets are already on their way up
+    if(L < .8) for(int i = 0; i < 10 + uNU; i++){ float fi = float(i); if(fi >= lanes) break;   // the salvo's rockets are already on their way up
       c += rocket(p, vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)), -L - fi * .14, -1. - fi); }
   } else {
     c += vec3(1., .95, .85) * exp(-el * 4.) * 1.4;                       // midnight: white flash
@@ -742,7 +743,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft, el = -L
   // every firework goes through ONE loop, so the shader holds the firework code only once (a shader with it copied in
   // six places took the browser ages to build). Jobs 0–19: fingers (each with the shell before it still fading),
   // jobs 20–39: after midnight the salvo across the width, then the lanes that keep firing (again with the last one fading)
-  for(int j = 0; j < 40; j++){
+  for(int j = 0; j < 40 + uNU; j++){
     int which = j - (j / 2) * 2; vec2 cc; float tt, sd, R, am = 1.;
     if(j < 20){ int i = j / 2; if(uCdTouch < .5 || i >= uTN) continue;
       am = uT[i].z; float ag = uT[i].w; if(am <= .01 || (which == 1 && ag <= 1.6)) continue;
