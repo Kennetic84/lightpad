@@ -591,7 +591,7 @@ vec3 fx(vec2 uv){
   { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0 },
     knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Shine', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
 uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade, uCdLines;
-uniform float uOwlStyle;
+uniform float uOwlStyle, uCdTouch;   // uCdTouch 0 = fingers do nothing on this layer
 uniform float uFwTrail;   // the Trails fader, used here for the fireworks only (the text never smears)
 vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
 // Heat: middle and down = pure gold, up = the palette's colours take over
@@ -716,7 +716,7 @@ vec3 burst(vec2 p, vec2 c, float t, float s, float R){
   return uSpeed > .02 && h11(s * 17.3 + 3.1) < (uSpeed - .02) / .97 ? owlFw(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }   // all the way down = no owls at all
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
   // fingers: a firework where you touch, again every 1.6 s while you hold
-  for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
+  if(uCdTouch > .5) for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
     c += burst(p, tp(i), mod(ag, 1.6), float(i) * 13. + floor(ag / 1.6), .3 + uSize * .2) * am;
     if(ag > 1.6) c += burst(p, tp(i), mod(ag, 1.6) + 1.6, float(i) * 13. + floor(ag / 1.6) - 1., .3 + uSize * .2) * am; }   // the one before is still fading out
   float lanes = 3. + floor(uDensity * 7.);

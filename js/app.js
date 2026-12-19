@@ -372,7 +372,9 @@ function cdInfo(){
 const cdLines = () => Math.min(3, Math.max(1, ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).cdLines || 1));
 function setCdLines(n){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.cdLines = n; }); save(); renderCdLines(); renderLayers(); }
 function renderCdLines(){ const n = cdLines(); document.querySelectorAll('[data-cdl]').forEach(b => b.classList.toggle('on', +b.dataset.cdl === n));
-  const st = ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).owlStyle || 0; document.querySelectorAll('[data-owl]').forEach(b => b.classList.toggle('on', +b.dataset.owl === st)); }
+  const st = ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).owlStyle || 0; document.querySelectorAll('[data-owl]').forEach(b => b.classList.toggle('on', +b.dataset.owl === st));
+  const tc = ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).cdTouch !== false; document.querySelectorAll('[data-cdt]').forEach(b => b.classList.toggle('on', (b.dataset.cdt === '1') === tc)); }
+function setCdTouch(on){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.cdTouch = on; }); save(); renderCdLines(); renderLayers(); }
 function setOwlStyle(n){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.owlStyle = n; }); save(); renderCdLines(); renderLayers(); }
 function cdTick(){ const c = cdInfo(); E.setCountdown(c.str, TEXT_FONT); cdLast = { left: c.left, fade: c.fade }; return cdLast; }
 cdTick(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { E.cdStr = null; cdTick(); });
@@ -396,6 +398,7 @@ $('#cdQuick').addEventListener('click', e => { const b = e.target.closest('[data
 $('#cdReal').addEventListener('click', () => { setCdOffset(0); cdStatus(); toast('Countdown on the real clock'); });
 $('#cdClose').addEventListener('click', closeCdSheet);
 $('#cdLines').addEventListener('click', e => { const b = e.target.closest('[data-cdl]'); if(b) setCdLines(+b.dataset.cdl); });
+$('#cdTouch').addEventListener('click', e => { const b = e.target.closest('[data-cdt]'); if(b) setCdTouch(b.dataset.cdt === '1'); });
 $('#owlStyle').addEventListener('click', e => { const b = e.target.closest('[data-owl]'); if(b) setOwlStyle(+b.dataset.owl); });
 $('#cdSheet').addEventListener('click', e => { if(e.target.id === 'cdSheet') closeCdSheet(); });
 
