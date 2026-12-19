@@ -41,14 +41,15 @@ th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left}
 thead th{color:var(--mute);font-weight:600}
 .note{color:var(--mute);font-size:14px}
+a{color:var(--side)}
 </style>
 </head>
 <body>
 
 <div class="band">
   <h1>LED-væg pixelkort</h1>
-  <p class="lead">Set forfra. Hvert felt er et kabinet på 1,2 × 1,2 m = 72 × 72 px, tre i højden. I siderne er der et mellemrum på en søjles bredde mellem søjlerne. Bagvæggen er 6 søjler tæt sammen. Klik på et kabinet for at se dets pixeltal.</p>
-  <div class="seg" id="mode"><button data-n="4" class="on">Lørdag: 4 i hver side</button><button data-n="5">Senere: 5 i hver side</button></div>
+  <p class="lead">Set forfra. Hvert felt er et kabinet på 1,2 × 1,2 m = 72 × 72 px, tre i højden. 4 søjler i hver side med et mellemrum på en søjles bredde (72 px). Midten er 5 søjler tæt sammen, med en halv søjle (36 px) imellem søjle 4 og 5 og imellem søjle 9 og 10. Så er væggen symmetrisk. Klik på et kabinet for at se dets pixeltal.</p>
+  <p class="sub"><a href="lightpad-vaeg-skabelon-1440x216.png" download>Hent Resolume-skabelon 1440 × 216</a> · <a href="lightpad-vaeg-moduler-1440x216.png" download>med modulgitter</a> · <a href="lightpad-vaeg-skabelon-2880x432.png" download>2880 × 432</a> · <a href="lightpad-vaeg-moduler-2880x432.png" download>2880 × 432 med gitter</a></p>
   <div class="stage"><svg id="map"></svg></div>
   <div class="info" id="info"></div>
 </div>
@@ -63,18 +64,20 @@ thead th{color:var(--mute);font-weight:600}
   <h2>Slices i Resolume</h2>
   <p class="sub">Komposition = hvor Resolume tager billedet fra. Output = hvor det lægges i det, der går til NovaStar.</p>
   <div class="scroll"><table><thead><tr><th>Slice</th><th>Komp. X</th><th>Y</th><th>W</th><th>H</th><th>Output X</th><th>Y</th><th>W</th><th>H</th></tr></thead><tbody id="tb"></tbody></table></div>
-  <p class="note">Mellemrummet er tegnet som én søjlebredde (72 px), fordi det svarer til 1,2 m. Står søjlerne med 1,5 m afstand, svarer det til 90 px. Så skal kompositionen være bredere, men princippet er det samme.</p>
+  <p class="note">Mellemrummet i siderne er tegnet som én søjlebredde (72 px = 1,2 m), og ved midten som en halv (36 px = 0,6 m). Står søjlerne med en anden afstand, skal kompositionen ændres, men princippet er det samme.</p>
 </div>
 
 <script>
 {
-const C=72,R=3;let N=4,sel=null;
+const C=72,R=3,HALF=36;let sel=null;
 const $=id=>document.getElementById(id);
 function layout(){
-  const cols=[];let x=0;
-  for(let i=0;i<N;i++){cols.push({x,kind:'side',name:'V'+(i+1)});x+=C;if(i<N-1)x+=C}
-  for(let i=0;i<6;i++){cols.push({x,kind:'back',name:'B'+(i+1)});x+=C}
-  for(let i=0;i<N;i++){if(i>0)x+=C;cols.push({x,kind:'side',name:'H'+(i+1)});x+=C}
+  const cols=[];let x=0,n=1;
+  for(let i=0;i<4;i++){cols.push({x,kind:'side',name:''+n++});x+=C;if(i<3)x+=C}
+  x+=HALF;
+  for(let i=0;i<5;i++){cols.push({x,kind:'back',name:''+n++});x+=C}
+  x+=HALF;
+  for(let i=0;i<4;i++){if(i>0)x+=C;cols.push({x,kind:'side',name:''+n++});x+=C}
   return {cols,W:x,H:R*C};
 }
 function render(){
@@ -82,17 +85,15 @@ function render(){
   const gx=L.W+2*pad,gy=L.H+pad+40;
   s.setAttribute('viewBox',`0 0 ${gx} ${gy}`);
   h+=`<text x="${pad}" y="18" class="lbl">Komposition ${L.W} × ${L.H} px</text>`;
-  const sideW=(2*N-1)*C;
-  h+=`<text x="${pad+sideW/2}" y="${pad+L.H+26}" text-anchor="middle" class="lbl">Venstre side · ${sideW} px</text>`;
-  h+=`<text x="${pad+sideW+216}" y="${pad+L.H+26}" text-anchor="middle" class="lbl">Bagvæg · 432 px</text>`;
-  h+=`<text x="${pad+sideW+432+sideW/2}" y="${pad+L.H+26}" text-anchor="middle" class="lbl">Højre side · ${sideW} px</text>`;
+  h+=`<text x="${pad+252}" y="${pad+L.H+26}" text-anchor="middle" class="lbl">Venstre · søjle 1–4 · 504 px</text>`;
+  h+=`<text x="${pad+720}" y="${pad+L.H+26}" text-anchor="middle" class="lbl">½ + midte 5–9 (360 px) + ½</text>`;
+  h+=`<text x="${pad+1188}" y="${pad+L.H+26}" text-anchor="middle" class="lbl">Højre · søjle 10–13 · 504 px</text>`;
   L.cols.forEach(c=>{for(let r=0;r<R;r++){
     const x=pad+c.x,y=pad+r*C,on=sel&&sel.x===c.x&&sel.r===r;
     const fill=on?'var(--sel)':(c.kind==='back'?'#1d4a35':'var(--cab)');
-    h+=`<g class="cab" data-x="${c.x}" data-r="${r}" data-n="${c.name}"><rect x="${x+1}" y="${y+1}" width="${C-2}" height="${C-2}" rx="3" fill="${fill}" stroke="${c.kind==='back'?'var(--back)':'var(--side)'}"/>`;
-    h+=`<text x="${x+C/2}" y="${y+C/2-2}" text-anchor="middle" class="big" style="${on?'fill:#0b0f0d':''}">${c.name}</text><text x="${x+C/2}" y="${y+C/2+13}" text-anchor="middle" style="${on?'fill:#0b0f0d':''}">${c.x},${r*C}</text></g>`}});
+    h+=`<g class="cab" data-x="${c.x}" data-r="${r}"><rect x="${x+1}" y="${y+1}" width="${C-2}" height="${C-2}" rx="3" fill="${fill}" stroke="${c.kind==='back'?'var(--back)':'var(--side)'}"/>`;
+    h+=`<text x="${x+C/2}" y="${y+C/2-2}" text-anchor="middle" class="big" style="${on?'fill:#0b0f0d':''}">${c.name}.${r+1}</text><text x="${x+C/2}" y="${y+C/2+13}" text-anchor="middle" style="${on?'fill:#0b0f0d':''}">${c.x},${r*C}</text></g>`}});
   s.innerHTML=h;
-  // output strip
   const o=$('out'),OW=L.cols.length*C;let oh='';
   o.setAttribute('viewBox',`0 0 ${OW+2*pad} ${L.H+pad+14}`);
   oh+=`<text x="${pad}" y="18" class="lbl">Output ${OW} × ${L.H} px · tæt sammen</text>`;
@@ -100,20 +101,16 @@ function render(){
     oh+=`<text x="${pad+i*C+C/2}" y="${pad+L.H/2+5}" text-anchor="middle" class="big">${c.name}</text>`});
   o.innerHTML=oh;
   $('outsub').textContent=`${L.cols.length} søjler × 72 = ${OW} × 216 px. Det er den størrelse, NovaStar skal sættes til (${L.cols.length*3} kabinetter).`;
-  // table: merge back wall as one slice
-  let rows='',ox=0;const back=L.cols.filter(c=>c.kind==='back');
-  L.cols.forEach(c=>{if(c.kind==='back'){if(c.name==='B1'){rows+=`<tr><td>Bagvæg (6 søjler)</td><td>${c.x}</td><td>0</td><td>432</td><td>216</td><td>${ox}</td><td>0</td><td>432</td><td>216</td></tr>`;ox+=432}}
+  let rows='',ox=0;
+  L.cols.forEach(c=>{if(c.kind==='back'){if(c.name==='5'){rows+=`<tr><td>Midte (søjle 5–9)</td><td>${c.x}</td><td>0</td><td>360</td><td>216</td><td>${ox}</td><td>0</td><td>360</td><td>216</td></tr>`;ox+=360}}
     else{rows+=`<tr><td>Søjle ${c.name}</td><td>${c.x}</td><td>0</td><td>72</td><td>216</td><td>${ox}</td><td>0</td><td>72</td><td>216</td></tr>`;ox+=72}});
   $('tb').innerHTML=rows;
-  // info
   const i=$('info');
   if(sel){const c=L.cols.find(c=>c.x===sel.x);
-    i.innerHTML=`<div><span>Kabinet</span><b>${c.name} · ${['øverst','midt','nederst'][sel.r]}</b></div><div><span>Komposition X / Y</span><b>${sel.x} / ${sel.r*C}</b></div><div><span>Output X / Y</span><b>${L.cols.indexOf(c)*C} / ${sel.r*C}</b></div><div><span>Størrelse</span><b>72 × 72</b></div>`}
-  else i.innerHTML=`<div><span>Komposition</span><b>${L.W} × 216</b></div><div><span>Output til NovaStar</span><b>${L.cols.length*C} × 216</b></div><div><span>Søjler</span><b>${2*N} + 6</b></div>`;
-  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',+b.dataset.n===N));
+    i.innerHTML=`<div><span>Kabinet</span><b>${c.name}.${sel.r+1} · ${['øverst','midt','nederst'][sel.r]}</b></div><div><span>Komposition X / Y</span><b>${sel.x} / ${sel.r*C}</b></div><div><span>Output X / Y</span><b>${L.cols.indexOf(c)*C} / ${sel.r*C}</b></div><div><span>Størrelse</span><b>72 × 72</b></div>`}
+  else i.innerHTML=`<div><span>Komposition</span><b>${L.W} × 216</b></div><div><span>Output til NovaStar</span><b>${L.cols.length*C} × 216</b></div><div><span>Søjler</span><b>4 + 5 + 4</b></div>`;
 }
 $('map').addEventListener('click',e=>{const g=e.target.closest('.cab');if(!g)return;const x=+g.dataset.x,r=+g.dataset.r;sel=(sel&&sel.x===x&&sel.r===r)?null:{x,r};render()});
-$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;N=+b.dataset.n;sel=null;render()});
 render();
 }
 </script>

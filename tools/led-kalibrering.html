@@ -78,11 +78,11 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
     <span>Små moduler pr. kabinet:</span>
     <div class="seg" id="orient"><button data-o="w" class="on">6 bred × 3 høj (12×24 px)</button><button data-o="h">3 bred × 6 høj (24×12 px)</button></div>
     <span>Opsætning:</span>
-    <label class="dim">Bredde <input id="inw" type="number" inputmode="numeric" min="1" max="40" value="16"></label>
+    <label class="dim">Bredde <input id="inw" type="number" inputmode="numeric" min="1" max="40" value="13"></label>
     <span aria-hidden="true">×</span>
     <label class="dim">Højde <input id="inh" type="number" inputmode="numeric" min="1" max="20" value="3"></label>
     <span class="mute">kabinetter</span>
-    <div class="seg" id="ncab"><button data-n="16" data-r="3">16 × 3</button><button data-n="20" data-r="3">20 × 3</button><button data-n="5" data-r="2">5 × 2</button></div>
+    <div class="seg" id="ncab"><button data-n="13" data-r="3">13 × 3 (væggen nu)</button><button data-n="16" data-r="3">16 × 3</button><button data-n="20" data-r="3">20 × 3</button><button data-n="5" data-r="2">5 × 2</button></div>
   </div>
 </div>
 
@@ -146,7 +146,7 @@ h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 10px}
 <script>
 {
 const C=72;
-let st={n:16,r:3,o:'w',cx:0,cy:1,sel:[],multi:false};
+let st={n:13,r:3,o:'w',cx:0,cy:1,sel:[],multi:false};
 try{const s=JSON.parse(localStorage.getItem('ledcal2')||'null');if(s)st={...st,...s}}catch(e){}
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v)||a));
