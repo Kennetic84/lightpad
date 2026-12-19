@@ -719,11 +719,7 @@ vec3 burst(vec2 p, vec2 c, float t, float s, float R){
   if(t < 0.) return rocket(p, c, t, s);
   if(t > 2.6) return vec3(0);
   return uSpeed > .02 && h11(s * 17.3 + 3.1) < (uSpeed - .02) / .97 ? owlFw(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }   // all the way down = no owls at all
-vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
-  // fingers: a firework where you touch, again every 1.6 s while you hold
-  if(uCdTouch > .5) for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;
-    c += burst(p, tp(i), mod(ag, 1.6), float(i) * 13. + floor(ag / 1.6), .3 + uSize * .2) * am;
-    if(ag > 1.6) c += burst(p, tp(i), mod(ag, 1.6) + 1.6, float(i) * 13. + floor(ag / 1.6) - 1., .3 + uSize * .2) * am; }   // the one before is still fading out
+vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft, el = -L;
   float lanes = 3. + floor(uDensity * 7.);
   if(L > 0.){
     float l10 = ss(10.5, 0., L), l60 = ss(60., 0., L);
@@ -737,21 +733,26 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
     c += tint(gold(.8), h11(floor(p.x * 46.))) * glitter(p, .02 + uDensity * .08 + l60 * .12 + l10 * .25) * (.6 + l10);
     if(L < .8) for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;   // the salvo's rockets are already on their way up
       c += rocket(p, vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)), -L - fi * .14, -1. - fi); }
-    return c; }
-  // midnight: white flash, a salvo across the whole width, then fireworks that keep going
-  float el = -L;
-  c += vec3(1., .95, .85) * exp(-el * 4.) * 1.4;
-  for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;
-    float P = 2.1 + h11(fi * 3.3) * 1.4, sal = el - fi * .14, tt, n; vec2 cc;
-    if(sal < 2.6){ tt = sal; n = -1. - fi; cc = vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)); }
-    else { float lt = el - 2. + h11(fi * 9.7) * P; n = floor(lt / P); tt = mod(lt, P) - .75;   /* rocket first */
-      cc = vec2((.06 + .88 * h11(n * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(n * 5.9 + fi * 2.3));
-      float m = n - 1.; vec2 cm = vec2((.06 + .88 * h11(m * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(m * 5.9 + fi * 2.3));   // the lane's last shell may still be fading – let it finish
-      c += burst(p, cm, tt + P, h11(m * 1.91 + fi * 7.3) + fi, .28 + .25 * h11(m * 2.7 + fi) + uSize * .2); }
-    c += burst(p, cc, tt, h11(n * 1.91 + fi * 7.3) + fi, .28 + .25 * h11(n * 2.7 + fi) + uSize * .2); }
-  vec2 t = cdText(p, 1. + .25 * exp(-el * 3.));
-  c += (goldFill(p, .25) * t.x + tint(gold(.55), .6) * t.y * .45) * uCdFade * ss(.15, .9, el);
-  c += tint(gold(.8), .5) * glitter(p, .1 + uDensity * .15) * .8;
+  } else {
+    c += vec3(1., .95, .85) * exp(-el * 4.) * 1.4;                       // midnight: white flash
+    vec2 t = cdText(p, 1. + .25 * exp(-el * 3.));
+    c += (goldFill(p, .25) * t.x + tint(gold(.55), .6) * t.y * .45) * uCdFade * ss(.15, .9, el);
+    c += tint(gold(.8), .5) * glitter(p, .1 + uDensity * .15) * .8; }
+  // every firework goes through ONE loop, so the shader holds the firework code only once (a shader with it copied in
+  // six places took the browser ages to build). Jobs 0–19: fingers (each with the shell before it still fading),
+  // jobs 20–39: after midnight the salvo across the width, then the lanes that keep firing (again with the last one fading)
+  for(int j = 0; j < 40; j++){
+    int which = j - (j / 2) * 2; vec2 cc; float tt, sd, R, am = 1.;
+    if(j < 20){ int i = j / 2; if(uCdTouch < .5 || i >= uTN) continue;
+      am = uT[i].z; float ag = uT[i].w; if(am <= .01 || (which == 1 && ag <= 1.6)) continue;
+      tt = mod(ag, 1.6) + float(which) * 1.6; cc = tp(i); sd = float(i) * 13. + floor(ag / 1.6) - float(which); R = .3 + uSize * .2; }
+    else { if(L > 0.) break; float fi = float((j - 20) / 2); if(fi >= lanes) break;
+      float P = 2.1 + h11(fi * 3.3) * 1.4, sal = el - fi * .14, n;
+      if(sal < 2.6){ if(which == 1) continue; tt = sal; n = -1. - fi; cc = vec2((fi + .5) / lanes * A, .5 + .25 * h11(fi * 5.1)); }
+      else { float lt = el - 2. + h11(fi * 9.7) * P; n = floor(lt / P) - float(which); tt = mod(lt, P) - .75 + float(which) * P;   /* rocket first */
+        cc = vec2((.06 + .88 * h11(n * 3.1 + fi * 1.7)) * A, .42 + .4 * h11(n * 5.9 + fi * 2.3)); }
+      sd = h11(n * 1.91 + fi * 7.3) + fi; R = .28 + .25 * h11(n * 2.7 + fi) + uSize * .2; }
+    c += burst(p, cc, tt, sd, R) * am; }
   return c; }` },
 // ───────────── TECHNO (self-running, and fingers add to it) ─────────────
   { id: 't_tunnel', name: 'Tunnel', cat: 'techno', selfrun: true, knobs: { size: 'Thickness', flow: 'Turn', density: 'Depth' }, src: TK + `

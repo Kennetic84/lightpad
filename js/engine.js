@@ -139,6 +139,11 @@ export class Engine {
     return prog;
   }
 
+  // an effect that isn't built yet: build it in the background (where the GPU driver allows) and skip it until it's ready
+  compileSoon(id){
+    const gl = this.gl; if(!gl.getExtension('KHR_parallel_shader_compile')) return this.effectProgram(id);
+    this._soon = this._soon || new Set(); if(!this._soon.has(id)){ this._soon.add(id); this.warmup([id]); }
+    return null; }
   // Compile effects in the background. Uses KHR_parallel_shader_compile when available so the
   // UI never freezes (shader compiles on Windows/ANGLE can take 100 ms+ each).
   warmup(ids, onProgress){
@@ -330,7 +335,7 @@ export class Engine {
         sim.drawTo(dest, opacity, ls);
         continue;
       }
-      const P = this.effectProgram(L.fx); if(!P) continue;
+      const P = this.programs.has(L.fx) ? this.programs.get(L.fx) : this.compileSoon(L.fx); if(!P) continue;   // never build a shader in the middle of a frame – that's what froze the browser
       // this layer's own Trails (♪ can drive it too)
       let trL = L.f && L.f.trails != null ? L.f.trails : s.faders.trails;
       if(ak.includes('trails') && s.audioEnv != null) trL *= 1 - s.audioDepth + s.audioDepth * s.audioEnv;

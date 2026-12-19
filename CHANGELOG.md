@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.10 – 19. dec. 2026
+- Rettet: browseren kunne fryse når New Year blev startet. Al fyrværkeri-kode køres nu gennem én løkke (før stod den kopieret seks steder i shaderen, som Windows-grafikdriveren var meget længe om at bygge)
+- En effekt der ikke er bygget færdig endnu, bygges nu i baggrunden i stedet for midt i et billede – den dukker op et øjeblik efter i stedet for at fryse alt
+
 ## 1.8.9 – 19. dec. 2026
 - New Year: *Firework trails* har meget større rækkevidde – i top bliver striberne lange, kraftige og bredere, hænger længere i luften og bøjer ned som pilegrene. Raketternes hale er også længere
 - Striberne bliver ikke længere klippet over hvor tyngdekraften bøjer dem
