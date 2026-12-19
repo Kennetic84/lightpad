@@ -613,12 +613,12 @@ float glitter(vec2 p, float amt){ vec2 g = p * 46.; vec2 id = floor(g); float h 
 // ── fireworks ──
 float reachAt(float t, float R){ return R * (1. - exp(-3.2 * max(t, 0.))); }   // fast out, then slowing down
 vec2 gravAt(float t){ return vec2(0., -.09 * t * t); }                        // gravity pulls the whole shell down
-float trailT(){ return .06 + uFwTrail * .85; }                                 // how many seconds of path each spark drags behind it
+float trailT(){ return .06 + uFwTrail * .7 + uFwTrail * uFwTrail * 1.9; }   // top of the fader = very long streaks (≈2.7 s of path)                                 // how many seconds of path each spark drags behind it
 float spark(vec2 p, float k){ return .55 + .45 * step(.4, h21(floor(p * 260.) + floor(uTime * 26.) + k)); }   // trails crackle a little
 // the rocket going up – it arrives at c when t = 0
 vec3 rocket(vec2 p, vec2 c, float t, float s){
   if(t < -.75 || t >= 0. || p.y > c.y + .08) return vec3(0);
-  float sway = (h11(c.x * 7.7) - .5) * .14, tr = (.1 + uFwTrail * .35) / .75;
+  float sway = (h11(c.x * 7.7) - .5) * .14, tr = (.1 + uFwTrail * .6) / .75;
   vec2 P0; float o = 0.;
   for(int i = 0; i <= 4; i++){ float u = (t + .75) / .75 - tr * float(i) / 4.; if(u < 0.) break;
     float e = 1. - (1. - u) * (1. - u); vec2 P = vec2(c.x + (1. - u) * sway, mix(-.08, c.y, e));
@@ -630,20 +630,25 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
   vec2 d = p - c; float tau = trailT();
   if(length(d - gravAt(t) * .5) > R * 1.3 + .12 + .05 * t * t) return vec3(0);
   float N = 26. + floor(h11(s * 7.1) * 14.);
-  vec2 dc = d - gravAt(t); float k0 = floor(atan(dc.y, dc.x) / TAU * N + .5);
+  // which spokes can reach this pixel: gravity bends the streaks, so look from the burst point, from where the sparks are now, and halfway
+  float ka = floor(atan(d.y, d.x) / TAU * N + .5); vec2 g = gravAt(t);
+  float kb = floor(atan(d.y - g.y, d.x) / TAU * N + .5), kc = floor(atan(d.y - g.y * .5, d.x) / TAU * N + .5);
+  kb -= N * floor((kb - ka) / N + .5); kc -= N * floor((kc - ka) / N + .5);
+  float klo = min(ka, min(kb, kc)) - 1., khi = min(max(ka, max(kb, kc)) + 1., klo + 3. + 5. * uFwTrail);   // fewer to check when the streaks are short
   float w = .0035 + R * .008, life = 1. - t / 2.6; life *= life;
   vec3 col = tint(gold(.55 + .45 * h11(s * 3.7)), h11(s * 5.3));
-  float o = 0., sp = spark(p, s);
-  for(int j = -1; j <= 1; j++){ float k = k0 + float(j); float hk = h11(k * 1.37 + s * 11.);
+  float o = 0., tro = 0., sp = spark(p, s);
+  for(int j = 0; j < 9; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, N); float hk = h11(k * 1.37 + s * 11.);
     float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang)); float m = .7 + .45 * hk;
     float tw = t > 1.1 ? step(.35, h11(k + floor(uTime * 24.) * .73 + s)) : 1.;   // crackles as it dies
     vec2 P0 = dir * reachAt(t, R) * m + gravAt(t);
     o += exp(-length(d - P0) / w) * 2. * tw;
-    for(int i = 1; i <= 3; i++){ float tk = max(t - tau * float(i) / 3., 0.);
+    for(int i = 1; i <= 5; i++){ float tk = max(t - tau * float(i) / 5., 0.);
       vec2 P = dir * reachAt(tk, R) * m + gravAt(tk);
-      o += exp(-sdSeg(d, P0, P) / (w * .7)) * (1.15 - float(i) * .3) * 1.1 * tw * sp; P0 = P; } }
+      tro += exp(-sdSeg(d, P0, P) / (w * (.7 + uFwTrail * .5))) * (1.1 - float(i) * .17 * (1. - .65 * uFwTrail)) * mix(1., ss(.0, .3, tk), ss(.5, 1., t)) * tw * sp; P0 = P; if(tk <= 0.) break; } }   // once it has hung a while, the part of the streak nearest the burst has burnt out
   vec3 hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));        // white-hot first, then its colour
-  return hot * o * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+  float tg = 1.15 + uFwTrail * uFwTrail * 1.8;                                  // top of the Trails fader: bright, wide streaks that hang in the air longer
+  return hot * (o * life + tro * tg * pow(max(life, 0.), 1. - .6 * uFwTrail)) + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
 // ── the Odeology owl as fireworks ──
 float cr2(vec2 a, vec2 b){ return a.x * b.y - a.y * b.x; }
 float owlDots(float len){ return max(2., floor(len * 46.)); }      // sparks per owl line

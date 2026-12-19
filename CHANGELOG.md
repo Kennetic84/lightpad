@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.9 – 19. dec. 2026
+- New Year: *Firework trails* har meget større rækkevidde – i top bliver striberne lange, kraftige og bredere, hænger længere i luften og bøjer ned som pilegrene. Raketternes hale er også længere
+- Striberne bliver ikke længere klippet over hvor tyngdekraften bøjer dem
+
 ## 1.8.8 – 19. dec. 2026
 - New Year: ny indstilling *Fingers on this layer* – vælg *Ignore touch*, så laget ikke skyder fyrværkeri hvor du rører (fx mens du spiller en anden effekt oveni under nedtællingen). Gemmes på laget
 
