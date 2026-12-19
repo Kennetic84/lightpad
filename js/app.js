@@ -437,7 +437,21 @@ function renderCdLines(){ const n = cdLines(); document.querySelectorAll('[data-
 function setCdX(v){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.cdX = v; }); save(); }
 function setCdTouch(on){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.cdTouch = on; }); save(); renderCdLines(); renderLayers(); }
 function setOwlStyle(n){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.owlStyle = n; }); save(); renderCdLines(); renderLayers(); }
-function cdTick(){ const c = cdInfo(); E.setCountdown(c.str, TEXT_FONT); cdLast = { left: c.left, fade: c.fade }; try { cueTickLeft(c.left); } catch(_){} return cdLast; }
+// YouTube sound only plays while the clip is actually used: on a layer that is on (live, in Prep or still fading out).
+// Pick another look and it fades away within half a second; bring the clip back and the sound comes back in step.
+// The midnight cue in "Sound only" mode is the exception – it plays on its own.
+let _mfx = null, _mfxN = -1;
+function mediaFx(){ const all = allEffects(); if(all.length !== _mfxN){ _mfxN = all.length; _mfx = new Set(all.filter(e => /uMedia/.test(e.src || '')).map(e => e.id)); } return _mfx; }
+const usesMedia = ls => (ls || []).some(l => l && l.fx && mediaFx().has(l.fx) && l.on !== false && (l.opacity ?? 1) > .01);
+let ytLastT = performance.now();
+function ytGuard(){ const now = performance.now(), dt = Math.min(.2, (now - ytLastT) / 1000); ytLastT = now;
+  const a = ytAud, v = ytVid; if(!a) return;
+  const soloCue = cueEl && a === cueEl.a && cue.mode === 'audio';
+  const want = soloCue || usesMedia(S.layers) || (prep && usesMedia(prep.layers)) || (xT < 1 && usesMedia(ghosts)) ? 1 : 0;
+  a.volume = Math.max(0, Math.min(1, a.volume + (want ? 1 : -1) * dt * 2.5));
+  if(!want && a.volume <= 0 && !a.paused) a.pause();
+  if(want && a.paused && v && !v.paused){ a.currentTime = v.currentTime; a.play().catch(() => {}); } }
+function cdTick(){ ytGuard(); const c = cdInfo(); E.setCountdown(c.str, TEXT_FONT); cdLast = { left: c.left, fade: c.fade }; try { cueTickLeft(c.left); } catch(_){} return cdLast; }
 cdTick(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { E.cdStr = null; cdTick(); });
 function setCdOffset(ms){ cdOffset = ms; renderLayers(); }
 let cdTimer = null;
@@ -1360,4 +1374,4 @@ document.addEventListener('pointerdown', askWake, { once: true }); document.addE
 try { if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(_){}
 
 // for testing / automation
-window.lightpad = { get outLevel(){ return outLevel; }, S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid, startRehearsal, setCdOffset, setResolution };
+window.lightpad = { get outLevel(){ return outLevel; }, get ytAud(){ return ytAud; }, S, E, touches, tempo, bridge, midi, showPage, setPalette, recallScene, renderLayers, renderFxGrid, startRehearsal, setCdOffset, setResolution };
