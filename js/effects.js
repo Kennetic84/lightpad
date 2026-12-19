@@ -648,10 +648,11 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
 float cr2(vec2 a, vec2 b){ return a.x * b.y - a.y * b.x; }
 float owlDots(float len){ return max(2., floor(len * 46.)); }      // sparks per owl line
 // BURST → OWL – it goes off as a round shell, and the same sparks fly on until they stand as the owl
-float owlR(vec2 Y, float t){ return mix(.46 * (1. - exp(-3.6 * max(t, 0.))), length(Y), ss(.28, .95, t)); }   // round first, then each spark's own owl distance
+float owlR(vec2 Y, float t){ float r = length(Y); return r * (1. - exp(-1.25 * max(t, 0.) / max(r, .02))); }   // every spark leaves at the same speed (a round burst) and brakes until it stops on its own spot in the owl – never moves backwards
 vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
+  vec3 burst0 = shell(p, c, t, s, R * .8) * (1. - ss(.15, .55, t));   // the bursting charge: a quick round flash of sparks that burn out while the owl forms
   float rc = R * 1.25; vec2 d = p - c - gravAt(t) * .5;
-  if(abs(d.x) > rc * .62 + .06 || abs(d.y) > rc * .58 + .06) return vec3(0);
+  if(abs(d.x) > rc * .62 + .06 || abs(d.y) > rc * .58 + .06) return burst0;
   vec2 q = d / rc; q.x = -abs(q.x); float lq = length(q); vec2 u = q / max(lq, 1e-5);
   float tau = trailT() * .7, w = (.0032 + R * .006) / rc, head = 0., tr = 0., line = 0., set = ss(.8, 1.05, t);
   for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42;
@@ -667,7 +668,7 @@ vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
     line += exp(-sdSeg(q, A, OWL[k].zw) / (w * 1.4)) * set; }
   float life = 1. - ss(1.7, 2.6, t);
   vec3 col = tint(gold(.65 + .35 * h11(s * 3.7)), h11(s * 5.3)), hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));
-  return hot * (head * 1.8 + tr * .45 * spark(p, s) + line * .22) * life + vec3(1., .95, .85) * exp(-abs(t - .95) * 10.) * head * .5
+  return burst0 + hot * (head * 1.8 + tr * .45 * spark(p, s) + line * .22) * life + vec3(1., .95, .85) * exp(-abs(t - .95) * 10.) * head * .5
        + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
 // PEONY OWL – a real shell whose sparks fly out and land exactly on the owl's lines, each with its own streak
 vec3 owlPeony(vec2 p, vec2 c, float t, float s, float R){

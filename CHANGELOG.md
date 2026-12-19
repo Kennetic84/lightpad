@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.4 – 19. dec. 2026
+- Burst → owl: som rigtigt logo-fyrværkeri – alle gnister skydes ud med samme fart og bremser op, til de står på deres plads i uglen. Ingen gnister bevæger sig baglæns længere. En kort rund sprængladning brænder ud mens uglen dannes
+
 ## 1.8.3 – 19. dec. 2026
 - New Year: uglen er nu rigtigt fyrværkeri af gnister. Vælg stil når du trykker på effekten igen:
   - **Burst → owl**: springer ud som en rund bombe, og de samme gnister flyver videre ud og danner uglen
