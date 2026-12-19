@@ -658,14 +658,15 @@ vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
   for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42;
     float tw = t > 1.15 ? .4 + .6 * step(.4, h11(float(k) * 31. + floor(uTime * 20.) * .47 + s)) : 1.;
     float den = cr2(u, e);
-    if(abs(den) > .02 * length(e)){ float mu = cr2(A, u) / den;                    // the spark that flies along this pixel's ray
+    if(abs(den) > .4 * length(e)){ float mu = cr2(A, u) / den;                    // the spark that flies along this pixel's ray
       if(mu >= 0. && mu <= 1. && cr2(A, e) / den > 0.){ vec2 Y = A + e * (floor(mu * n) + .5) / n, uy = normalize(Y);
         float id = float(k) * 31. + floor(mu * n), tw2 = t > 1.15 ? .4 + .6 * step(.4, h11(id + floor(uTime * 20.) * .47 + s)) : 1.;
         vec2 P0 = uy * owlR(Y, t), P1 = uy * owlR(Y, t - tau);
-        head += exp(-length(q - P0) / w) * tw2; tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set * .85) * tw2; } }
+        head += exp(-length(q - P0) / w) * tw2;
+        tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set) * ss(.15, .5, abs(den) / length(e)) * tw2; } }   // streaks only while flying, and not on lines that point at the centre (they'd join up)
     else for(int j = 0; j < 12; j++){ if(float(j) >= n) break;                       // lines pointing at the centre: their sparks fly the same way, one by one
-      vec2 Y = A + e * (float(j) + .5) / n, uy = normalize(Y); vec2 P0 = uy * owlR(Y, t), P1 = uy * owlR(Y, t - tau);
-      head += exp(-length(q - P0) / w) * tw; tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set * .85) * tw; } }
+      vec2 Y = A + e * (float(j) + .5) / n, uy = normalize(Y); vec2 P0 = uy * owlR(Y, t);
+      head += exp(-length(q - P0) / w) * tw; } }   // no streaks here – along these lines they would join up into one solid line
   float life = 1. - ss(1.7, 2.6, t);
   vec3 col = tint(gold(.65 + .35 * h11(s * 3.7)), h11(s * 5.3)), hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));
   return burst0 + hot * (head * 1.8 + tr * .45 * spark(p, s)) * life + vec3(1., .95, .85) * exp(-abs(t - .95) * 10.) * head * .5

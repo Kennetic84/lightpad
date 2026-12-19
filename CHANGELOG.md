@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.6 – 19. dec. 2026
+- Burst → owl: de tynde streger mellem vingespidserne er væk – uglen består nu kun af gnister, og striberne bag dem slukker når de lander
+
 ## 1.8.5 – 19. dec. 2026
 - Burst → owl: ingen streger lægges oven på billedet mens uglen dannes – også linjerne der peger ind mod midten bygges nu kun af gnister der flyver ud
 
