@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.5 – 19. dec. 2026
+- Burst → owl: ingen streger lægges oven på billedet mens uglen dannes – også linjerne der peger ind mod midten bygges nu kun af gnister der flyver ud
+
 ## 1.8.4 – 19. dec. 2026
 - Burst → owl: som rigtigt logo-fyrværkeri – alle gnister skydes ud med samme fart og bremser op, til de står på deres plads i uglen. Ingen gnister bevæger sig baglæns længere. En kort rund sprængladning brænder ud mens uglen dannes
 
