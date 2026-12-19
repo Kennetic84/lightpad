@@ -588,24 +588,25 @@ vec3 fx(vec2 uv){
   { id: 'starripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Star ripple', cat: 'beat', src: SHAPE_RIPPLE(`return starR(p);`) },
   { id: 'mixripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Shape mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
 // ───────────── EVENT: New Year countdown (clock comes from the app: uCdLeft = seconds to midnight, negative after) ─────────────
-  { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0 },
-    knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Shine', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
+  { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0, flow: .5 },
+    knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Text ← →', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
 uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade, uCdLines;
-uniform float uOwlStyle, uCdTouch;   // uCdTouch 0 = fingers do nothing on this layer
+uniform float uOwlStyle, uCdTouch, uCdY;   // uCdY = text height on the wall (New Year sheet)   // uCdTouch 0 = fingers do nothing on this layer
 uniform float uFwTrail;   // the Trails fader, used here for the fireworks only (the text never smears)
 vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
 // Heat: middle and down = pure gold, up = the palette's colours take over
 vec3 tint(vec3 g, float k){ return mix(g, pal(k) * (.55 + .6 * dot(g, vec3(.333))), clamp((uHeat - .5) * 2., 0., 1.)); }
 float textH(){ return min(min((.3 + uSize * .62) * (1. + .62 * (uCdLines - 1.)), .98), A * .94 / max(uCdAspect, .1)); }   // never wider or taller than the frame; stacked lines get a taller block
 // the clock text: x = sharp letters, y = soft glow (baked into the texture's green channel)
-vec2 cdText(vec2 p, float scale){ float h = textH() * scale;
-  vec2 q = vec2((p.x - A * .5) / (h * uCdAspect) + .5, (p.y - .5) / h + .5);
+vec2 cdC(){ return vec2(A * (.5 + (uFlow - .5) * .9), .5 + (uCdY - .5) * .9); }   // where the text sits: Flow fader = left/right, the sheet's slider = up/down
+vec2 cdText(vec2 p, float scale){ float h = textH() * scale; vec2 cc = cdC();
+  vec2 q = vec2((p.x - cc.x) / (h * uCdAspect) + .5, (p.y - cc.y) / h + .5);
   if(q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return vec2(0);
   return texture(uCdTex, q).rg; }
-// gold fill: dark at the bottom, light at the top, with a highlight sweeping across (Shine)
-vec3 goldFill(vec2 p, float speed){ float ny = clamp((p.y - .5) / textH() + .5, 0., 1.); ny = fract(min(ny, .999) * uCdLines);   // dark → light on every line
-  float sweep = (p.x - A * .5) * .22 + p.y * .6 - (fract(uTime * speed) * 4. - 2.);
-  return tint(gold(.3 + .7 * ny), .85) + vec3(1., .95, .85) * exp(-sweep * sweep * 30.) * (.15 + uFlow * 1.1); }
+// gold fill: dark at the bottom, light at the top, with a soft highlight sweeping across
+vec3 goldFill(vec2 p, float speed){ vec2 cc = cdC(); float ny = clamp((p.y - cc.y) / textH() + .5, 0., 1.); ny = fract(min(ny, .999) * uCdLines);   // dark → light on every line
+  float sweep = (p.x - cc.x) * .22 + (p.y - cc.y + .5) * .6 - (fract(uTime * speed) * 4. - 2.);
+  return tint(gold(.3 + .7 * ny), .85) + vec3(1., .95, .85) * exp(-sweep * sweep * 30.) * .55; }
 // twinkling gold dust
 float glitter(vec2 p, float amt){ vec2 g = p * 46.; vec2 id = floor(g); float h = h21(id); if(h > amt) return 0.;
   vec2 o = h22(id) - .5; float d = length(fract(g) - .5 - o * .6);
@@ -728,7 +729,7 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft, el = -L
     vec2 t = cdText(p, 1. + punch);
     vec3 fill = mix(goldFill(p, .18), vec3(1., .97, .92), l10 * l10 * .55 + punch * .7);   // white-hot at the very end
     c += fill * t.x + tint(gold(.55), .6) * t.y * (.3 + .5 * l10 + punch) * uCdFade;
-    if(L < 10.5){ float rr = length((p - vec2(A * .5, .5)) * vec2(.35, 1.));                // a ring goes out on every tick
+    if(L < 10.5){ float rr = length((p - cdC()) * vec2(.35, 1.));                // a ring goes out on every tick
       c += tint(gold(.9), .9) * exp(-abs(rr - ts * 1.1) / .012) * (1. - ts) * (1. - ts) * l10; }
     c += tint(gold(.8), h11(floor(p.x * 46.))) * glitter(p, .02 + uDensity * .08 + l60 * .12 + l10 * .25) * (.6 + l10);
     if(L < .8) for(int i = 0; i < 10; i++){ float fi = float(i); if(fi >= lanes) break;   // the salvo's rockets are already on their way up

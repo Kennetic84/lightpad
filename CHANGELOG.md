@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.11 – 19. dec. 2026
+- New Year: Shine er fjernet (glansen kører nu fast og blødt). Flow-faderen hedder nu **Text ← →** og flytter teksten til venstre/højre
+- New Year: ny skyder *Text up ↕ down* i effektens ark flytter teksten op/ned. Ringene ved nedtællingen følger teksten
+
 ## 1.8.10 – 19. dec. 2026
 - Rettet: browseren kunne fryse når New Year blev startet. Al fyrværkeri-kode køres nu gennem én løkke (før stod den kopieret seks steder i shaderen, som Windows-grafikdriveren var meget længe om at bygge)
 - En effekt der ikke er bygget færdig endnu, bygges nu i baggrunden i stedet for midt i et billede – den dukker op et øjeblik efter i stedet for at fryse alt
