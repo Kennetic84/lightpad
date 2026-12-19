@@ -591,6 +591,7 @@ vec3 fx(vec2 uv){
   { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0 },
     knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Shine', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
 uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade, uCdLines;
+uniform float uOwlStyle;
 uniform float uFwTrail;   // the Trails fader, used here for the fireworks only (the text never smears)
 vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
 // Heat: middle and down = pure gold, up = the palette's colours take over
@@ -643,24 +644,71 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
       o += exp(-sdSeg(d, P0, P) / (w * .7)) * (1.15 - float(i) * .3) * 1.1 * tw * sp; P0 = P; } }
   vec3 hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));        // white-hot first, then its colour
   return hot * o * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
-// the Odeology owl as a firework: the outline flies out of the centre as a ring of sparks, streaks behind it
-vec3 owlShell(vec2 p, vec2 c, float t, float s, float R){
-  float tau = trailT(), rc = reachAt(t, R) * 1.3;
-  vec2 d = p - c - gravAt(t); if(rc < .004 || abs(d.x) > rc * .58 + .06 || abs(d.y) > rc * .52 + .06) return vec3(0);   // outside the owl's box: nothing to draw
-  float w = .004 + R * .007, life = 1. - t / 2.6; life *= life; if(life < .003) return vec3(0);
-  float a = atan(d.y, d.x), cr = .5 + .5 * cos(a * 120. + s * 20.), ray = pow(cr, 10.);   // the streaks are thin separate sparks
-  float o = exp(-owlD(d / rc) * rc / w) * (1.3 + .9 * pow(cr, 3.));
-  if(ray > .03){ float sp = spark(p, s);   // streaks only where a spark flies – skips the owl maths for most of the screen
-    for(int i = 1; i <= 3; i++){ float tk = max(t - tau * float(i) / 3., 0.); float rk = reachAt(tk, R) * 1.3; if(rk < .004) break;
-      vec2 dk = p - c - gravAt(tk); o += exp(-owlD(dk / rk) * rk / w) * ray * (1.1 - float(i) * .28) * .7 * sp; } }
-  float tw = t > 1.3 ? .45 + .55 * step(.3, h21(floor(d * 90.) + floor(uTime * 22.) + s)) : 1.;
-  vec3 col = tint(gold(.6 + .4 * h11(s * 3.7)), h11(s * 5.3));
-  return mix(vec3(1., .97, .9), col, ss(0., .5, t)) * o * life * tw + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+// ── the Odeology owl as fireworks ──
+float cr2(vec2 a, vec2 b){ return a.x * b.y - a.y * b.x; }
+float owlDots(float len){ return max(2., floor(len * 46.)); }      // sparks per owl line
+// BURST → OWL – it goes off as a round shell, and the same sparks fly on until they stand as the owl
+float owlR(vec2 Y, float t){ return mix(.46 * (1. - exp(-3.6 * max(t, 0.))), length(Y), ss(.28, .95, t)); }   // round first, then each spark's own owl distance
+vec3 owlMorph(vec2 p, vec2 c, float t, float s, float R){
+  float rc = R * 1.25; vec2 d = p - c - gravAt(t) * .5;
+  if(abs(d.x) > rc * .62 + .06 || abs(d.y) > rc * .58 + .06) return vec3(0);
+  vec2 q = d / rc; q.x = -abs(q.x); float lq = length(q); vec2 u = q / max(lq, 1e-5);
+  float tau = trailT() * .7, w = (.0032 + R * .006) / rc, head = 0., tr = 0., line = 0., set = ss(.8, 1.05, t);
+  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .42;
+    float tw = t > 1.15 ? .4 + .6 * step(.4, h11(float(k) * 31. + floor(uTime * 20.) * .47 + s)) : 1.;
+    float den = cr2(u, e);
+    if(abs(den) > .02 * length(e)){ float mu = cr2(A, u) / den;                    // the spark that flies along this pixel's ray
+      if(mu >= 0. && mu <= 1. && cr2(A, e) / den > 0.){ vec2 Y = A + e * (floor(mu * n) + .5) / n, uy = normalize(Y);
+        float id = float(k) * 31. + floor(mu * n), tw2 = t > 1.15 ? .4 + .6 * step(.4, h11(id + floor(uTime * 20.) * .47 + s)) : 1.;
+        vec2 P0 = uy * owlR(Y, t), P1 = uy * owlR(Y, t - tau);
+        head += exp(-length(q - P0) / w) * tw2; tr += exp(-sdSeg(q, P1, P0) / (w * .4)) * (1. - set * .85) * tw2; } }
+    else { float mp = clamp(dot(q - A, e) / dot(e, e), 0., 1.); vec2 X = A + e * (floor(mp * n) + .5) / n;   // lines pointing at the centre fill in as it lands
+      head += exp(-length(q - X) / w) * set * tw; }
+    line += exp(-sdSeg(q, A, OWL[k].zw) / (w * 1.4)) * set; }
+  float life = 1. - ss(1.7, 2.6, t);
+  vec3 col = tint(gold(.65 + .35 * h11(s * 3.7)), h11(s * 5.3)), hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));
+  return hot * (head * 1.8 + tr * .45 * spark(p, s) + line * .22) * life + vec3(1., .95, .85) * exp(-abs(t - .95) * 10.) * head * .5
+       + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+// PEONY OWL – a real shell whose sparks fly out and land exactly on the owl's lines, each with its own streak
+vec3 owlPeony(vec2 p, vec2 c, float t, float s, float R){
+  float rc = reachAt(t, R) * 1.3, f = reachAt(max(t - trailT() * .6, 0.), R) * 1.3 / max(rc, 1e-4);
+  vec2 d = p - c - gravAt(t); if(rc < .004 || abs(d.x) > rc * .58 + .05 || abs(d.y) > rc * .52 + .05) return vec3(0);
+  vec2 q = d / rc; q.x = -abs(q.x); float lq = length(q); vec2 u = q / max(lq, 1e-5);
+  float w = (.0032 + R * .006) / rc, head = 0., tr = 0.;
+  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, B = OWL[k].zw, e = B - A; float n = owlDots(length(e));
+    float mp = clamp(dot(q - A, e) / dot(e, e), 0., 1.); vec2 X = A + e * (floor(mp * n) + .5) / n;
+    float id = float(k) * 31. + floor(mp * n);
+    float tw = t > 1.05 ? step(.4, h11(id + floor(uTime * 22.) * .61 + s)) : 1.;
+    head += exp(-length(q - X) / w) * tw;
+    float den = cr2(u, e); if(abs(den) > 1e-4){ float mu = cr2(A, u) / den, la = cr2(A, e) / den;
+      if(mu >= 0. && mu <= 1. && la > 0.){ vec2 Y = A + e * (floor(mu * n) + .5) / n; tr += exp(-sdSeg(q, Y * f, Y) / (w * .6)) * tw; } } }
+  float life = 1. - t / 2.6; life *= life;
+  vec3 col = tint(gold(.6 + .4 * h11(s * 3.7)), h11(s * 5.3)), hot = mix(vec3(1., .97, .9), col, ss(0., .45, t));
+  return hot * (head * 1.8 + tr * .7 * spark(p, s)) * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+// GOLD-RAIN OWL – the owl in gold sparks that slowly drip, long golden tails hanging down like a willow
+vec3 owlWillow(vec2 p, vec2 c, float t, float s, float R){
+  float rc = reachAt(t * 1.6, R) * 1.25, drop = min(t * .16, .22) * (.6 + uFwTrail);
+  vec2 d = p - c - gravAt(t) * .35; if(rc < .004 || abs(d.x) > rc * .58 + .05 || d.y > rc * .52 + .05 || d.y < -rc * .52 - drop - .05) return vec3(0);
+  vec2 q = d / rc; q.x = -abs(q.x); float w = (.003 + R * .0055) / rc, head = 0., tail = 0., L = drop / rc;
+  for(int k = 0; k < OWLN; k++){ vec2 A = OWL[k].xy, e = OWL[k].zw - A; float n = owlDots(length(e)) * .7;
+    float mp = clamp(dot(q - A, e) / dot(e, e), 0., 1.); vec2 X = A + e * (floor(mp * n) + .5) / n; float id = float(k) * 31. + floor(mp * n);
+    float tw = t > .9 ? .35 + .65 * step(.45, h11(id + floor(uTime * 20.) * .53 + s)) : 1.;
+    head += exp(-length(q - X) / w) * tw;
+    if(abs(e.x) > 1e-4){ float mu = (q.x - A.x) / e.x; if(mu >= 0. && mu <= 1.){
+      vec2 Y = A + e * (floor(mu * n) + .5) / n; float dy = Y.y - q.y;
+      if(dy > 0. && dy < L) tail += exp(-abs(q.x - Y.x) / (w * .55)) * (1. - dy / L) * (1. - dy / L); } } }
+  float life = 1. - ss(1.4, 2.6, t);
+  vec3 col = mix(vec3(1., .78, .4), tint(gold(.6), h11(s * 5.3)), .35), hot = mix(vec3(1., .97, .9), col, ss(0., .4, t));
+  return hot * (head * 1.6 + tail * .6 * spark(p, s)) * life + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.3; }
+// owl style from the New Year sheet: 0 burst → owl · 1 peony · 2 gold rain · 3 a mix of all three
+vec3 owlFw(vec2 p, vec2 c, float t, float s, float R){
+  float st = uOwlStyle > 2.5 ? floor(h11(s * 23.9 + .7) * 2.999) : uOwlStyle;
+  return st < .5 ? owlMorph(p, c, t, s, R) : st < 1.5 ? owlPeony(p, c, t, s, R) : owlWillow(p, c, t, s, R); }
 // one firework: rocket first when t < 0, then the burst. Owl logo fader = how many of them are owls
 vec3 burst(vec2 p, vec2 c, float t, float s, float R){
   if(t < 0.) return rocket(p, c, t, s);
   if(t > 2.6) return vec3(0);
-  return uSpeed > .02 && h11(s * 17.3 + 3.1) < (uSpeed - .02) / .97 ? owlShell(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }   // all the way down = no owls at all
+  return uSpeed > .02 && h11(s * 17.3 + 3.1) < (uSpeed - .02) / .97 ? owlFw(p, c, t, s, R * 1.1) : shell(p, c, t, s, R); }   // all the way down = no owls at all
 vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float L = uCdLeft;
   // fingers: a firework where you touch, again every 1.6 s while you hold
   for(int i = 0; i < 10; i++){ if(i >= uTN) break; float am = uT[i].z; if(am <= .01) continue; float ag = uT[i].w;

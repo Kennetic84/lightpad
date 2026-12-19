@@ -343,6 +343,7 @@ export class Engine {
       if(P.u.uText){ this.tex(3, this.textTex || this.blackTex()); gl.uniform1i(P.u.uText, 3); gl.uniform1f(P.u.uTextAspect, this.textAspect || 8); }
       if(P.u.uCdTex) this.bindCountdown(P.u, s);
       if(P.u.uFwTrail) gl.uniform1f(P.u.uFwTrail, fwTrail);
+      if(P.u.uOwlStyle) gl.uniform1f(P.u.uOwlStyle, L.owlStyle || 0);
       if(P.u.uMedia){ this.updateMedia(); this.tex(2, this.mediaTex || this.blackTex()); gl.uniform1i(P.u.uMedia, 2);
         gl.uniform2f(P.u.uMediaSize, this.mediaW || 1, this.mediaH || 1); gl.uniform1f(P.u.uHasMedia, this.mediaTex ? 1 : 0); }
       this.draw();

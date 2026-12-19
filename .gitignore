@@ -5,3 +5,4 @@ package-lock.json
 media-cache/
 yt-dlp.exe
 yt-dlp
+.preview/

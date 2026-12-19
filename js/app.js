@@ -371,7 +371,9 @@ function cdInfo(){
 // how HAPPY NEW YEAR is set: 1 = one line, 2 = HAPPY over NEW YEAR, 3 = one word per line (kept on the layer, so it follows scenes and the iPad)
 const cdLines = () => Math.min(3, Math.max(1, ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).cdLines || 1));
 function setCdLines(n){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.cdLines = n; }); save(); renderCdLines(); renderLayers(); }
-function renderCdLines(){ const n = cdLines(); document.querySelectorAll('[data-cdl]').forEach(b => b.classList.toggle('on', +b.dataset.cdl === n)); }
+function renderCdLines(){ const n = cdLines(); document.querySelectorAll('[data-cdl]').forEach(b => b.classList.toggle('on', +b.dataset.cdl === n));
+  const st = ((S.layers || []).find(l => l && l.fx === 'newyear') || {}).owlStyle || 0; document.querySelectorAll('[data-owl]').forEach(b => b.classList.toggle('on', +b.dataset.owl === st)); }
+function setOwlStyle(n){ S.layers.forEach(l => { if(l && l.fx === 'newyear') l.owlStyle = n; }); save(); renderCdLines(); renderLayers(); }
 function cdTick(){ const c = cdInfo(); E.setCountdown(c.str, TEXT_FONT); cdLast = { left: c.left, fade: c.fade }; return cdLast; }
 cdTick(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { E.cdStr = null; cdTick(); });
 function setCdOffset(ms){ cdOffset = ms; renderLayers(); }
@@ -394,6 +396,7 @@ $('#cdQuick').addEventListener('click', e => { const b = e.target.closest('[data
 $('#cdReal').addEventListener('click', () => { setCdOffset(0); cdStatus(); toast('Countdown on the real clock'); });
 $('#cdClose').addEventListener('click', closeCdSheet);
 $('#cdLines').addEventListener('click', e => { const b = e.target.closest('[data-cdl]'); if(b) setCdLines(+b.dataset.cdl); });
+$('#owlStyle').addEventListener('click', e => { const b = e.target.closest('[data-owl]'); if(b) setOwlStyle(+b.dataset.owl); });
 $('#cdSheet').addEventListener('click', e => { if(e.target.id === 'cdSheet') closeCdSheet(); });
 
 // ── your own effects: paste or load a package made with Claude ──

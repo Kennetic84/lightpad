@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.3 – 19. dec. 2026
+- New Year: uglen er nu rigtigt fyrværkeri af gnister. Vælg stil når du trykker på effekten igen:
+  - **Burst → owl**: springer ud som en rund bombe, og de samme gnister flyver videre ud og danner uglen
+  - **Peony owl**: gnisterne flyver ud og lander præcis på uglens streger, hver med sin stribe
+  - **Gold rain owl**: uglen i guldgnister der drypper ned med lange guldhaler
+  - **Mix**: hvert ugle-skud vælger tilfældigt en af de tre
+
 ## 1.8.2 – 16. dec. 2026
 - New Year: Owl logo helt i bund = ingen ugler overhovedet
 - New Year: lettere at tegne – uglens streger regnes kun ud hvor der flyver gnister, og kun inden for uglens kasse
