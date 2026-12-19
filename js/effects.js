@@ -589,17 +589,18 @@ vec3 fx(vec2 uv){
   { id: 'mixripple', knobs: { size: 'Spacing', flow: 'Turn', speed: 'Growth', density: 'Count' }, name: 'Shape mix', cat: 'beat', src: SHAPE_RIPPLE(`float s = mod(k, 4.); return s < 1. ? max(abs(p.x), abs(p.y)) : s < 2. ? polyR(p, 3.) : s < 3. ? length(p) : polyR(p, 6.);`) },
 // ───────────── EVENT: New Year countdown (clock comes from the app: uCdLeft = seconds to midnight, negative after) ─────────────
   { id: 'newyear', name: 'New Year countdown', cat: 'event', selfrun: true, cdfx: true, ownTrails: true, def: { trails: .55, speed: 0, flow: .5 },
-    knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Text ← →', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
+    knobs: { size: 'Text size', heat: 'Gold → palette', trails: 'Firework trails', flow: 'Text ↕', speed: 'Owl logo', density: 'Fireworks' }, src: OWLD + `
 uniform sampler2D uCdTex; uniform float uCdAspect, uCdLeft, uCdFade, uCdLines;
 uniform int uNU;   // always 0 – added to loop limits so the Windows (Direct3D) shader compiler keeps them as real loops instead of unrolling everything (that took minutes)
-uniform float uOwlStyle, uCdTouch, uCdY;   // uCdY = text height on the wall (New Year sheet)   // uCdTouch 0 = fingers do nothing on this layer
+uniform float uOwlStyle, uCdTouch, uCdX;   // uCdX = text left/right (New Year sheet)   // uCdTouch 0 = fingers do nothing on this layer
 uniform float uFwTrail;   // the Trails fader, used here for the fireworks only (the text never smears)
 vec3 gold(float t){ t = clamp(t, 0., 1.); return mix(mix(vec3(.42, .2, .04), vec3(.95, .62, .22), ss(0., .6, t)), vec3(1., .9, .66), ss(.55, 1., t)); }   // deep amber → gold → champagne
 // Heat: middle and down = pure gold, up = the palette's colours take over
 vec3 tint(vec3 g, float k){ return mix(g, pal(k) * (.55 + .6 * dot(g, vec3(.333))), clamp((uHeat - .5) * 2., 0., 1.)); }
-float textH(){ return min(min((.3 + uSize * .62) * (1. + .62 * (uCdLines - 1.)), .98), A * .94 / max(uCdAspect, .1)); }   // never wider or taller than the frame; stacked lines get a taller block
+float textH(){ return min(min((uSize < .5 ? mix(.05, .61, uSize * 2.) : .3 + uSize * .62) *   /* the bottom half of Size now goes much smaller */ (1. + .62 * (uCdLines - 1.)), .98), A * .94 / max(uCdAspect, .1)); }   // never wider or taller than the frame; stacked lines get a taller block
 // the clock text: x = sharp letters, y = soft glow (baked into the texture's green channel)
-vec2 cdC(){ return vec2(A * (.5 + (uFlow - .5) * .9), .5 + (uCdY - .5) * .9); }   // where the text sits: Flow fader = left/right, the sheet's slider = up/down
+float detent(float v){ return v < .45 ? v / .45 * .5 : v > .55 ? .5 + (v - .55) / .45 * .5 : .5; }   // the middle 10 % of the travel all means "centred" – easy to find by hand
+vec2 cdC(){ return vec2(A * (.5 + (detent(uCdX) - .5) * .9), .5 + (detent(uFlow) - .5) * .9); }   // where the text sits: the sheet's slider = left/right, the Text ↕ fader = up/down
 vec2 cdText(vec2 p, float scale){ float h = textH() * scale; vec2 cc = cdC();
   vec2 q = vec2((p.x - cc.x) / (h * uCdAspect) + .5, (p.y - cc.y) / h + .5);
   if(q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return vec2(0);

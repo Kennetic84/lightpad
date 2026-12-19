@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 – 19. dec. 2026
+- **Midnight cue**: i New Year-arket vælger du en sang/et klip, der starter præcis 00:00:00 – *Sound only* eller *Video + sound* på et valgt lag. *Start the song at* springer en intro over, *Start it … seconds before 00:00* får et drop til at lande på midnat. Indlæses af sig selv 90 s før, startes på millisekundet. *Test* kører en generalprøve, *Stop music* stopper. Kun PC'en der laver billedet spiller lyden
+- YouTube med lyd: billede (op til 1080p) og lyd hentes nu som to filer og spilles synkront – samme billedkvalitet som uden lyd, ingen ffmpeg nødvendig
+- New Year: **Text ↕**-faderen flytter teksten op/ned, skyderen i arket venstre/højre – begge har et "klæbrigt" midterområde, så midten er nem at ramme
+- New Year: Size går meget mindre i bunden (øverste halvdel uændret)
+- Bridge 1.7.0
+
 ## 1.8.13 – 19. dec. 2026
 - YouTube: knappen *📁 Open folder* åbner mappen med de hentede klip (lightpad-main\\media-cache) i Stifinder på PC'en, og 📁 ved hvert klip viser lige den fil. Bridge 1.6.5
 
