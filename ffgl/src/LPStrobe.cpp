@@ -38,7 +38,8 @@ public:
 		return CFFGLPlugin::InitGL( vp );
 	}
 	FFResult DeInitGL() override { sh.FreeGLResources(); quad.Release(); return FF_SUCCESS; }
-	FFResult SetFloatParameter( unsigned int i, float v ) override { if( i >= P_COUNT ) return FF_FAIL; p[ i ] = v; return FF_SUCCESS; }
+	// the host also sets a default on the audio (FFT) parameter when it creates the effect: accept it, or Resolume drops the instance
+	FFResult SetFloatParameter( unsigned int i, float v ) override { if( i == P_FFT ) return FF_SUCCESS; if( i >= P_COUNT ) return FF_FAIL; p[ i ] = v; return FF_SUCCESS; }
 	float GetFloatParameter( unsigned int i ) override { return i < P_COUNT ? p[ i ] : 0.f; }
 	FFResult ProcessOpenGL( ProcessOpenGLStruct* pGL ) override
 	{

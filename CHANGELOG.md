@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.2 – 20. dec. 2026
+- Resolume-plugins: **LP Strobe, LP Beams og LP Column Glitch startede ikke** efter kick-opdateringen (Resolume sætter en standardværdi på lyd-parameteren, og plugin'et sagde nej – så droppede Resolume effekten). Rettet. Alle fem plugins køres nu i en lille Resolume-lignende testvært, før de bygges, så den slags fanges fremover
+
 ## 1.10.1 – 20. dec. 2026
 - Resolume-fanen: fadere og til/fra sendes nu over Resolumes websocket (som Resolumes egen web-app gør) – før kunne fanen læse effekterne men ikke ændre dem. Bro 1.8.1, kræver Node.js 22 eller nyere
 

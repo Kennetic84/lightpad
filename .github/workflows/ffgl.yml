@@ -2,14 +2,28 @@ name: Build Resolume plugins (FFGL)
 
 on:
   push:
-    paths: [ 'ffgl/src/**', '.github/workflows/ffgl.yml' ]
+    paths: [ 'ffgl/src/**', 'ffgl/test/**', '.github/workflows/ffgl.yml' ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  # every plugin is first run in a small Resolume-like host (Linux, Mesa OpenGL 4.1 core): it must start with its
+  # default values, run 120 frames with beat info and audio, and change the picture – or nothing gets built
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the Resolume FFGL SDK
+        run: git clone --depth 1 https://github.com/resolume/ffgl.git sdk
+      - name: OpenGL without a screen
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Run the plugins
+        run: bash ffgl/test/run.sh sdk
+
   build:
+    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
