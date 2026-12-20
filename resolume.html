@@ -26,18 +26,27 @@
 <body>
 <main>
   <h1>Lightpad <span>plugins</span> til Resolume</h1>
-  <p class="lead">Fem effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit), lavet til mørke rum, techno og LED-vægge bygget af søjler. De fire nederste følger Resolumes BPM, så de rammer beatet af sig selv.</p>
-  <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins.zip">Hent plugins (.zip)</a>
+  <p class="lead">Fem effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De fire nederste følger Resolumes BPM, så de rammer beatet af sig selv.</p>
+  <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins.zip">Hent til Windows (.zip)</a>
+  <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins-mac.zip">Hent til Mac (.zip)</a>
   <a class="btn ghost" href="download.html">Hent Lightpad</a>
   <a class="btn ghost" href="opsaetning.html">Opsætning på PC'en</a>
 
-  <h2>Sådan installerer du dem</h2>
+  <h2>Sådan installerer du dem – Windows</h2>
   <ol>
     <li>Pak zip-filen ud. Den indeholder fem filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code> og <code>LPGlitch.dll</code>.</li>
     <li>Læg dem i <code>Dokumenter\Resolume Arena\Extra Effects</code>. Findes mappen ikke, så lav den (hedder dit program Avenue, er det <code>Resolume Avenue\Extra Effects</code>).</li>
-    <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. Træk dem ind på et klip, et lag eller hele kompositionen som enhver anden effekt.</li>
-    <li>Kommer der en ny version, så luk Resolume, læg de nye filer oven i de gamle og start igen.</li>
+    <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>.</li>
   </ol>
+
+  <h2>Sådan installerer du dem – Mac</h2>
+  <ol>
+    <li>Pak zip-filen ud (dobbeltklik). Du får fem plugins: <code>LPFire.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code> og <code>LPGlitch.bundle</code>.</li>
+    <li>Læg dem i <code>Dokumenter/Resolume Arena/Extra Effects</code>. Findes mappen ikke, så lav den.</li>
+    <li>Fordi de er hentet fra nettet og ikke er godkendt af Apple, skal macOS lige have lov til at åbne dem. Åbn <b>Terminal</b> og indsæt:<br><code>xattr -dr com.apple.quarantine ~/Documents/Resolume\ Arena/Extra\ Effects</code></li>
+    <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>.</li>
+  </ol>
+  <p class="note">Kommer der en ny version, så luk Resolume, læg de nye filer oven i de gamle (på Mac: kør Terminal-linjen igen) og start igen.</p>
   <p class="note">Effekterne der følger beatet bruger Resolumes tempo (tap, MIDI-clock eller Ableton Link) – sæt BPM rigtigt øverst i Resolume, så sidder de på musikken.</p>
 
   <h2>Søjlerne på LED-væggen</h2>
