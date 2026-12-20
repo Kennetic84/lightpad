@@ -43,3 +43,56 @@ jobs:
           git commit -m "Built Resolume plugins [skip ci]"
           git pull --rebase
           git push
+
+  # Mac: the same plugins as .bundle files (Apple Silicon + Intel in one file), for Resolume on macOS
+  mac:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the Resolume FFGL SDK
+        run: git clone --depth 1 https://github.com/resolume/ffgl.git sdk
+      - name: Build the plugins
+        run: |
+          set -e
+          mkdir -p out
+          for f in ffgl/src/*.cpp; do
+            p=$(basename "$f" .cpp)
+            b="out/$p.bundle/Contents"
+            mkdir -p "$b/MacOS"
+            clang++ -std=c++17 -O2 -arch arm64 -arch x86_64 -mmacosx-version-min=10.15 -DTARGET_OS_MAC=1 -DNDEBUG=1 \
+              -Wno-deprecated-declarations -bundle -I sdk/source/lib -I ffgl/src \
+              "$f" sdk/source/lib/FFGLSDK.cpp -framework OpenGL -framework Carbon -framework AppKit \
+              -o "$b/MacOS/$p"
+            cat > "$b/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleDevelopmentRegion</key><string>English</string>
+          <key>CFBundleExecutable</key><string>$p</string>
+          <key>CFBundleIdentifier</key><string>house.ignition.lightpad.$p</string>
+          <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+          <key>CFBundleName</key><string>$p</string>
+          <key>CFBundlePackageType</key><string>BNDL</string>
+          <key>CFBundleSignature</key><string>????</string>
+          <key>CFBundleVersion</key><string>1.0</string>
+          <key>CSResourcesFileMapped</key><string>yes</string>
+          </dict></plist>
+          PLIST
+            sed -i '' 's/^          //' "$b/Info.plist"
+            codesign --force --deep -s - "out/$p.bundle"
+            lipo -info "$b/MacOS/$p"
+            nm -gU "$b/MacOS/$p" | grep -q plugMain
+          done
+          cd out && zip -qry ../lightpad-resolume-plugins-mac.zip *.bundle && cd ..
+          ls -la out lightpad-resolume-plugins-mac.zip
+      - name: Put the Mac plugins in the repo (ffgl/dist)
+        run: |
+          git config user.name "lightpad-build"
+          git config user.email "lightpad-build@users.noreply.github.com"
+          git pull --rebase
+          mkdir -p ffgl/dist
+          cp lightpad-resolume-plugins-mac.zip ffgl/dist/
+          git add ffgl/dist/lightpad-resolume-plugins-mac.zip
+          git commit -m "Built Resolume plugins for Mac [skip ci]"
+          git push
