@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.3 – 20. dec. 2026
+- Bro 1.8.2: holder ikke længere forbindelsen til Resolume åben – den lukkes efter et par sekunder uden ændringer (undtagen mens sequenceren kører), og opdateringer hentes med en forbindelse der lukkes med det samme. En åben forbindelse kunne forhindre Resolume i at lukke
+
 ## 1.10.2 – 20. dec. 2026
 - Resolume-plugins: **LP Strobe, LP Beams og LP Column Glitch startede ikke** efter kick-opdateringen (Resolume sætter en standardværdi på lyd-parameteren, og plugin'et sagde nej – så droppede Resolume effekten). Rettet. Alle fem plugins køres nu i en lille Resolume-lignende testvært, før de bygges, så den slags fanges fremover
 

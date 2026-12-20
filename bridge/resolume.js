@@ -6,14 +6,22 @@
 //  • runs the step sequencer here on the PC, close to Resolume, on Lightpad's beat – so it keeps time even if the iPad
 //    goes to sleep
 'use strict';
+const http = require('http');
 
 const S = { host: '127.0.0.1', port: 8080, comp: null, tempoId: null };
 const base = () => `http://${S.host}:${S.port}/api/v1`;
 
-async function getJson(url, ms = 3000){
-  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
-  try { const r = await fetch(url, { signal: ac.signal }); if(!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-  finally { clearTimeout(t); }
+// Plain one-shot HTTP request (no keep-alive pool), so the bridge never keeps a connection to Resolume open
+function getJson(url, ms = 3000){
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { agent: false, headers: { connection: 'close' }, timeout: ms }, res => {
+      if(res.statusCode !== 200){ res.resume(); reject(new Error('HTTP ' + res.statusCode)); return; }
+      let b = ''; res.setEncoding('utf8'); res.on('data', d => b += d);
+      res.on('end', () => { try { resolve(JSON.parse(b)); } catch(e){ reject(e); } });
+    });
+    req.on('timeout', () => { const e = new Error('timeout'); e.name = 'AbortError'; req.destroy(e); });
+    req.on('error', reject);
+  });
 }
 
 // ── composition → a small tree ──
@@ -72,11 +80,16 @@ function wsConnect(){
   ws.onopen = () => { if(ws !== me) return; wsOpen = true; wsRetry = 0; console.log('Resolume: connected to', url);
     for(const [id, value] of wsQueue) wsSend(id, value); wsQueue.clear(); };
   ws.onmessage = () => {};          // Resolume sends the whole composition here too – the app reads it over REST instead
-  ws.onclose = () => { if(ws !== me) return; ws = null; wsOpen = false;
-    setTimeout(() => { if(!ws) wsConnect(); }, Math.min(5000, 500 * ++wsRetry)); };
+  ws.onclose = () => { if(ws !== me) return; ws = null; wsOpen = false; };   // no automatic reconnect: the next value opens it again
+
   ws.onerror = () => {};
 }
+// Close the connection when nothing has been sent for a few seconds (and the sequencer isn't running), so Lightpad never
+// holds Resolume's webserver open – an open connection can keep Resolume from quitting
+let wsLast = 0;
+setInterval(() => { if(ws && !Q.run && Date.now() - wsLast > 4000){ try { ws.close(); } catch(_){} ws = null; wsOpen = false; } }, 1000).unref();
 function wsSend(id, value){
+  wsLast = Date.now();
   try { ws.send(JSON.stringify({ action: 'set', parameter: '/parameter/by-id/' + id, value })); return true; } catch(_){ return false; }
 }
 const pend = new Map(), busy = new Set();
@@ -95,7 +108,10 @@ async function flush(id){
     const value = pend.get(id); pend.delete(id);
     const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 1500);
     try {
-      const r = await fetch(base() + '/parameter/by-id/' + id, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value }), signal: ac.signal });
+      const r = await new Promise((res, rej) => { const body = JSON.stringify({ value });
+        const q = http.request(base() + '/parameter/by-id/' + id, { method: 'PUT', agent: false, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), connection: 'close' }, signal: ac.signal },
+          x => { x.resume(); res({ ok: x.statusCode < 300, status: x.statusCode }); });
+        q.on('error', rej); q.end(body); });
       if(!r.ok && !S.warned){ S.warned = true; console.log('Resolume: could not set a value (HTTP ' + r.status + ') – update Node.js to version 22 or newer'); }
     } catch(e){ if(!S.warned){ S.warned = true; console.log('Resolume: no answer from', base(), '–', e.message); } }
     finally { clearTimeout(t); }
@@ -144,7 +160,6 @@ async function handle(c, m){
     const p = +m.port; if(p > 0 && p < 65536) S.port = p;
   }
   if(m.op === 'get'){
-    if(typeof WebSocket === 'function') wsConnect();
     try { const comp = await fetchComp(); S.warned = false; c.send(JSON.stringify({ t: 'rz', ok: true, comp })); }
     catch(e){ c.send(JSON.stringify({ t: 'rz', ok: false, error: e.name === 'AbortError' ? 'timeout' : String(e.message || e) })); }
     return;
