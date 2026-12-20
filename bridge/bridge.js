@@ -14,7 +14,8 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn } = require('child_process');
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
+const resolume = require('./resolume');
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const PORT = +arg('port', 8090);
@@ -381,6 +382,7 @@ server.on('upgrade', (req, sock) => {
       if(m.t === 'relay'){ // tablet ↔ PC: forward touches/state to the other open Lightpads
         const out = JSON.stringify(m); for(const o of clients) if(o !== c) o.send(out); return; }
       if(m.t === 'ndi'){ ndiConfig(c, m); return; }
+      if(m.t === 'rz'){ resolume.handle(c, m).catch(e => log('Resolume:', e.message)); return; }
       if(m.t === 'yt'){ ytFetch(c, m.url, !!m.sound, !!m.prep); return; }
       if(m.t === 'ytopen'){ // open the media-cache folder (or show one clip in it) in Explorer / Finder on this PC
         fs.mkdirSync(YT_DIR, { recursive: true });

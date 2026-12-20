@@ -1,0 +1,131 @@
+// Resolume remote for Lightpad's Resolume tab. Talks to Resolume's own webserver (Preferences → Webserver → "Enable
+// Webserver & REST API", default port 8080) on this PC:
+//  • reads the composition and boils it down to what the tab shows: effects on the composition, each layer and the clip
+//    that is playing on each layer, with their parameters, on/off, and each layer's blend mode
+//  • sets parameters by id (faders, on/off, blend modes, colours) – the newest value wins, nothing queues up
+//  • runs the step sequencer here on the PC, close to Resolume, on Lightpad's beat – so it keeps time even if the iPad
+//    goes to sleep
+'use strict';
+
+const S = { host: '127.0.0.1', port: 8080, comp: null, tempoId: null };
+const base = () => `http://${S.host}:${S.port}/api/v1`;
+
+async function getJson(url, ms = 3000){
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { signal: ac.signal }); if(!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+// ── composition → a small tree ──
+const KINDS = { ParamRange: 'range', ParamBoolean: 'bool', ParamChoice: 'choice', ParamColor: 'color', ParamState: 'choice' };
+function param(name, p){
+  if(!p || typeof p !== 'object' || p.id == null || !KINDS[p.valuetype]) return null;
+  const o = { id: p.id, name, kind: KINDS[p.valuetype], value: p.value };
+  if(o.kind === 'range'){ o.min = typeof p.min === 'number' ? p.min : 0; o.max = typeof p.max === 'number' ? p.max : 1; if(typeof o.value !== 'number') return null; }
+  if(o.kind === 'choice'){ if(!Array.isArray(p.options)) return null; o.options = p.options.slice(0, 64); }
+  return o;
+}
+function params(obj){ const out = []; if(obj && typeof obj === 'object') for(const [k, p] of Object.entries(obj)){ const q = param(k, p); if(q) out.push(q); } return out; }
+function effects(list){
+  return (Array.isArray(list) ? list : []).map((e, i) => ({
+    key: String(e.id != null ? e.id : i), name: e.display_name || e.name || 'Effect',
+    bypass: e.bypassed && e.bypassed.id != null ? { id: e.bypassed.id, value: !!e.bypassed.value } : null,
+    params: [...params(e.params), ...params(e.mixer)],
+  }));
+}
+const nameOf = (x, d) => (x && x.name && typeof x.name === 'object' ? x.name.value : x && x.name) || d;
+function simplify(c){
+  const scopes = [];
+  const v = c.video || {};
+  scopes.push({ key: 'comp', title: 'Composition', effects: effects(v.effects), blend: null });
+  (c.layers || []).forEach((L, i) => {
+    const lv = L.video || {};
+    const blendP = lv.mixer && (lv.mixer['Blend Mode'] || lv.mixer.blend_mode || lv.mixer.Blend);
+    const blend = param('Blend mode', blendP);
+    const layer = { key: 'L' + (i + 1), title: nameOf(L, 'Layer ' + (i + 1)), layer: i + 1, effects: effects(lv.effects), blend };
+    if(L.bypassed && L.bypassed.id != null) layer.bypass = { id: L.bypassed.id, value: !!L.bypassed.value };
+    scopes.push(layer);
+    const clip = (L.clips || []).find(k => k.connected && /^Connected/.test(String(k.connected.value)));
+    if(clip && clip.video) scopes.push({ key: 'C' + (i + 1), title: nameOf(clip, 'Clip'), clipOf: i + 1, effects: effects(clip.video.effects), blend: null });
+  });
+  const tc = c.tempocontroller || {};
+  S.tempoId = tc.tempo && tc.tempo.id != null ? tc.tempo.id : null;
+  return { name: nameOf(c, 'Composition'), bpm: tc.tempo ? tc.tempo.value : null, scopes };
+}
+
+async function fetchComp(){
+  const c = await getJson(base() + '/composition');
+  S.comp = simplify(c); return S.comp;
+}
+
+// ── setting values: one request at a time per parameter, the newest value wins ──
+const pend = new Map(), busy = new Set();
+function setParam(id, value){
+  id = String(id); if(!/^\d+$/.test(id)) return;
+  pend.set(id, value); if(!busy.has(id)) flush(id);
+}
+async function flush(id){
+  busy.add(id);
+  while(pend.has(id)){
+    const value = pend.get(id); pend.delete(id);
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 1500);
+    try {
+      const r = await fetch(base() + '/parameter/by-id/' + id, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value }), signal: ac.signal });
+      if(!r.ok && !S.warned){ S.warned = true; console.log('Resolume: could not set a value (HTTP ' + r.status + ')'); }
+    } catch(e){ if(!S.warned){ S.warned = true; console.log('Resolume: no answer from', base(), '–', e.message); } }
+    finally { clearTimeout(t); }
+  }
+  busy.delete(id);
+}
+
+// ── step sequencer (runs here, on Lightpad's beat) ──
+// tracks: [{ id, kind: 'fx'|'range'|'bool', steps: [bool…], on, off }] – 'fx' ids are an effect's on/off (bypassed) switch
+const Q = { run: false, tracks: [], div: 1, origin: 0, bpm: 120, step: -1, last: new Map(), timer: null };
+const nowS = () => Number(process.hrtime.bigint() / 1000n) / 1e6;
+function seqConfig(m){
+  const wasRun = Q.run;
+  Q.tracks = (Array.isArray(m.tracks) ? m.tracks : []).slice(0, 32).filter(t => t && /^\d+$/.test(String(t.id)) && Array.isArray(t.steps));
+  Q.div = [0.25, 0.5, 1, 2, 4].includes(+m.div) ? +m.div : 1;    // steps per beat
+  if(typeof m.bpm === 'number' && m.bpm > 20 && m.bpm < 400){ Q.bpm = m.bpm; Q.origin = nowS() - (+m.beats || 0) * 60 / Q.bpm; }
+  Q.run = !!m.run && Q.tracks.length > 0;
+  if(!Q.run && wasRun) for(const t of Q.tracks) restore(t);
+  if(Q.run && !Q.timer){ Q.step = -1; Q.timer = setInterval(tick, 4); }
+  if(!Q.run && Q.timer){ clearInterval(Q.timer); Q.timer = null; Q.last.clear(); }
+  if(Q.run) Q.step = -1;   // re-apply the current step with the new pattern
+}
+function valueFor(t, on){
+  if(t.kind === 'fx') return !on;                    // the switch is "bypassed": on = not bypassed
+  if(t.kind === 'bool') return !!on;
+  return on ? +t.on : +t.off;
+}
+function restore(t){ if(t.rest !== undefined) setParam(t.id, t.rest); }
+function tick(){
+  const beats = (nowS() - Q.origin) * Q.bpm / 60;
+  const step = Math.floor(beats * Q.div + 1e-6);
+  if(step === Q.step) return; Q.step = step;
+  for(const t of Q.tracks){
+    const n = t.steps.length; if(!n) continue;
+    const on = !!t.steps[((step % n) + n) % n];
+    const v = valueFor(t, on), key = String(t.id);
+    if(Q.last.get(key) === v) continue;
+    Q.last.set(key, v); setParam(t.id, v);
+  }
+}
+
+// ── messages from the app ──
+async function handle(c, m){
+  if(m.host !== undefined || m.port !== undefined){
+    const h = String(m.host || '127.0.0.1').trim(); if(/^[\w.-]+$/.test(h)) S.host = h;
+    const p = +m.port; if(p > 0 && p < 65536) S.port = p;
+  }
+  if(m.op === 'get'){
+    try { const comp = await fetchComp(); S.warned = false; c.send(JSON.stringify({ t: 'rz', ok: true, comp })); }
+    catch(e){ c.send(JSON.stringify({ t: 'rz', ok: false, error: e.name === 'AbortError' ? 'timeout' : String(e.message || e) })); }
+    return;
+  }
+  if(m.op === 'set'){ setParam(m.id, m.value); return; }
+  if(m.op === 'bpm'){ if(S.tempoId != null && m.bpm > 20 && m.bpm < 500) setParam(S.tempoId, +(+m.bpm).toFixed(2)); return; }
+  if(m.op === 'seq'){ seqConfig(m); return; }
+}
+
+module.exports = { handle, simplify, _Q: Q, _S: S };

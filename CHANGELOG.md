@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0 – 20. dec. 2026
+- **Ny fane: Resolume** – styr effekterne i Resolume fra Lightpad/iPad: til/fra og styrke for hver effekt på kompositionen, lagene og det klip der spiller på hvert lag, alle parametre (fadere, valg, farver), og lagenes blend mode (Add, Subtract …). Siden bygger sig selv ud fra din komposition og opdaterer sig, når du ændrer den
+- **Sequencer** i Resolume-fanen: læg en effekt (til/fra) eller en fader på med ▦, klik de trin hvor den skal slå til (4–32 trin, 1 takt … ¼ slag pr. trin) og tryk Run. Den kører i broen på PC'en på Lightpads BPM, så den holder takten selv om iPad'en går i dvale. Stop sætter alt tilbage som det var
+- *Use Resolume's BPM* / *Send Lightpad's BPM to Resolume*
+- Kræver bro 1.8.0 (ny fil `bridge/resolume.js`) og Resolumes webserver slået til: Preferences → Webserver → Enable Webserver & REST API
+- Resolume-plugins: Strobe, Beams og Column Glitch kan følge kicket i lyden (*Follow*: BPM / Kick / Kick med BPM i breaks)
+
 ## 1.9.4 – 20. dec. 2026
 - **Resolume plugins**: ny side *resolume.html* (link under Extra og på download-siden) med fem FFGL-effekter til Resolume – LP Fire, LP Fireworks, LP Strobe, LP Beams og LP Column Glitch – samt installation og guide til hver fader. Kildekode i `ffgl/src`, bygges automatisk af GitHub Actions til `ffgl/dist`
 

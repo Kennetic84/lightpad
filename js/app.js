@@ -8,6 +8,7 @@ import { buildUniverses, universeSummary, groupSummary, PIXEL_ORDERS, LAYOUTS, P
 import { BridgeClient } from './bridge.js';
 import { Midi, midiKey, midiLabel } from './midi.js';
 import { FACTORY_SCENES } from './scenes.js';
+import { initResolume } from './rz.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -92,6 +93,7 @@ E.resize(S.out.w, S.out.h); E.setGrid(S.out.cols, S.out.rows);
 const touches = new Touches(canvas);
 const tempo = new Tempo(S.tempo.bpm);
 const bridge = new BridgeClient();
+let rz = null;   // Resolume tab (set up further down)
 const audio = new AudioBeat(() => { if(S.tempo.source === 'lyd') tempo.onset(); });   // follows the music gently, never hard-resets the beat
 
 let palNow = S.palette.map(hexToRgb), palFrom = palNow, palTo = palNow, palT = 1;
@@ -130,9 +132,10 @@ function showPage(p){
   if(p === 'patch') renderPatch();
   if(p === 'output') renderOutput();
   if(p === 'input') renderInput();
+  if(rz) rz.show(p === 'resolume');
   if(location.hash.slice(1) !== p) history.replaceState(null, '', p === 'play' ? location.pathname + location.search : '#' + p);
 }
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if(['play', 'colour', 'patch', 'output', 'input', 'extra'].includes(h)) showPage(h); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if(['play', 'colour', 'patch', 'output', 'input', 'resolume', 'extra'].includes(h)) showPage(h); });
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1600); }
 
@@ -1177,6 +1180,7 @@ function ndiStatusText(){
 }
 function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps, smooth: S.out.ndi.smooth !== false }); }
 bridge.onOpen = () => { sendNdiConfig(); lookSynced = bankSynced = false; lastLookIn = lastBankIn = ''; };
+rz = initResolume({ bridge, tempo, toast, outputOnly: OUTPUT_ONLY, setBpm: b => { tempo.setBpm(b); S.tempo.bpm = tempo.bpm; save(); } });
 bridge.onNdi = m => {
   if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
   else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped, errors: m.errors || 0 });
@@ -1368,7 +1372,7 @@ E.warmup(wanted, (p, eng) => {
   if(p >= 1){ if(!ready){ ready = true; $('#loading').classList.add('off'); } renderFxGrid(); setTimeout(makeThumbs, 300); }
 });
 if(S.out.bridgeOn) connectBridge(); else bridge.onStatus('off');
-const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input', 'extra'].includes(h0)) showPage(h0);
+const h0 = location.hash.slice(1); if(['colour', 'patch', 'output', 'input', 'resolume', 'extra'].includes(h0)) showPage(h0);
 requestAnimationFrame(frame);
 // keep the screen awake while playing (where allowed)
 let wake = null; const askWake = async () => { try { if('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(_){} };
