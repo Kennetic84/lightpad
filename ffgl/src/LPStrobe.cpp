@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_MODE, P_RATE, P_COLS, P_FLASH, P_DECAY, P_DARK, P_COLOUR, P_COUNT };
+enum : FFUInt32 { P_MODE, P_RATE, P_COLS, P_FLASH, P_DECAY, P_DARK, P_COLOUR, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT };
 
 class LPStrobe : public CFFGLPlugin
 {
@@ -27,6 +27,10 @@ public:
 		SetOptionParamInfo( P_COLOUR, "Colour", 5, p[ P_COLOUR ] );
 		const char* cols[] = { "White", "Clip", "Gold", "Red", "Blue" };
 		for( int i = 0; i < 5; ++i ) SetParamElementInfo( P_COLOUR, i, cols[ i ], (float)i );
+		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
+		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
+		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
 	{
@@ -41,14 +45,13 @@ public:
 		if( pGL->numInputTextures < 1 || pGL->inputTextures[ 0 ] == NULL ) return FF_FAIL;
 		const FFGLTextureStruct& in = *pGL->inputTextures[ 0 ];
 		FFGLTexCoords maxUV = GetMaxGLTexCoords( in );
-		float b; const double beats = beat.Update( bpm, barPhase, clock.Tick(), b );
+		const float dt = clock.Tick(); float b; const double beats = beat.Update( bpm, barPhase, dt, b );
 		const float rate = p[ P_RATE ] > 0.f ? p[ P_RATE ] : 1.f;
-		const double hits = beats * rate;
+		ReadFFT(); const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), rate, beats, b, fft, dt, p[ P_KSENS ] );
 		ScopedShaderBinding sb( sh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle );
 		sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
-		sh.Set( "Hit", (float)std::floor( std::fmod( hits, 100000.0 ) ) ); sh.Set( "HitFrac", (float)( hits - std::floor( hits ) ) );
-		sh.Set( "SecPerHit", 60.f / b / rate );
+		sh.Set( "Hit", t.hit ); sh.Set( "HitFrac", t.since / t.per ); sh.Set( "SecPerHit", t.per );
 		sh.Set( "Mode", p[ P_MODE ] ); sh.Set( "N", (float)lp::Columns( p[ P_COLS ] ) );
 		sh.Set( "Flash", p[ P_FLASH ] ); sh.Set( "Decay", p[ P_DECAY ] ); sh.Set( "Dark", p[ P_DARK ] ); sh.Set( "Colour", p[ P_COLOUR ] );
 		quad.Draw();
@@ -56,7 +59,11 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { 0.f, 1.f, 1.f, .9f, .35f, .7f, 0.f };
+	float p[ P_COUNT ] = { 0.f, 1.f, 1.f, .9f, .35f, .7f, 0.f, 0.f, .5f };
+	std::vector< float > fft;
+	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
+	lp::Trigger trig;
+
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock; lp::Beat beat;
 	static const std::string FS;
 };

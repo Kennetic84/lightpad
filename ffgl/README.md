@@ -10,3 +10,12 @@ Copy `dist/LPFire.dll` and `dist/LPFireworks.dll` to `Documents\Resolume Arena\E
 
 ## Build
 The plugins are built automatically by GitHub Actions (`.github/workflows/ffgl.yml`) with the Resolume FFGL SDK whenever `ffgl/src` changes; the DLLs land in `ffgl/dist`.
+
+## Kick detection (Strobe, Beams, Column Glitch)
+
+Each beat plugin registers an FFT buffer parameter ("Audio", 512 bins, `FF_USAGE_FFT`) that Resolume fills with the
+audio spectrum. `lp::Kick` (LPCommon.h) looks at the lowest ~6 % of bins, measures the positive jump in energy from
+frame to frame (spectral flux) and fires when it rises clearly above its running average (scale-independent, 0.14 s
+hold-off). `lp::Trigger` turns that into the hit counter the shaders already use. The "Follow" option picks BPM, Kick,
+or Kick with BPM taking over when no kick has come for a bar. Tested on synthetic 125 BPM spectra at different scales:
+every kick caught, no hits on a sustained bass line.

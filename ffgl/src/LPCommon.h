@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <vector>
 
 namespace lp
 {
@@ -101,6 +102,54 @@ struct Beat
 		return own += dt * B / 60.0;                             // no clock from the host: free-run
 	}
 };
+// Kick detector on Resolume's audio spectrum (an FFT buffer parameter). It looks only at the lowest bins and listens
+// for a sudden jump in energy there (spectral flux) above what has been usual for the last second or so – a kick, not
+// a steady bass line. After a hit it waits a moment so one kick can't fire twice.
+struct Kick
+{
+	std::vector< float > prev;
+	float mean = 0, dev = 1e-4f, since = 10, interval = .5f, quiet = 100, level = 0;
+	bool Update( const std::vector< float >& v, float dt, float sens )
+	{
+		const int n = (int)v.size(); if( n < 4 ){ since += dt; quiet += dt; return false; }
+		if( (int)prev.size() != n ) prev.assign( n, 0.f );
+		const int b = std::max( 6, std::min( n - 1, n * 6 / 100 ) );     // the bass end of the spectrum
+		float flux = 0, energy = 0;
+		for( int i = 1; i <= b; ++i ){ const float x = v[ i ], d = x - prev[ i ]; if( d > 0 ) flux += d; energy += x; }
+		std::copy( v.begin(), v.end(), prev.begin() );
+		flux /= b; level = energy / b; since += dt; quiet += dt;
+		const float k = 1.3f + ( 1.f - sens ) * 3.f;
+		const bool hit = since > .14f && flux > mean + k * dev && flux > 1e-4f;
+		const float a = std::min( 1.f, dt * 1.5f );
+		mean += ( flux - mean ) * a; dev += ( std::fabs( flux - mean ) - dev ) * a; if( dev < mean * .15f + 1e-5f ) dev = mean * .15f + 1e-5f;   // works whatever scale the host's spectrum has
+		if( hit ){ if( since < 2.f ) interval = interval * .7f + since * .3f; since = 0; quiet = 0; }
+		return hit;
+	}
+};
+
+// What drives a beat effect: Resolume's BPM, the kick in the audio, or the kick with the BPM taking over in breaks.
+// Gives the effect a hit counter, the seconds since the current hit and the usual seconds between hits.
+struct Trigger
+{
+	Kick kick; long long kicks = 0, hitIdx = 0, offset = 0; float since = 10; bool usingKick = false;
+	struct Out { float hit, since, per; };
+	Out Update( int mode, float rate, double beats, float bpm, const std::vector< float >& fft, float dt, float sens )
+	{
+		const bool k = kick.Update( fft, dt, sens );
+		const float spb = 60.f / bpm;
+		const double bh = beats * rate;                                  // the BPM way
+		Out bpmOut{ (float)std::fmod( std::floor( bh ), 100000.0 ), (float)( bh - std::floor( bh ) ) * spb / rate, spb / rate };
+		const bool kickAlive = kick.quiet < spb * 4.f;                   // a kick within the last bar
+		const bool useKick = mode == 1 || ( mode == 2 && kickAlive );
+		if( !useKick ){ usingKick = false; return bpmOut; }
+		const int every = rate < .99f ? std::max( 1, (int)std::lround( 1.f / rate ) ) : 1;   // 1/2 bar = every 2nd kick ...
+		if( k && ( ++kicks % every ) == 0 ){ ++hitIdx; since = 0; } else since += dt;
+		usingKick = true;
+		return Out{ (float)( hitIdx % 100000 ), since, kick.interval * every };
+	}
+};
+static const char* const TRIG_NAMES[ 3 ] = { "BPM", "Kick (audio)", "Kick, BPM in breaks" };
+
 // 0..1 fader -> number of columns 1..20 (20 = one per module column on a 1440-wide, 20-slot wall)
 inline int Columns( float v ){ int n = 1 + (int)std::floor( v * 19.f + .5f ); return n < 1 ? 1 : n > 20 ? 20 : n; }
 

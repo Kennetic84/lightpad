@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_PATTERN, P_LAMPS, P_SWING, P_SPEED, P_WIDTH, P_HAZE, P_PULSE, P_FOLLOW, P_COLOUR, P_FROM, P_IMAGE, P_COUNT };
+enum : FFUInt32 { P_PATTERN, P_LAMPS, P_SWING, P_SPEED, P_WIDTH, P_HAZE, P_PULSE, P_FOLLOW, P_COLOUR, P_FROM, P_IMAGE, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT };
 
 class LPBeams : public CFFGLPlugin
 {
@@ -30,6 +30,10 @@ public:
 		SetOptionParamInfo( P_FROM, "Lamps at", 2, p[ P_FROM ] );
 		SetParamElementInfo( P_FROM, 0, "Top", 0.f ); SetParamElementInfo( P_FROM, 1, "Bottom", 1.f );
 		SetParamInfof( P_IMAGE, "Image", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_TRIG, "Pulse follows", 3, p[ P_TRIG ] );
+		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
+		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
 	{
@@ -46,11 +50,12 @@ public:
 		FFGLTexCoords maxUV = GetMaxGLTexCoords( in );
 		const float dt = clock.Tick(); float b; const double beats = beat.Update( bpm, barPhase, dt, b );
 		const float per = p[ P_SPEED ] > 0.f ? p[ P_SPEED ] : 4.f;      // beats per swing cycle
+		ReadFFT(); const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), 1.f, beats, b, fft, dt, p[ P_KSENS ] );   // the pulse: on the beat or on the kick
 		ScopedShaderBinding sb( sh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle );
 		sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
 		sh.Set( "Aspect", in.Height ? (float)in.Width / in.Height : 1.f );
-		sh.Set( "Cycle", (float)std::fmod( beats / per, 1000.0 ) ); sh.Set( "BeatFrac", (float)( beats - std::floor( beats ) ) );
+		sh.Set( "Cycle", (float)std::fmod( beats / per, 1000.0 ) ); sh.Set( "BeatFrac", std::min( 1.f, t.since / t.per ) );
 		sh.Set( "Time", (float)std::fmod( clock.t, 1000.0 ) );
 		sh.Set( "Pattern", p[ P_PATTERN ] ); sh.Set( "N", (float)lp::Columns( p[ P_LAMPS ] ) );
 		sh.Set( "Swing", p[ P_SWING ] ); sh.Set( "Width", p[ P_WIDTH ] ); sh.Set( "Haze", p[ P_HAZE ] ); sh.Set( "Pulse", p[ P_PULSE ] );
@@ -60,7 +65,11 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { 1.f, 1.f, .5f, 4.f, .35f, .6f, .3f, .5f, .2f, 0.f, 0.f };
+	float p[ P_COUNT ] = { 1.f, 1.f, .5f, 4.f, .35f, .6f, .3f, .5f, .2f, 0.f, 0.f, 0.f, .5f };
+	std::vector< float > fft;
+	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
+	lp::Trigger trig;
+
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock; lp::Beat beat;
 	static const std::string FS;
 };

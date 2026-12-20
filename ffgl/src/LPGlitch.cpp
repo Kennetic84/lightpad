@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_RATE, P_COLS, P_AMOUNT, P_DECAY, P_SLIP, P_SPLIT, P_FREEZE, P_SMEAR, P_DROP, P_COUNT };
+enum : FFUInt32 { P_RATE, P_COLS, P_AMOUNT, P_DECAY, P_SLIP, P_SPLIT, P_FREEZE, P_SMEAR, P_DROP, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT };
 
 class LPGlitch : public CFFGLPlugin
 {
@@ -25,6 +25,10 @@ public:
 		SetParamInfof( P_FREEZE, "Freeze", FF_TYPE_STANDARD );
 		SetParamInfof( P_SMEAR, "Smear", FF_TYPE_STANDARD );
 		SetParamInfof( P_DROP, "Invert / drop out", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
+		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
+		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
 	{
@@ -39,9 +43,10 @@ public:
 		if( pGL->numInputTextures < 1 || pGL->inputTextures[ 0 ] == NULL ) return FF_FAIL;
 		const FFGLTextureStruct& in = *pGL->inputTextures[ 0 ];
 		FFGLTexCoords maxUV = GetMaxGLTexCoords( in );
-		float b; const double beats = beat.Update( bpm, barPhase, clock.Tick(), b );
+		const float dt = clock.Tick(); float b; const double beats = beat.Update( bpm, barPhase, dt, b );
 		const float rate = p[ P_RATE ] > 0.f ? p[ P_RATE ] : 1.f;
-		const double hits = beats * rate; const long long hit = (long long)std::floor( hits );
+		ReadFFT(); const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), rate, beats, b, fft, dt, p[ P_KSENS ] );
+		const long long hit = (long long)t.hit;
 		const bool fresh = held.Ensure( in.Width, in.Height, GL_RGBA8 );
 		if( fresh || hit != lastHit )
 		{ // a new hit: keep this frame – frozen columns show it until the next hit
@@ -57,7 +62,7 @@ public:
 		ScopedShaderBinding sb( sh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle ); tu.Bind( 1, held.Tex() );
 		sh.Set( "InputTexture", 0 ); sh.Set( "Held", 1 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
-		sh.Set( "Hit", (float)( hit % 100000 ) ); sh.Set( "Sec", (float)( hits - std::floor( hits ) ) * 60.f / b / rate );
+		sh.Set( "Hit", t.hit ); sh.Set( "Sec", t.since );
 		sh.Set( "N", (float)lp::Columns( p[ P_COLS ] ) ); sh.Set( "Amount", p[ P_AMOUNT ] ); sh.Set( "Decay", p[ P_DECAY ] );
 		sh.Set( "Slip", p[ P_SLIP ] ); sh.Set( "Split", p[ P_SPLIT ] ); sh.Set( "Freeze", p[ P_FREEZE ] ); sh.Set( "Smear", p[ P_SMEAR ] ); sh.Set( "Drop", p[ P_DROP ] );
 		quad.Draw();
@@ -65,7 +70,11 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { 1.f, 1.f, .5f, .3f, .6f, .4f, .3f, .3f, .2f };
+	float p[ P_COUNT ] = { 1.f, 1.f, .5f, .3f, .6f, .4f, .3f, .3f, .2f, 0.f, .5f };
+	std::vector< float > fft;
+	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
+	lp::Trigger trig;
+
 	FFGLShader sh, copySh; FFGLScreenQuad quad; lp::Target held; lp::Clock clock; lp::Beat beat; long long lastHit = -1;
 	static const std::string FS, COPY_FS;
 };
