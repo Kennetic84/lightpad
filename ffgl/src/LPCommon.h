@@ -82,6 +82,28 @@ struct Clock
 	}
 };
 
+// Resolume's beat clock: barPhase runs 0..1 over each bar. We count the bars ourselves so the beat position keeps
+// climbing (beats = bars * 4). If the host doesn't move the phase (no clock sent), we run on at its BPM (or 120).
+struct Beat
+{
+	long long bars = 0; float last = -1.f; double own = 0; float still = 0;
+	double Update( float bpm, float barPhase, float dt, float& bpmOut )
+	{
+		const float B = bpm > 1.f ? bpm : 120.f; bpmOut = B;
+		if( barPhase != last )
+		{
+			if( last >= 0.f && barPhase < last - .5f ) ++bars;      // the bar wrapped round
+			last = barPhase; still = 0;
+			return own = ( (double)bars + barPhase ) * 4.0;
+		}
+		still += dt;
+		if( still < .25f ) return own;                           // the host may simply not have ticked this frame
+		return own += dt * B / 60.0;                             // no clock from the host: free-run
+	}
+};
+// 0..1 fader -> number of columns 1..20 (20 = one per module column on a 1440-wide, 20-slot wall)
+inline int Columns( float v ){ int n = 1 + (int)std::floor( v * 19.f + .5f ); return n < 1 ? 1 : n > 20 ? 20 : n; }
+
 struct Rng
 {
 	uint32_t s = 0x12345678u;

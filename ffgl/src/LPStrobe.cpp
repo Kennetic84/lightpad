@@ -1,0 +1,92 @@
+// LP Strobe – a beat-locked blinder for techno. Darkens the clip and hits it with flashes on Resolume's BPM, either the
+// whole frame or column by column (chase, bounce, random, centre-out) – with 20 columns it lines up with a wall built
+// from module columns on a 20-slot (e.g. 1440 px) canvas.
+#include "LPCommon.h"
+#include <string>
+using namespace ffglex;
+
+enum : FFUInt32 { P_MODE, P_RATE, P_COLS, P_FLASH, P_DECAY, P_DARK, P_COLOUR, P_COUNT };
+
+class LPStrobe : public CFFGLPlugin
+{
+public:
+	LPStrobe()
+	{
+		SetMinInputs( 1 ); SetMaxInputs( 1 );
+		SetOptionParamInfo( P_MODE, "Mode", 6, p[ P_MODE ] );
+		const char* modes[] = { "All", "Chase", "Bounce", "Random", "Centre out", "Fill up" };
+		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_MODE, i, modes[ i ], (float)i );
+		SetOptionParamInfo( P_RATE, "Rate", 6, p[ P_RATE ] );
+		const char* rates[] = { "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat", "1/8 beat" };
+		const float rv[] = { .25f, .5f, 1.f, 2.f, 4.f, 8.f };
+		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_RATE, i, rates[ i ], rv[ i ] );
+		SetParamInfof( P_COLS, "Columns (1-20)", FF_TYPE_STANDARD );
+		SetParamInfof( P_FLASH, "Flash", FF_TYPE_STANDARD );
+		SetParamInfof( P_DECAY, "Decay (short - long)", FF_TYPE_STANDARD );
+		SetParamInfof( P_DARK, "Dark between", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_COLOUR, "Colour", 5, p[ P_COLOUR ] );
+		const char* cols[] = { "White", "Clip", "Gold", "Red", "Blue" };
+		for( int i = 0; i < 5; ++i ) SetParamElementInfo( P_COLOUR, i, cols[ i ], (float)i );
+	}
+	FFResult InitGL( const FFGLViewportStruct* vp ) override
+	{
+		if( !sh.Compile( lp::VS, FS.c_str() ) || !quad.Initialise() ){ DeInitGL(); return FF_FAIL; }
+		return CFFGLPlugin::InitGL( vp );
+	}
+	FFResult DeInitGL() override { sh.FreeGLResources(); quad.Release(); return FF_SUCCESS; }
+	FFResult SetFloatParameter( unsigned int i, float v ) override { if( i >= P_COUNT ) return FF_FAIL; p[ i ] = v; return FF_SUCCESS; }
+	float GetFloatParameter( unsigned int i ) override { return i < P_COUNT ? p[ i ] : 0.f; }
+	FFResult ProcessOpenGL( ProcessOpenGLStruct* pGL ) override
+	{
+		if( pGL->numInputTextures < 1 || pGL->inputTextures[ 0 ] == NULL ) return FF_FAIL;
+		const FFGLTextureStruct& in = *pGL->inputTextures[ 0 ];
+		FFGLTexCoords maxUV = GetMaxGLTexCoords( in );
+		float b; const double beats = beat.Update( bpm, barPhase, clock.Tick(), b );
+		const float rate = p[ P_RATE ] > 0.f ? p[ P_RATE ] : 1.f;
+		const double hits = beats * rate;
+		ScopedShaderBinding sb( sh.GetGLID() );
+		lp::TexUnits tu; tu.Bind( 0, in.Handle );
+		sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
+		sh.Set( "Hit", (float)std::floor( std::fmod( hits, 100000.0 ) ) ); sh.Set( "HitFrac", (float)( hits - std::floor( hits ) ) );
+		sh.Set( "SecPerHit", 60.f / b / rate );
+		sh.Set( "Mode", p[ P_MODE ] ); sh.Set( "N", (float)lp::Columns( p[ P_COLS ] ) );
+		sh.Set( "Flash", p[ P_FLASH ] ); sh.Set( "Decay", p[ P_DECAY ] ); sh.Set( "Dark", p[ P_DARK ] ); sh.Set( "Colour", p[ P_COLOUR ] );
+		quad.Draw();
+		return FF_SUCCESS;
+	}
+
+private:
+	float p[ P_COUNT ] = { 0.f, 1.f, 1.f, .9f, .35f, .7f, 0.f };
+	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock; lp::Beat beat;
+	static const std::string FS;
+};
+
+static CFFGLPluginInfo PluginInfo( PluginFactory< LPStrobe >, "LPST", "LP Strobe", 2, 1, 1, 0, FF_EFFECT,
+	"Beat-locked blinder: whole frame or column chases on the BPM", "Lightpad by Ignition House" );
+
+const std::string LPStrobe::FS = std::string( R"(#version 410 core
+uniform sampler2D InputTexture; uniform vec2 MaxUV;
+uniform float Hit, HitFrac, SecPerHit, Mode, N, Flash, Decay, Dark, Colour;
+in vec2 uv; out vec4 fragColor;
+)" ) + lp::GLSL_COMMON + R"(
+// how many hits ago this column was last lit (0 = by the current hit), or -1 if it isn't lit in this pattern
+float litAgo(float c){
+  if(Mode < .5) return 0.;                                                       // All
+  if(Mode < 1.5) return mod(Hit - c, N);                                          // Chase: one column per hit, the ones before fade
+  if(Mode < 2.5){ float L = max(2. * N - 2., 1.), k = mod(Hit, L); float at = k < N ? k : L - k; return at == c ? 0. : -1.; }   // Bounce
+  if(Mode < 3.5){ float pick = floor(h11(Hit * 7.13) * N); return (c == pick || h11(Hit * 3.7 + c * 1.31) < .22) ? 0. : -1.; }  // Random
+  if(Mode < 4.5){ float hN = ceil(N * .5), d = abs(c - (N - 1.) * .5); float ring = floor(d + .01); return mod(Hit, hN) == ring ? 0. : -1.; }   // Centre out
+  float k = mod(Hit, N); return c <= k ? k - c : -1.;                             // Fill up: left to right, then starts over
+}
+void main(){
+  vec4 cin = texture(InputTexture, uv * MaxUV); vec3 col = unpremul(cin);
+  float c = min(floor(uv.x * N), N - 1.);
+  float ago = litAgo(c);
+  float sec = (max(ago, 0.) + HitFrac) * SecPerHit;
+  float env = ago < 0. ? 0. : exp(-sec * mix(26., 3., Decay));
+  vec3 fc = Colour < .5 ? vec3(1.) : Colour < 1.5 ? min(col * 2.2 + .15, vec3(1.)) : Colour < 2.5 ? vec3(1., .75, .3) : Colour < 3.5 ? vec3(1., .1, .05) : vec3(.15, .35, 1.);
+  vec3 rgb = col * (1. - Dark) + fc * Flash * env * 1.2;
+  rgb = min(rgb, vec3(1.));
+  fragColor = vec4(rgb, max(cin.a, max(rgb.r, max(rgb.g, rgb.b))));
+}
+)";
