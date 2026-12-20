@@ -1,0 +1,44 @@
+name: Build Resolume plugins (FFGL)
+
+on:
+  push:
+    paths: [ 'ffgl/src/**', '.github/workflows/ffgl.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Get the Resolume FFGL SDK
+        run: git clone --depth 1 https://github.com/resolume/ffgl.git sdk
+      - name: Build the plugins
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force sdk/source/plugins/Lightpad | Out-Null
+          Copy-Item ffgl/src/* sdk/source/plugins/Lightpad/
+          $tpl = Get-Content sdk/build/windows/AddSubtract.vcxproj -Raw
+          foreach ($p in @('LPFire', 'LPFireworks')) {
+            $x = $tpl.Replace('..\..\source\plugins\AddSubtract\AddSubtract.cpp', "..\..\source\plugins\Lightpad\$p.cpp")
+            $x = $x.Replace('..\..\source\plugins\AddSubtract\AddSubtract.h', '..\..\source\plugins\Lightpad\LPCommon.h')
+            $x = $x.Replace('8EE99351-6226-415E-B2E9-2DCB2985F371', [guid]::NewGuid().ToString().ToUpper())
+            Set-Content "sdk/build/windows/$p.vcxproj" $x
+            msbuild "sdk/build/windows/$p.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /m /v:minimal
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          New-Item -ItemType Directory -Force ffgl/dist | Out-Null
+          Copy-Item sdk/binaries/x64/Release/LPFire.dll, sdk/binaries/x64/Release/LPFireworks.dll ffgl/dist/
+          Get-ChildItem ffgl/dist
+      - name: Put the built plugins in the repo (ffgl/dist)
+        shell: pwsh
+        run: |
+          git config user.name "lightpad-build"
+          git config user.email "lightpad-build@users.noreply.github.com"
+          git add ffgl/dist
+          git commit -m "Built Resolume plugins [skip ci]"
+          git pull --rebase
+          git push
