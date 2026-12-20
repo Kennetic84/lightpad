@@ -14,7 +14,7 @@ const dgram = require('dgram');
 const os = require('os');
 const { spawn } = require('child_process');
 
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 const resolume = require('./resolume');
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };

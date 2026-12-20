@@ -58,10 +58,35 @@ async function fetchComp(){
   S.comp = simplify(c); return S.comp;
 }
 
-// ── setting values: one request at a time per parameter, the newest value wins ──
+// ── setting values ──
+// Resolume takes new values over its websocket ({ action: 'set', parameter: '/parameter/by-id/<id>', value }) – the same
+// way its own web example does. Node 22+ has WebSocket built in; on an older Node we fall back to REST.
+let ws = null, wsOpen = false, wsUrl = '', wsQueue = new Map(), wsRetry = 0;
+function wsConnect(){
+  const url = `ws://${S.host}:${S.port}/api/v1`;
+  if(ws && wsUrl === url) return;
+  if(ws){ try { ws.close(); } catch(_){} }
+  wsUrl = url; wsOpen = false;
+  try { ws = new WebSocket(url); } catch(e){ ws = null; return; }
+  const me = ws;
+  ws.onopen = () => { if(ws !== me) return; wsOpen = true; wsRetry = 0; console.log('Resolume: connected to', url);
+    for(const [id, value] of wsQueue) wsSend(id, value); wsQueue.clear(); };
+  ws.onmessage = () => {};          // Resolume sends the whole composition here too – the app reads it over REST instead
+  ws.onclose = () => { if(ws !== me) return; ws = null; wsOpen = false;
+    setTimeout(() => { if(!ws) wsConnect(); }, Math.min(5000, 500 * ++wsRetry)); };
+  ws.onerror = () => {};
+}
+function wsSend(id, value){
+  try { ws.send(JSON.stringify({ action: 'set', parameter: '/parameter/by-id/' + id, value })); return true; } catch(_){ return false; }
+}
 const pend = new Map(), busy = new Set();
 function setParam(id, value){
   id = String(id); if(!/^\d+$/.test(id)) return;
+  if(typeof WebSocket === 'function'){
+    wsConnect();
+    if(wsOpen && wsSend(id, value)) return;
+    wsQueue.set(id, value); return;                   // sent as soon as the connection is up (newest value only)
+  }
   pend.set(id, value); if(!busy.has(id)) flush(id);
 }
 async function flush(id){
@@ -71,7 +96,7 @@ async function flush(id){
     const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 1500);
     try {
       const r = await fetch(base() + '/parameter/by-id/' + id, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value }), signal: ac.signal });
-      if(!r.ok && !S.warned){ S.warned = true; console.log('Resolume: could not set a value (HTTP ' + r.status + ')'); }
+      if(!r.ok && !S.warned){ S.warned = true; console.log('Resolume: could not set a value (HTTP ' + r.status + ') – update Node.js to version 22 or newer'); }
     } catch(e){ if(!S.warned){ S.warned = true; console.log('Resolume: no answer from', base(), '–', e.message); } }
     finally { clearTimeout(t); }
   }
@@ -119,6 +144,7 @@ async function handle(c, m){
     const p = +m.port; if(p > 0 && p < 65536) S.port = p;
   }
   if(m.op === 'get'){
+    if(typeof WebSocket === 'function') wsConnect();
     try { const comp = await fetchComp(); S.warned = false; c.send(JSON.stringify({ t: 'rz', ok: true, comp })); }
     catch(e){ c.send(JSON.stringify({ t: 'rz', ok: false, error: e.name === 'AbortError' ? 'timeout' : String(e.message || e) })); }
     return;
