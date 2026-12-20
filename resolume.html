@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightpad – Resolume plugins</title>
+<style>
+  :root{ --bg:#0b0c0e; --panel:#15181d; --line:#262a31; --ink:#ebe7df; --dim:#8d929b; --acc:#ff6a2a; --acc2:#ffd27a; }
+  *{ box-sizing:border-box }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif }
+  main{ max-width:760px; margin:0 auto; padding:40px 22px 80px }
+  h1{ font-size:34px; margin:0 0 6px; letter-spacing:.5px }
+  h1 span{ color:var(--acc) }
+  h2{ font-size:21px; margin:42px 0 10px; color:var(--acc2) }
+  p.lead{ color:var(--dim); margin:0 0 26px }
+  .btn{ display:inline-block; background:var(--acc); color:#140800; font-weight:700; text-decoration:none; padding:14px 22px; border-radius:10px; margin:6px 10px 6px 0 }
+  .btn.ghost{ background:transparent; color:var(--ink); border:1px solid var(--line) }
+  ol{ padding-left:22px } li{ margin:8px 0 }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0 }
+  code, kbd{ background:#20242b; border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:14px }
+  a{ color:var(--acc2) }
+  .note{ color:var(--dim); font-size:14px }
+  table{ border-collapse:collapse; width:100% } td{ border-bottom:1px solid var(--line); padding:8px 6px; vertical-align:top } td:first-child{ white-space:nowrap; color:var(--acc2) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lightpad <span>plugins</span> til Resolume</h1>
+  <p class="lead">Fem effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit), lavet til mørke rum, techno og LED-vægge bygget af søjler. De fire nederste følger Resolumes BPM, så de rammer beatet af sig selv.</p>
+  <a class="btn" href="ffgl/dist/lightpad-resolume-plugins.zip" download>Hent plugins (.zip)</a>
+  <a class="btn ghost" href="download.html">Hent Lightpad</a>
+
+  <h2>Sådan installerer du dem</h2>
+  <ol>
+    <li>Pak zip-filen ud. Den indeholder fem filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code> og <code>LPGlitch.dll</code>.</li>
+    <li>Læg dem i <code>Dokumenter\Resolume Arena\Extra Effects</code>. Findes mappen ikke, så lav den (hedder dit program Avenue, er det <code>Resolume Avenue\Extra Effects</code>).</li>
+    <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. Træk dem ind på et klip, et lag eller hele kompositionen som enhver anden effekt.</li>
+    <li>Kommer der en ny version, så luk Resolume, læg de nye filer oven i de gamle og start igen.</li>
+  </ol>
+  <p class="note">Effekterne der følger beatet bruger Resolumes tempo (tap, MIDI-clock eller Ableton Link) – sæt BPM rigtigt øverst i Resolume, så sidder de på musikken.</p>
+
+  <h2>Søjlerne på LED-væggen</h2>
+  <div class="card">
+    <p>Strobe, Beams og Column Glitch deler billedet i <b>søjler</b> (1–20). Med <b>20</b> rammer de præcis én modulsøjle hver på en væg der er mappet som 20 felter i bredden – fx 1440 px med 72 px pr. søjle, hvor tomme felter er mellemrum. Så blinker, lyser og glitcher hver fysiske søjle for sig, og mellemrummene forbliver mørke. Står din væg anderledes, så sæt Columns til det antal felter din komposition er delt i.</p>
+  </div>
+
+  <h2>LP Fire</h2>
+  <p>Det der bevæger sig, lyser eller har en kant i klippet, går i brand. Flammerne stiger op, bølger og brænder ud i tunger.</p>
+  <div class="card"><table>
+    <tr><td>Source</td><td>Venstre: det der lyser og kanterne brænder. Højre: kun det der bevæger sig.</td></tr>
+    <tr><td>Sensitivity</td><td>Hvor let det fænger.</td></tr>
+    <tr><td>Amount</td><td>Hvor meget ild.</td></tr>
+    <tr><td>Flame height</td><td>Hvor højt flammerne når, før de køler af.</td></tr>
+    <tr><td>Turbulence</td><td>Hvor meget flammerne bølger fra side til side.</td></tr>
+    <tr><td>Colour</td><td>Fra almindelig ild over i gas-farver (grøn, blå, lilla).</td></tr>
+    <tr><td>Image</td><td>Hvor meget af det originale klip der ses bag ilden.</td></tr>
+  </table></div>
+
+  <h2>LP Fireworks</h2>
+  <p>Fyrværkeri skydes af der hvor klippet bevæger sig (eller lyser), i klippets egne farver eller guld – med gnister, tyngdekraft og trails som i Lightpads New Year-effekt.</p>
+  <div class="card"><table>
+    <tr><td>Source</td><td>Venstre: lyse steder. Højre: bevægelse.</td></tr>
+    <tr><td>Sensitivity</td><td>Hvor lidt der skal til for at affyre.</td></tr>
+    <tr><td>Amount</td><td>Hvor mange skud.</td></tr>
+    <tr><td>Size</td><td>Hvor store skuddene bliver.</td></tr>
+    <tr><td>Trails</td><td>Hvor lange striber gnisterne trækker – i top lange, hængende pilegrene.</td></tr>
+    <tr><td>Gravity</td><td>Hvor hurtigt det hele falder.</td></tr>
+    <tr><td>Colour</td><td>Venstre: klippets farve dér hvor skuddet går af. Højre: guld.</td></tr>
+    <tr><td>Rockets</td><td>0: skuddet springer på stedet. Op: en raket flyver først op nedefra.</td></tr>
+    <tr><td>Image</td><td>Hvor meget af klippet der ses bagved.</td></tr>
+  </table></div>
+
+  <h2>LP Strobe</h2>
+  <p>En blinder der sidder på beatet: billedet holdes mørkt, og der slås flash – på hele billedet eller søjle for søjle.</p>
+  <div class="card"><table>
+    <tr><td>Mode</td><td><b>All</b> hele billedet · <b>Chase</b> én søjle ad gangen med hale · <b>Bounce</b> frem og tilbage · <b>Random</b> tilfældige søjler · <b>Centre out</b> fra midten og ud · <b>Fill up</b> fylder fra venstre.</td></tr>
+    <tr><td>Rate</td><td>Hvor tit: 1 takt, ½ takt, 1 slag, ½, ¼, ⅛ slag.</td></tr>
+    <tr><td>Columns</td><td>1–20 søjler (20 = én pr. modulsøjle).</td></tr>
+    <tr><td>Flash</td><td>Hvor hårdt der slås.</td></tr>
+    <tr><td>Decay</td><td>Kort skarpt blitz … langt fald.</td></tr>
+    <tr><td>Dark between</td><td>Hvor mørkt klippet er mellem slagene (0 = klippet som det er).</td></tr>
+    <tr><td>Colour</td><td>White, Clip (klippet selv lyser op), Gold, Red, Blue.</td></tr>
+  </table></div>
+
+  <h2>LP Beams</h2>
+  <p>Klippet bliver til lysstråler gennem røg, som movingheads i et mørkt rum. Hver søjle er en lampe, der tager sin farve (og evt. styrke) fra klippet i den søjle, og lamperne svinger på beatet.</p>
+  <div class="card"><table>
+    <tr><td>Pattern</td><td><b>Parallel</b> alle sammen · <b>Fan</b> vifter ud og ind · <b>Wave</b> en bølge hen over væggen · <b>Cross</b> hveranden modsat · <b>Scatter</b> hver sin vej · <b>Still</b> lige ned.</td></tr>
+    <tr><td>Lamps</td><td>1–20 lamper (20 = én pr. modulsøjle).</td></tr>
+    <tr><td>Swing</td><td>Hvor langt de svinger.</td></tr>
+    <tr><td>Speed</td><td>Én sving-runde på 4 takter, 2 takter, 1 takt, ½ takt eller 1 slag.</td></tr>
+    <tr><td>Beam width</td><td>Smal laser … bred spot.</td></tr>
+    <tr><td>Haze</td><td>Hvor meget røg strålerne skærer igennem.</td></tr>
+    <tr><td>Pulse on beat</td><td>Strålerne slår op på hvert slag.</td></tr>
+    <tr><td>Follow clip brightness</td><td>0: alle lamper fuldt tændt. Op: en lampe er kun så stærk som klippet i dens søjle.</td></tr>
+    <tr><td>Colour</td><td>Klippets farver … hvidt lys.</td></tr>
+    <tr><td>Lamps at</td><td>Lamperne sidder i toppen eller bunden.</td></tr>
+    <tr><td>Image</td><td>Hvor meget af klippet der ses bag strålerne (0 = kun stråler, resten gennemsigtigt).</td></tr>
+  </table></div>
+
+  <h2>LP Column Glitch</h2>
+  <p>Billedet rives i stykker langs væggens søjler på beatet og samler sig igen mellem slagene – i stedet for at glitche på tværs af hele skærmen. Hvert slag vælger nye søjler.</p>
+  <div class="card"><table>
+    <tr><td>Rate</td><td>Hvor tit det slår til.</td></tr>
+    <tr><td>Columns</td><td>1–20 søjler.</td></tr>
+    <tr><td>Amount</td><td>Hvor mange søjler der går i stykker pr. slag.</td></tr>
+    <tr><td>Decay</td><td>Venstre: springer straks tilbage. Højre: bliver i stykker til næste slag.</td></tr>
+    <tr><td>Slip</td><td>Søjlen glider op/ned og i blokke.</td></tr>
+    <tr><td>RGB split</td><td>Farverne skilles ad.</td></tr>
+    <tr><td>Freeze</td><td>Søjlen fryser på billedet fra sidste slag.</td></tr>
+    <tr><td>Smear</td><td>Én linje trækkes ned gennem hele søjlen.</td></tr>
+    <tr><td>Invert / drop out</td><td>Søjler bliver negative eller sorte.</td></tr>
+  </table></div>
+
+  <h2>Gode kombinationer</h2>
+  <ul>
+    <li><b>Peak-time:</b> LP Strobe (Chase, ½ slag, 20 søjler) oven på et roligt klip.</li>
+    <li><b>Røgrum:</b> LP Beams (Fan, Image 0) på et lag over Lightpads NDI – lamperne får farven fra Lightpad.</li>
+    <li><b>Drop:</b> LP Column Glitch på kompositionen med Decay i bund og Amount op ved droppet.</li>
+    <li><b>Nytår:</b> LP Fireworks på et kamera-feed af dansegulvet – folk der bevæger sig, sender fyrværkeri op.</li>
+  </ul>
+
+  <h2>Sådan bliver de lavet</h2>
+  <div class="card">
+    <p>Plugins'ene er FFGL-effekter (Resolumes plugin-format): lidt C++ der styrer grafikkortet, og shaders (små programmer der tegner hver pixel) – samme slags kode som Lightpads egne effekter. Kildekoden ligger i <a href="https://github.com/Kennetic84/lightpad/tree/main/ffgl">lightpad / ffgl</a>.</p>
+    <p>Når koden ændres, bygger GitHub selv Windows-filerne med Resolumes officielle FFGL-værktøjer og lægger dem i <code>ffgl/dist</code> – der skal ikke installeres noget på din PC. Vil du have en ny effekt eller en ændring, så beskriv den for Claude, så bliver den skrevet, testet og bygget på samme måde.</p>
+  </div>
+  <p class="note">Lightpad by Ignition House.</p>
+</main>
+</body>
+</html>

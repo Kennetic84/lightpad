@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.4 – 20. dec. 2026
+- **Resolume plugins**: ny side *resolume.html* (link under Extra og på download-siden) med fem FFGL-effekter til Resolume – LP Fire, LP Fireworks, LP Strobe, LP Beams og LP Column Glitch – samt installation og guide til hver fader. Kildekode i `ffgl/src`, bygges automatisk af GitHub Actions til `ffgl/dist`
+
 ## 1.9.3 – 19. dec. 2026
 - YouTube-klip starter altid med Trails på 0 (også midnat-cue med video). *Video (as is)* har Trails på 0 som standard
 
