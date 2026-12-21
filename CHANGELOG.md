@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.5 – 21. dec. 2026
+- Nyt Resolume-plugin: **LP Wire Room** – rum af gitterlinjer i perspektiv med pulser på BPM/kick, reveal, beam (envelope på position), skakternet i to farver, farveskift på slag, rejse ind/ud, glød, dybde-fade, flytbart centrum og fire måder at blande med klippet. Windows og Mac. Virker på Resolume 7.21 (ingen Wire)
+
 ## 1.10.4 – 21. dec. 2026
 - Nyt Resolume-plugin: **LP Mask Shapes** (kilde) – linjer, kryds, firkant, diamant, cirkel, X og stjerne der skydes ud fra midten på BPM eller kick. Shape-slider der morpher (trappe-envelope = én form ad gangen), Auto shape, tykkelse, feather, vinkel, retning (ud/ind/ud og tilbage/skiftevis), stil (streg/fill/bands), ease, fade, søjle-tilstand, centrum, transparent baggrund, invert. Windows og Mac
 
