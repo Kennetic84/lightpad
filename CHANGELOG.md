@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.4 – 21. dec. 2026
+- Nyt Resolume-plugin: **LP Mask Shapes** (kilde) – linjer, kryds, firkant, diamant, cirkel, X og stjerne der skydes ud fra midten på BPM eller kick. Shape-slider der morpher (trappe-envelope = én form ad gangen), Auto shape, tykkelse, feather, vinkel, retning (ud/ind/ud og tilbage/skiftevis), stil (streg/fill/bands), ease, fade, søjle-tilstand, centrum, transparent baggrund, invert. Windows og Mac
+
 ## 1.10.3 – 20. dec. 2026
 - Bro 1.8.2: holder ikke længere forbindelsen til Resolume åben – den lukkes efter et par sekunder uden ændringer (undtagen mens sequenceren kører), og opdateringer hentes med en forbindelse der lukkes med det samme. En åben forbindelse kunne forhindre Resolume i at lukke
 

@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cmath>
 #include <vector>
+#include <algorithm>
+#include <cstring>
 #include <string>
 typedef void* EGLDisplay; typedef void* EGLConfig; typedef void* EGLContext; typedef int EGLint; typedef unsigned EGLenum; typedef unsigned EGLBoolean;
 static void* (*gp)(const char*);
@@ -30,7 +32,7 @@ int main(int argc, char** argv){
   L(void(*)(GLsizei, GLuint*), glGenVertexArrays); L(void(*)(GLuint), glBindVertexArray);
   FFMixed in; in.UIntValue = 0;
   PluginInfoStruct* info = (PluginInfoStruct*)PM(FF_GET_INFO, in, 0).PointerValue;
-  printf("plugin %.16s\n", info->PluginName);
+  printf("plugin %.16s\n", info->PluginName); const bool source = info->PluginType == FF_SOURCE;
   if(PM(FF_INITIALISE_V2, in, 0).UIntValue != FF_SUCCESS){ puts("initialise FAIL"); return 1; }
   unsigned np = PM(FF_GET_NUM_PARAMETERS, in, 0).UIntValue; int fftIdx = -1;
   for(unsigned i = 0; i < np; i++){ in.UIntValue = i; unsigned t = PM(FF_GET_PARAMETER_TYPE, in, 0).UIntValue; const char* nm = (const char*)PM(FF_GET_PARAMETER_NAME, in, 0).PointerValue;
@@ -53,7 +55,8 @@ int main(int argc, char** argv){
   // optional param overrides: idx=value
   for(int i = 3; i < argc; i++){ unsigned idx; float v; if(sscanf(argv[i], "%u=%f", &idx, &v) == 2){ SetParameterStruct s; s.ParameterNumber = idx; memcpy(&s.NewParameterValue.UIntValue, &v, 4); in.PointerValue = &s; PM(FF_SET_PARAMETER, in, inst); } }
   FFGLTextureStruct ts = { W, H, W, H, tin }; FFGLTextureStruct* tsp = &ts;
-  ProcessOpenGLStruct pgl = { 1, &tsp, fbo };
+  ProcessOpenGLStruct pgl = { source ? 0u : 1u, source ? nullptr : &tsp, fbo };
+  if(source) std::fill(px.begin(), px.end(), 0);   // a source is compared with black
   const float bpm = 128; const int frames = 120; double avgDiff = 0; std::vector<unsigned char> out(W * H * 4);
   for(int f = 0; f < frames; f++){
     double t = f / 60.0; SetBeatinfoStruct bi = { bpm, (float)fmod(t * bpm / 60 / 4, 1.0) }; in.PointerValue = &bi; PM(FF_SET_BEATINFO, in, inst);
