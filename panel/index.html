@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0c0e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; connect-src https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<title>AI-panel</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1>AI-panel</h1>
+  <button id="btnNew" type="button">Nyt møde</button>
+  <button id="btnSet" type="button">Opsætning</button>
+</header>
+<section id="seats" aria-label="Deltagere"></section>
+<main id="log" aria-live="polite"></main>
+<footer>
+  <p id="status" role="status">Klar</p>
+  <button id="talk" type="button">Tryk og tal</button>
+  <form id="typed"><input id="text" type="text" autocomplete="off" placeholder="… eller skriv her" aria-label="Skriv til panelet"><button type="submit">Send</button></form>
+</footer>
+<dialog id="settings">
+  <form method="dialog" id="setForm">
+    <h2>Opsætning</h2>
+    <p>Nøglerne gemmes kun i denne browser og sendes kun til den tjeneste, de hører til. Sæt et lavt forbrugsloft hos hver tjeneste.</p>
+    <div id="keys"></div>
+    <label>Runder før bolden er din igen
+      <select id="rounds"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+    <label class="check"><input type="checkbox" id="speak"> Læs svarene højt</label>
+    <label class="check"><input type="checkbox" id="auto"> Lyt automatisk igen, når de er færdige</label>
+    <div class="row"><button type="button" id="wipe">Slet nøgler</button><button value="ok" id="save">Gem</button></div>
+  </form>
+</dialog>
+<script src="panel.js"></script>
+</body>
+</html>
