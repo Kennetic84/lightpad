@@ -62,6 +62,10 @@ int main(int argc, char** argv){
     double t = f / 60.0; SetBeatinfoStruct bi = { bpm, (float)fmod(t * bpm / 60 / 4, 1.0) }; in.PointerValue = &bi; PM(FF_SET_BEATINFO, in, inst);
     double kickPh = fmod(t, 60.0 / bpm);
     if(fftIdx >= 0) for(int k = 0; k < 512; k++){ float v = 0.02f + (k < 30 ? 0.6f * (float)exp(-kickPh * 18) + .1f : 0); SetParameterElementValueStruct sv; sv.ParameterNumber = fftIdx; sv.ElementNumber = k; memcpy(&sv.NewParameterValue.UIntValue, &v, 4); in.PointerValue = &sv; PM(FF_SET_PARAMETER_ELEMENT_VALUE, in, inst); }
+    { // a white box moves across the input, so effects that react to motion have something to see
+      std::vector<unsigned char> fr(px); int bx = 40 + (f * 4) % (W - 140), by = H / 2 - 50;
+      if(!source) for(int y = by; y < by + 100; y++) for(int x = bx; x < bx + 80; x++){ unsigned char* q = &fr[(y * W + x) * 4]; q[0] = q[1] = q[2] = 255; }
+      glBindTexture(GL_TEXTURE_2D, tin); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, fr.data()); glBindTexture(GL_TEXTURE_2D, 0); }
     glBindFramebuffer(GL_FRAMEBUFFER, fbo); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
     in.PointerValue = &pgl; unsigned r = PM(FF_PROCESS_OPENGL, in, inst).UIntValue;
     if(r != FF_SUCCESS){ printf("process FAIL frame %d\n", f); return 3; }

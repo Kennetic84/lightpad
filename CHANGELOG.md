@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.6 – 22. dec. 2026
+- Nyt Resolume-plugin: **LP Motion Mask** – viser kun det der bevæger sig (sammenligner med sidste billede). Sensitivity, noise filter, grow, trail, softness, ignore light changes, visning af selve masken, sort eller gennemsigtig baggrund. Testværten flytter nu en firkant i billedet, så bevægelses-effekter også testes
+
 ## 1.10.5 – 21. dec. 2026
 - Nyt Resolume-plugin: **LP Wire Room** – rum af gitterlinjer i perspektiv med pulser på BPM/kick, reveal, beam (envelope på position), skakternet i to farver, farveskift på slag, rejse ind/ud, glød, dybde-fade, flytbart centrum og fire måder at blande med klippet. Windows og Mac. Virker på Resolume 7.21 (ingen Wire)
 
