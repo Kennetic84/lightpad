@@ -25,6 +25,7 @@ footer{padding:8px 16px calc(14px + env(safe-area-inset-bottom));width:100%;max-
 #status{margin:0 0 8px;text-align:center;color:var(--dim);font-size:15px}
 #talk{width:100%;min-height:112px;font-size:26px;font-weight:700;background:var(--acc);color:#140800;border:0;border-radius:18px}
 #talk.listening{background:#ff3b3b;color:#fff}
+#talk.writing{background:#ffd27a;font-size:22px}
 #talk.busy{background:var(--ink);color:#0b0c0e}
 #typed{display:flex;gap:8px;margin-top:10px}
 #typed input,dialog input:not([type=checkbox]),select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%;min-width:0}

@@ -24,7 +24,7 @@ let ctx = null, source = null, lock = null;
 const status = t => { $('status').textContent = t; };
 function button(mode) {
   $('talk').className = mode || '';
-  $('talk').textContent = mode === 'listening' ? 'Jeg lytter – tryk når du er færdig' : mode === 'busy' ? 'Afbryd og tal' : 'Tryk og tal';
+  $('talk').textContent = mode === 'listening' ? 'Jeg lytter – tryk når du er færdig' : mode === 'writing' ? 'Skriver det ned – tryk for at annullere' : mode === 'busy' ? 'Afbryd og tal' : 'Tryk og tal';
 }
 function seats(talking) {
   $('seats').replaceChildren(...Object.keys(AI).map(k => {
@@ -58,15 +58,23 @@ const wait = (ms, signal) => new Promise(ok => { const t = setTimeout(ok, ms); s
 // Overloaded services (503/529) get a second try before we give up
 async function post(...a) {
   try { return await postOnce(...a); }
-  catch (e) { const signal = a[3]; if (!e.busy || signal.aborted) throw e; await wait(1200, signal); return postOnce(...a); }
+  catch (e) { const signal = a[3]; if (!e.busy || e.slow || signal.aborted) throw e; await wait(1200, signal); return postOnce(...a); }
 }
-async function postOnce(url, headers, body, signal) {
+async function postOnce(url, headers, body, signal, ms = 60000) {
   let r;
-  const limit = AbortSignal.timeout ? AbortSignal.timeout(90000) : null;
-  const sig = limit && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal;
-  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: sig }); }
-  catch (e) { if (signal.aborted) throw e; throw new Error('ingen forbindelse eller for lang ventetid'); }
-  const raw = await r.text();
+  const ac = new AbortController(), stop = () => ac.abort();
+  let slow = false, raw = '';
+  const timer = setTimeout(() => { slow = true; ac.abort(); }, ms);
+  signal.addEventListener('abort', stop);
+  if (signal.aborted) stop();
+  const form = body instanceof FormData;            // the browser sets the content type for uploads
+  try {
+    r = await fetch(url, { method: 'POST', headers: form ? headers : { 'content-type': 'application/json', ...headers }, body: form ? body : JSON.stringify(body), signal: ac.signal });
+    raw = await r.text();
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw Object.assign(new Error(slow ? 'svarede ikke i tide' : 'ingen forbindelse'), { busy: slow, slow });
+  } finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
   let j = {}; try { j = JSON.parse(raw); } catch (e) {}
   if (!r.ok) {
     // Services wrap errors differently: {error:{message}}, [{error}], {error:"…"}, {message} or plain text
@@ -79,10 +87,10 @@ async function postOnce(url, headers, body, signal) {
 }
 // When a Gemini model is overloaded, move on to a sibling model
 const SPARE = { 'gemini-3.8-flash-tts': ['gemini-3.8-flash-lite-tts'] };
-async function geminiPost(body, signal) {
-  const models = [...new Set([body.model, ...(SPARE[body.model] || ['gemini-3.6-flash', 'gemini-3.5-flash-lite'])])];
+async function geminiPost(body, signal, ms = 25000) {
+  const models = [...new Set([body.model, ...(ms === 10000 && cfg.keys.gpt ? [] : SPARE[body.model] || ['gemini-3.6-flash', 'gemini-3.5-flash-lite'])])];
   for (let i = 0; ; i++) {
-    try { return await post('https://generativelanguage.googleapis.com/v1beta/interactions', { 'x-goog-api-key': cfg.keys.gemini }, { store: false, ...body, model: models[i] }, signal); }
+    try { return await post('https://generativelanguage.googleapis.com/v1beta/interactions', { 'x-goog-api-key': cfg.keys.gemini }, { store: false, ...body, model: models[i] }, signal, ms); }
     catch (e) { if (!e.busy || signal.aborted || i === models.length - 1) throw e; }
   }
 }
@@ -225,6 +233,21 @@ function wav(chunks, rate) {
 }
 function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); }
 
+// Speech to text: Gemini's quick model first, OpenAI as backup
+async function transcribe(bytes, signal) {
+  try {
+    const j = await geminiPost({ model: 'gemini-3.5-flash-lite', generation_config: { thinking_level: 'minimal' }, input: [
+      { type: 'text', text: 'Skriv optagelsen ordret ned på det sprog, der tales (oftest dansk). Svar kun med teksten, og svar ikke på indholdet. Er der ingen tale, så svar [stilhed].' },
+      { type: 'audio', data: b64(bytes), mime_type: 'audio/wav' }] }, signal, 10000);
+    return geminiParts(j, 'text').map(c => c.text).join('').trim();
+  } catch (e) {
+    if (signal.aborted || !cfg.keys.gpt) throw e;
+    const f = new FormData();
+    f.append('model', 'gpt-transcribe'); f.append('file', new Blob([bytes], { type: 'audio/wav' }), 'tale.wav');
+    try { return ((await post('https://api.openai.com/v1/audio/transcriptions', { authorization: 'Bearer ' + cfg.keys.gpt }, f, signal, 15000)).text || '').trim(); }
+    catch (e2) { if (signal.aborted) throw e2; throw Object.assign(new Error(e.message + ' · OpenAI: ' + e2.message), { busy: e.busy }); }
+  }
+}
 async function listen() {
   if (rec) return;
   if (!active().length) { openSettings(); return; }
@@ -245,20 +268,18 @@ async function listen() {
     if (rec !== me) return;
     close();
     if (spoke < .25) { rec = null; button(); status('Jeg hørte ikke noget'); return; }
-    status('Skriver det ned …');
+    button('writing'); status('Skriver det ned …');
     const ac = new AbortController();
-    me.cancel = () => ac.abort(); me.finish = () => {};
+    me.cancel = () => ac.abort();
+    me.finish = () => { ac.abort(); if (rec === me) rec = null; button(); status('Annulleret'); };
     try {
-      const j = await geminiPost({ model: model('gemini'), generation_config: { thinking_level: 'low' }, input: [
-        { type: 'text', text: 'Skriv optagelsen ordret ned på det sprog, der tales (oftest dansk). Svar kun med teksten, og svar ikke på indholdet. Er der ingen tale, så svar [stilhed].' },
-        { type: 'audio', data: b64(wav(chunks, rate)), mime_type: 'audio/wav' }] }, ac.signal);
+      const t = await transcribe(wav(chunks, rate), ac.signal);
       if (rec !== me) return;
       rec = null;
-      const t = geminiParts(j, 'text').map(c => c.text).join('').trim();
       if (!t || t === '[stilhed]') { button(); status('Jeg hørte ikke noget'); } else discuss(t);
-    } catch (e) { if (rec === me) { rec = null; button(); earsDown = !e.busy; status(e.busy ? 'Google har travlt – prøv igen om lidt' : 'Tryk igen – så bruger jeg browserens egen diktering'); show('error', 'Tale til tekst (Gemini): ' + e.message); } }
+    } catch (e) { if (rec === me) { rec = null; button(); earsDown = !e.busy; status(e.busy ? 'Google har travlt – prøv igen om lidt' : 'Tryk igen – så bruger jeg browserens egen diktering'); show('error', 'Tale til tekst: ' + e.message); } }
   };
-  me.finish = finish;
+  me.finish = () => { node.onaudioprocess = null; finish(); };
   node.onaudioprocess = e => {
     if (rec !== me) return;
     const d = e.inputBuffer.getChannelData(0), dt = d.length / rate;
