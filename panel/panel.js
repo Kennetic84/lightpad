@@ -17,6 +17,7 @@ const model = k => cfg.models[k] || AI[k].model;
 let history = [];      // {who, text} – only what was actually shown/heard
 let run = null;        // AbortController for the current discussion
 let rec = null;        // current recording
+let earsDown = false;  // Gemini transcription failed: use the browser's dictation instead
 let ctx = null, source = null, lock = null;
 
 /* ── UI ── */
@@ -59,10 +60,14 @@ async function post(url, headers, body, signal) {
   const sig = limit && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal;
   try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: sig }); }
   catch (e) { if (signal.aborted) throw e; throw new Error('ingen forbindelse eller for lang ventetid'); }
-  const j = await r.json().catch(() => ({}));
+  const raw = await r.text();
+  let j = {}; try { j = JSON.parse(raw); } catch (e) {}
   if (!r.ok) {
-    const why = r.status === 401 || r.status === 403 ? 'nøglen blev afvist' : r.status === 429 ? 'kvoten er brugt, eller der mangler betaling' : r.status === 404 ? 'modellen findes ikke' : 'fejl ' + r.status;
-    throw new Error(why + (j.error?.message ? ' (' + String(j.error.message).slice(0, 200) + ')' : ''));
+    // Services wrap errors differently: {error:{message}}, [{error}], {error:"…"}, {message} or plain text
+    const o = Array.isArray(j) ? j[0] || {} : j, er = o.error ?? o;
+    const msg = String((typeof er === 'string' ? er : er.message || er.code || er.status) || raw || '').trim();
+    const why = /api.?key/i.test(msg) && r.status === 400 ? 'nøglen blev afvist' : r.status === 401 || r.status === 403 ? 'nøglen blev afvist' : r.status === 429 ? 'kvoten er brugt, eller der mangler betaling' : r.status === 404 ? 'modellen findes ikke' : 'fejl ' + r.status;
+    throw new Error(why + (msg ? ' (' + msg.slice(0, 300) + ')' : ''));
   }
   return j;
 }
@@ -209,7 +214,7 @@ function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 32768) 
 async function listen() {
   if (rec) return;
   if (!active().length) { openSettings(); return; }
-  if (!cfg.keys.gemini) return browserListen();
+  if (!cfg.keys.gemini || (earsDown && (window.SpeechRecognition || window.webkitSpeechRecognition))) return browserListen();
   audio();
   let cancelled = false, stream = null, node = null, src = null;
   const me = rec = { cancel() { cancelled = true; close(); }, finish() { cancelled = true; } };
@@ -237,7 +242,7 @@ async function listen() {
       rec = null;
       const t = geminiParts(j, 'text').map(c => c.text).join('').trim();
       if (!t || t === '[stilhed]') { button(); status('Jeg hørte ikke noget'); } else discuss(t);
-    } catch (e) { if (rec === me) { rec = null; button(); status('Klar'); show('error', 'Tale til tekst: ' + e.message); } }
+    } catch (e) { if (rec === me) { rec = null; button(); earsDown = true; status('Tryk igen – så bruger jeg browserens egen diktering'); show('error', 'Tale til tekst (Gemini): ' + e.message); } }
   };
   me.finish = finish;
   node.onaudioprocess = e => {
@@ -282,12 +287,15 @@ function openSettings() {
 }
 $('setForm').addEventListener('submit', () => {
   for (const k of Object.keys(AI)) {
-    cfg.keys[k] = $('key-' + k).value.trim();
+    cfg.keys[k] = $('key-' + k).value.replace(/\s+/g, '');
     const m = $('model-' + k).value.trim();
     if (m && m !== AI[k].model) cfg.models[k] = m; else delete cfg.models[k];
   }
+  earsDown = false;
   cfg.rounds = +$('rounds').value; cfg.speak = $('speak').checked; cfg.auto = $('auto').checked;
   status(saveCfg() ? 'Gemt' : 'Browseren kan ikke gemme nøglerne – de virker kun, til du lukker siden'); seats();
+  const kind = v => /^sk-ant-/.test(v) ? 'claude' : /^sk-/.test(v) ? 'gpt' : /^AIza/.test(v) ? 'gemini' : '';
+  for (const k of active()) { const t = kind(cfg.keys[k]); if (t && t !== k) show('error', 'Nøglen under ' + AI[k].name + ' ligner en nøgle til ' + AI[t].name + '. Er de byttet om?'); }
 });
 $('wipe').addEventListener('click', () => { stopAll(); cfg.keys = {}; saveCfg(); openSettings(); seats(); status('Nøglerne er slettet'); });
 $('btnSet').addEventListener('click', () => { stopAll(); openSettings(); });
