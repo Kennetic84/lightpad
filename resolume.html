@@ -16,6 +16,12 @@
   .btn{ display:inline-block; background:var(--acc); color:#140800; font-weight:700; text-decoration:none; padding:14px 22px; border-radius:10px; margin:6px 10px 6px 0 }
   .btn.ghost{ background:transparent; color:var(--ink); border:1px solid var(--line) }
   ol{ padding-left:22px } li{ margin:8px 0 }
+  .gal{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; margin:14px 0 26px }
+  .gal a{ display:block; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; color:inherit; text-decoration:none }
+  .gal a:hover{ border-color:var(--acc) }
+  .gal .pics{ display:grid; grid-template-columns:1fr 1fr; gap:2px; background:#000 }
+  .gal img{ width:100%; aspect-ratio:16/9; object-fit:cover; display:block }
+  .gal .t{ padding:10px 12px 12px } .gal .t b{ display:block; margin-bottom:3px } .gal .t span{ color:var(--dim); font-size:14px; line-height:1.4 }
   .card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0 }
   code, kbd{ background:#20242b; border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:14px }
   a{ color:var(--acc2) }
@@ -26,11 +32,26 @@
 <body>
 <main>
   <h1>Lightpad <span>plugins</span> til Resolume</h1>
-  <p class="lead">Fem effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De fire nederste følger Resolumes BPM, så de rammer beatet af sig selv.</p>
+  <p class="lead">Otte effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De beat-baserede følger Resolumes BPM – eller selve kicket i lyden.</p>
   <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins.zip">Hent til Windows (.zip)</a>
   <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins-mac.zip">Hent til Mac (.zip)</a>
   <a class="btn ghost" href="download.html">Hent Lightpad</a>
   <a class="btn ghost" href="opsaetning.html">Opsætning på PC'en</a>
+
+
+  <h2>Sådan ser de ud</h2>
+  <p class="note">Alle billeder er lavet af selve plugins'ene, på det samme testbillede (en DJ på en scene) – to indstillinger af hver. Klik for at se fadere og forklaring.</p>
+  <div class="gal">
+    <a href="#"><div class="pics"><img src="assets/fx/scene.jpg" alt="Testbilledet" loading="lazy"><img src="assets/fx/scene.jpg" alt="" loading="lazy" style="filter:grayscale(1) brightness(.5)"></div><div class="t"><b>Testbilledet</b><span>Det originale klip, før nogen effekt.</span></div></a>
+    <a href="#fire"><div class="pics"><img src="assets/fx/fire_a.jpg" alt="LP Fire" loading="lazy"><img src="assets/fx/fire_b.jpg" alt="LP Fire" loading="lazy"></div><div class="t"><b>LP Fire</b><span>Flammer der vokser op af kanterne i billedet – eller kun af det der bevæger sig.</span></div></a>
+    <a href="#fireworks"><div class="pics"><img src="assets/fx/fw_a.jpg" alt="LP Fireworks" loading="lazy"><img src="assets/fx/fw_b.jpg" alt="LP Fireworks" loading="lazy"></div><div class="t"><b>LP Fireworks</b><span>Raketter og gnister der skydes op fra lyse eller bevægende steder i klippet.</span></div></a>
+    <a href="#strobe"><div class="pics"><img src="assets/fx/st_a.jpg" alt="LP Strobe" loading="lazy"><img src="assets/fx/st_b.jpg" alt="LP Strobe" loading="lazy"></div><div class="t"><b>LP Strobe</b><span>Strobe på beatet – hele billedet, eller søjle for søjle som chase over væggen.</span></div></a>
+    <a href="#beams"><div class="pics"><img src="assets/fx/bm_a.jpg" alt="LP Beams" loading="lazy"><img src="assets/fx/bm_b.jpg" alt="LP Beams" loading="lazy"></div><div class="t"><b>LP Beams</b><span>Lampestråler i røg, én eller flere pr. søjle, der svinger og pulserer i takt.</span></div></a>
+    <a href="#glitch"><div class="pics"><img src="assets/fx/gl_a.jpg" alt="LP Column Glitch" loading="lazy"><img src="assets/fx/gl_b.jpg" alt="LP Column Glitch" loading="lazy"></div><div class="t"><b>LP Column Glitch</b><span>Billedet rives i stykker søjle for søjle på beatet og samler sig igen.</span></div></a>
+    <a href="#mask"><div class="pics"><img src="assets/fx/ms_a.jpg" alt="LP Mask Shapes (kilde)" loading="lazy"><img src="assets/fx/ms_b.jpg" alt="LP Mask Shapes (kilde)" loading="lazy"></div><div class="t"><b>LP Mask Shapes (kilde)</b><span>Former der skydes ud fra midten – til maske-laget oven på alle klip.</span></div></a>
+    <a href="#room"><div class="pics"><img src="assets/fx/wr_a.jpg" alt="LP Wire Room" loading="lazy"><img src="assets/fx/wr_b.jpg" alt="LP Wire Room" loading="lazy"></div><div class="t"><b>LP Wire Room</b><span>Et rum af neonlinjer i perspektiv med pulser der løber gennem det.</span></div></a>
+    <a href="#motion"><div class="pics"><img src="assets/fx/mm_a.jpg" alt="LP Motion Mask" loading="lazy"><img src="assets/fx/mm_b.jpg" alt="LP Motion Mask" loading="lazy"></div><div class="t"><b>LP Motion Mask</b><span>Viser kun det der bevæger sig – læg den før Fire, så brænder kun DJ'en.</span></div></a>
+  </div>
 
   <h2>Sådan installerer du dem – Windows</h2>
   <ol>
@@ -67,7 +88,7 @@
     <p>Rate ½ takt / 1 takt betyder hvert 2. / 4. kick. Hurtigere end 1 slag følger bare hvert kick.</p>
   </div>
 
-  <h2>LP Fire</h2>
+  <h2 id="fire">LP Fire</h2>
   <p>Det der bevæger sig, lyser eller har en kant i klippet, går i brand. Flammerne stiger op, bølger og brænder ud i tunger.</p>
   <div class="card"><table>
     <tr><td>Source</td><td>Venstre: det der lyser og kanterne brænder. Højre: kun det der bevæger sig.</td></tr>
@@ -79,7 +100,7 @@
     <tr><td>Image</td><td>Hvor meget af det originale klip der ses bag ilden.</td></tr>
   </table></div>
 
-  <h2>LP Fireworks</h2>
+  <h2 id="fireworks">LP Fireworks</h2>
   <p>Fyrværkeri skydes af der hvor klippet bevæger sig (eller lyser), i klippets egne farver eller guld – med gnister, tyngdekraft og trails som i Lightpads New Year-effekt.</p>
   <div class="card"><table>
     <tr><td>Source</td><td>Venstre: lyse steder. Højre: bevægelse.</td></tr>
@@ -93,7 +114,7 @@
     <tr><td>Image</td><td>Hvor meget af klippet der ses bagved.</td></tr>
   </table></div>
 
-  <h2>LP Strobe</h2>
+  <h2 id="strobe">LP Strobe</h2>
   <p>En blinder der sidder på beatet: billedet holdes mørkt, og der slås flash – på hele billedet eller søjle for søjle.</p>
   <div class="card"><table>
     <tr><td>Mode</td><td><b>All</b> hele billedet · <b>Chase</b> én søjle ad gangen med hale · <b>Bounce</b> frem og tilbage · <b>Random</b> tilfældige søjler · <b>Centre out</b> fra midten og ud · <b>Fill up</b> fylder fra venstre.</td></tr>
@@ -105,7 +126,7 @@
     <tr><td>Colour</td><td>White, Clip (klippet selv lyser op), Gold, Red, Blue.</td></tr>
   </table></div>
 
-  <h2>LP Beams</h2>
+  <h2 id="beams">LP Beams</h2>
   <p>Klippet bliver til lysstråler gennem røg, som movingheads i et mørkt rum. Hver søjle er en lampe, der tager sin farve (og evt. styrke) fra klippet i den søjle, og lamperne svinger på beatet.</p>
   <div class="card"><table>
     <tr><td>Pattern</td><td><b>Parallel</b> alle sammen · <b>Fan</b> vifter ud og ind · <b>Wave</b> en bølge hen over væggen · <b>Cross</b> hveranden modsat · <b>Scatter</b> hver sin vej · <b>Still</b> lige ned.</td></tr>
@@ -121,7 +142,7 @@
     <tr><td>Image</td><td>Hvor meget af klippet der ses bag strålerne (0 = kun stråler, resten gennemsigtigt).</td></tr>
   </table></div>
 
-  <h2>LP Column Glitch</h2>
+  <h2 id="glitch">LP Column Glitch</h2>
   <p>Billedet rives i stykker langs væggens søjler på beatet og samler sig igen mellem slagene – i stedet for at glitche på tværs af hele skærmen. Hvert slag vælger nye søjler.</p>
   <div class="card"><table>
     <tr><td>Rate</td><td>Hvor tit det slår til.</td></tr>
@@ -135,7 +156,7 @@
     <tr><td>Invert / drop out</td><td>Søjler bliver negative eller sorte.</td></tr>
   </table></div>
 
-  <h2>LP Mask Shapes <small style="color:var(--dim);font-weight:500">(kilde)</small></h2>
+  <h2 id="mask">LP Mask Shapes <small style="color:var(--dim);font-weight:500">(kilde)</small></h2>
   <p>En kilde ligesom Resolumes <i>Lines</i>: hvide former på sort, der skydes ud fra midten på hvert slag eller kick. Læg den øverst som maske-lag (fx blend mode <i>Mask</i>/<i>Multiply</i>, eller Background = Transparent).</p>
   <img src="assets/mask-shapes.png" alt="Eksempler på formerne" style="width:100%;border-radius:12px;margin:6px 0 10px">
   <div class="card"><table>
@@ -156,7 +177,7 @@
     <tr><td>Follow / Kick sensitivity</td><td>BPM, kick eller kick med BPM i breaks – som på Strobe.</td></tr>
   </table></div>
 
-  <h2>LP Wire Room</h2>
+  <h2 id="room">LP Wire Room</h2>
   <p>Et rum af gitterlinjer i perspektiv – gulv, loft, vægge og bagvæg – med lys-pulser der løber gennem linjerne på hvert slag eller kick. Læg det på et klip: rummet alene, oven på klippet, klippet på væggene eller klippet kun inde i linjerne.</p>
   <img src="assets/wire-room.png" alt="Eksempler på LP Wire Room" style="width:100%;border-radius:12px;margin:6px 0 10px">
   <div class="card"><table>
@@ -176,7 +197,7 @@
     <tr><td>Follow / Kick sensitivity</td><td>Pulserne på BPM, kick eller kick med BPM i breaks.</td></tr>
   </table></div>
 
-  <h2>LP Motion Mask</h2>
+  <h2 id="motion">LP Motion Mask</h2>
   <p>Viser kun det der bevæger sig i klippet – alt der står stille bliver sort (eller gennemsigtigt). Læg den <b>før</b> LP Fire, LP Wire Room eller andre effekter, så arbejder de kun på det der bevæger sig – fx en DJ der danser, så kun han brænder.</p>
   <img src="assets/motion-mask.png" alt="LP Motion Mask med en firkant der bevæger sig" style="width:100%;border-radius:12px;margin:6px 0 10px">
   <div class="card"><table>

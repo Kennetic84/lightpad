@@ -63,8 +63,13 @@ int main(int argc, char** argv){
     double kickPh = fmod(t, 60.0 / bpm);
     if(fftIdx >= 0) for(int k = 0; k < 512; k++){ float v = 0.02f + (k < 30 ? 0.6f * (float)exp(-kickPh * 18) + .1f : 0); SetParameterElementValueStruct sv; sv.ParameterNumber = fftIdx; sv.ElementNumber = k; memcpy(&sv.NewParameterValue.UIntValue, &v, 4); in.PointerValue = &sv; PM(FF_SET_PARAMETER_ELEMENT_VALUE, in, inst); }
     { // a white box moves across the input, so effects that react to motion have something to see
-      std::vector<unsigned char> fr(px); int bx = 40 + (f * 4) % (W - 140), by = H / 2 - 50;
-      if(!source) for(int y = by; y < by + 100; y++) for(int x = bx; x < bx + 80; x++){ unsigned char* q = &fr[(y * W + x) * 4]; q[0] = q[1] = q[2] = 255; }
+      std::vector<unsigned char> fr(px); const char* seq = getenv("LP_INPUT");
+      if(seq && !source){ char fn[512]; snprintf(fn, sizeof fn, seq, f); FILE* fi = fopen(fn, "rb"); int iw, ih, mx;   // a picture sequence (P6, W x H)
+        if(fi && fscanf(fi, "P6 %d %d %d", &iw, &ih, &mx) == 3 && iw == W && ih == H){ fgetc(fi);
+          for(int y = 0; y < H; y++) for(int x = 0; x < W; x++){ unsigned char* q = &fr[((H - 1 - y) * W + x) * 4]; fread(q, 1, 3, fi); q[3] = 255; } }
+        if(fi) fclose(fi); }
+      int bx = 40 + (f * 4) % (W - 140), by = H / 2 - 50;
+      if(!source && !seq) for(int y = by; y < by + 100; y++) for(int x = bx; x < bx + 80; x++){ unsigned char* q = &fr[(y * W + x) * 4]; q[0] = q[1] = q[2] = 255; }
       glBindTexture(GL_TEXTURE_2D, tin); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, fr.data()); glBindTexture(GL_TEXTURE_2D, 0); }
     glBindFramebuffer(GL_FRAMEBUFFER, fbo); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
     in.PointerValue = &pgl; unsigned r = PM(FF_PROCESS_OPENGL, in, inst).UIntValue;
