@@ -54,7 +54,13 @@ function empty() {
 }
 
 /* ── API calls ── */
-async function post(url, headers, body, signal) {
+const wait = (ms, signal) => new Promise(ok => { const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
+// Overloaded services (503/529) get a second try before we give up
+async function post(...a) {
+  try { return await postOnce(...a); }
+  catch (e) { const signal = a[3]; if (!e.busy || signal.aborted) throw e; await wait(1200, signal); return postOnce(...a); }
+}
+async function postOnce(url, headers, body, signal) {
   let r;
   const limit = AbortSignal.timeout ? AbortSignal.timeout(90000) : null;
   const sig = limit && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal;
@@ -67,11 +73,19 @@ async function post(url, headers, body, signal) {
     const o = Array.isArray(j) ? j[0] || {} : j, er = o.error ?? o;
     const msg = String((typeof er === 'string' ? er : er.message || er.code || er.status) || raw || '').trim();
     const why = /api.?key/i.test(msg) && r.status === 400 ? 'nøglen blev afvist' : r.status === 401 || r.status === 403 ? 'nøglen blev afvist' : r.status === 429 ? 'kvoten er brugt, eller der mangler betaling' : r.status === 404 ? 'modellen findes ikke' : 'fejl ' + r.status;
-    throw new Error(why + (msg ? ' (' + msg.slice(0, 300) + ')' : ''));
+    throw Object.assign(new Error((r.status === 503 || r.status === 529 ? 'tjenesten har travlt lige nu' : why) + (msg ? ' (' + msg.slice(0, 300) + ')' : '')), { busy: [500, 503, 529].includes(r.status) });
   }
   return j;
 }
-const geminiPost = (body, signal) => post('https://generativelanguage.googleapis.com/v1beta/interactions', { 'x-goog-api-key': cfg.keys.gemini }, { store: false, ...body }, signal);
+// When a Gemini model is overloaded, move on to a sibling model
+const SPARE = { 'gemini-3.8-flash-tts': ['gemini-3.8-flash-lite-tts'] };
+async function geminiPost(body, signal) {
+  const models = [...new Set([body.model, ...(SPARE[body.model] || ['gemini-3.6-flash', 'gemini-3.5-flash-lite'])])];
+  for (let i = 0; ; i++) {
+    try { return await post('https://generativelanguage.googleapis.com/v1beta/interactions', { 'x-goog-api-key': cfg.keys.gemini }, { store: false, ...body, model: models[i] }, signal); }
+    catch (e) { if (!e.busy || signal.aborted || i === models.length - 1) throw e; }
+  }
+}
 const geminiParts = (j, type) => (j.steps || []).filter(s => s.type === 'model_output').flatMap(s => s.content || []).filter(c => c.type === type);
 
 const ASK = {
@@ -242,7 +256,7 @@ async function listen() {
       rec = null;
       const t = geminiParts(j, 'text').map(c => c.text).join('').trim();
       if (!t || t === '[stilhed]') { button(); status('Jeg hørte ikke noget'); } else discuss(t);
-    } catch (e) { if (rec === me) { rec = null; button(); earsDown = true; status('Tryk igen – så bruger jeg browserens egen diktering'); show('error', 'Tale til tekst (Gemini): ' + e.message); } }
+    } catch (e) { if (rec === me) { rec = null; button(); earsDown = !e.busy; status(e.busy ? 'Google har travlt – prøv igen om lidt' : 'Tryk igen – så bruger jeg browserens egen diktering'); show('error', 'Tale til tekst (Gemini): ' + e.message); } }
   };
   me.finish = finish;
   node.onaudioprocess = e => {
