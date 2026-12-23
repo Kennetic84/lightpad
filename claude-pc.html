@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightpad – Claude på PC'en</title>
+<style>
+  :root{ --bg:#0b0c0e; --panel:#15181d; --line:#262a31; --ink:#ebe7df; --dim:#8d929b; --acc:#ff6a2a; --acc2:#ffd27a; --ok:#5fd38a; }
+  *{ box-sizing:border-box }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif }
+  main{ max-width:680px; margin:0 auto; padding:34px 18px 90px }
+  h1{ font-size:32px; margin:0 0 4px } h1 span{ color:var(--acc) }
+  .lead{ color:var(--dim); margin:0 0 18px }
+  .bar{ position:sticky; top:0; background:var(--bg); padding:10px 0 12px; z-index:2 }
+  .bar .track{ height:8px; background:var(--panel); border-radius:6px; overflow:hidden }
+  .bar .fill{ height:100%; width:0; background:var(--acc); transition:width .3s }
+  .bar .txt{ font-size:13px; color:var(--dim); margin-top:4px }
+  .step{ display:grid; grid-template-columns:52px 1fr; gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; margin:12px 0; transition:opacity .2s, border-color .2s }
+  .step.done{ opacity:.45; border-color:var(--ok) }
+  .ico{ width:52px; height:52px; border-radius:14px; background:#20242b; display:grid; place-items:center; font-size:28px; position:relative }
+  .ico i{ position:absolute; top:-7px; left:-7px; width:22px; height:22px; border-radius:50%; background:var(--acc); color:#140800; font:700 12px/22px system-ui; text-align:center; font-style:normal }
+  .step.done .ico i{ background:var(--ok) }
+  h3{ margin:2px 0 6px; font-size:19px }
+  ul{ margin:0; padding-left:18px } li{ margin:3px 0 }
+  .btn{ display:inline-block; background:var(--acc); color:#140800; font-weight:700; text-decoration:none; padding:12px 18px; border-radius:10px; margin:10px 8px 0 0; border:0; font-size:16px; cursor:pointer }
+  .btn.ghost{ background:transparent; color:var(--ink); border:1px solid var(--line) }
+  .chk{ display:flex; align-items:center; gap:8px; margin-top:12px; font-size:15px; color:var(--dim); cursor:pointer; user-select:none }
+  .chk input{ width:22px; height:22px; accent-color:var(--ok) }
+  b.k{ background:#20242b; border:1px solid var(--line); border-radius:6px; padding:0 6px; font-weight:600 }
+  .prompt{ background:#101317; border:1px dashed var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; font-size:15px; color:#d9d4c9 }
+  .warn{ border-left:3px solid var(--acc); padding:2px 0 2px 10px; margin-top:8px; font-size:15px; color:#f1c9b5 }
+  .opt{ font-size:12px; font-weight:700; color:var(--acc2); border:1px solid var(--acc2); border-radius:6px; padding:0 6px; margin-left:6px; vertical-align:middle }
+  .end{ text-align:center; color:var(--dim); margin-top:30px; font-size:14px }
+  a{ color:var(--acc2) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Claude <span>på PC'en</span></h1>
+  <p class="lead">8 trin · ca. 20 min · tryk dig ned gennem siden. Fluebenene huskes.</p>
+  <div class="bar"><div class="track"><div class="fill" id="fill"></div></div><div class="txt" id="txt">0 af 8 klar</div></div>
+
+  <div class="step" data-id="c0"><div class="ico"><i>1</i>💾</div><div>
+    <h3>Sikkerhedskopi først</h3>
+    <ul>
+      <li>Lav en mappe på skrivebordet: <b class="k">backup-nytaar</b></li>
+      <li>Kopiér din Resolume-komposition derind (<b class="k">Dokumenter › Resolume Arena › Compositions</b>)</li>
+      <li>Kopiér også mappen <b class="k">Extra Effects</b> ved siden af</li>
+    </ul>
+    <div class="warn">Driller noget nytårsaften: kopiér det tilbage – så kører du som før.</div>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c1"><div class="ico"><i>2</i>⬇️</div><div>
+    <h3>Hent Claude-appen</h3>
+    <ul>
+      <li>Installér → log ind med din konto</li>
+      <li>Claude Code er indbygget – ingen terminal</li>
+    </ul>
+    <a class="btn" href="https://claude.ai/claude-code/desktop-download?platform=win" target="_blank" rel="noopener">Hent Claude til Windows</a>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c2"><div class="ico"><i>3</i>🔧</div><div>
+    <h3>Hent Git</h3>
+    <ul>
+      <li>Klik bare <b class="k">Next</b> hele vejen → <b class="k">Install</b></li>
+      <li>Claude bruger det til at hente og gemme Lightpad</li>
+    </ul>
+    <a class="btn" href="https://git-scm.com/downloads/win" target="_blank" rel="noopener">Hent Git til Windows</a>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c3"><div class="ico"><i>4</i>📁</div><div>
+    <h3>Åbn Code og vælg en mappe</h3>
+    <ul>
+      <li>I Claude-appen: tryk <b class="k">Code</b> i venstre side</li>
+      <li>Vælg mappe → lav en ny: <b class="k">Dokumenter › Claude</b></li>
+      <li>Kun den mappe – ikke hele din brugermappe</li>
+    </ul>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c4"><div class="ico"><i>5</i>💬</div><div>
+    <h3>Første besked</h3>
+    <ul><li>Kopiér og send den her:</li></ul>
+    <div class="prompt" id="p1">Hent github.com/Kennetic84/lightpad ned i denne mappe. Byg Resolume-plugins'ene til Windows og test dem. Spørg mig før du ændrer noget uden for denne mappe.</div>
+    <button class="btn" type="button" data-copy="p1">Kopiér besked</button>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c5"><div class="ico"><i>6</i>✅</div><div>
+    <h3>Sig ja – én ad gangen</h3>
+    <ul>
+      <li>Claude spørger før den kører noget → tryk <b class="k">Allow</b></li>
+      <li>Ser det mærkeligt ud → tryk <b class="k">Deny</b> og spørg hvorfor</li>
+    </ul>
+    <div class="warn">Slå ikke tilstanden til, der springer spørgsmålene over.</div>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c6"><div class="ico"><i>7</i>🔌</div><div>
+    <h3>Hold PC'en vågen</h3>
+    <ul>
+      <li><b class="k">Indstillinger › System › Strøm</b></li>
+      <li>Skærm og dvale → <b class="k">Aldrig</b> (når den er tilsluttet strøm)</li>
+      <li>Appen skal være åben, mens Claude arbejder</li>
+    </ul>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <div class="step" data-id="c7"><div class="ico"><i>8</i>📱</div><div>
+    <h3>Styr den fra telefonen <span class="opt">BAGEFTER</span></h3>
+    <ul>
+      <li>Når det hele kører, så skriv til Claude på PC'en:</li>
+    </ul>
+    <div class="prompt" id="p2">Sæt det op, så jeg kan give dig opgaver fra min telefon, og så du kan klikke rundt i Resolume (computer use).</div>
+    <button class="btn" type="button" data-copy="p2">Kopiér besked</button>
+    <label class="chk"><input type="checkbox"> Klar</label>
+  </div></div>
+
+  <p class="end">Mere opsætning: <a href="opsaetning.html">DJ uden baggrund og plugins</a> · <a href="index.html">Lightpad</a></p>
+</main>
+<script>
+(function(){
+  var K='lightpad.claudepc', st={};
+  try{ st=JSON.parse(localStorage.getItem(K)||'{}') }catch(e){}
+  var steps=[].slice.call(document.querySelectorAll('.step'));
+  function upd(){ var n=steps.filter(function(s){return s.classList.contains('done')}).length;
+    document.getElementById('fill').style.width=(n/steps.length*100)+'%';
+    document.getElementById('txt').textContent=n===steps.length?'Alt klar 🎉':n+' af '+steps.length+' klar'; }
+  steps.forEach(function(el){
+    var cb=el.querySelector('.chk input'), id=el.dataset.id;
+    cb.checked=!!st[id]; el.classList.toggle('done',cb.checked);
+    cb.addEventListener('change',function(){ st[id]=cb.checked; el.classList.toggle('done',cb.checked); upd();
+      try{ localStorage.setItem(K,JSON.stringify(st)) }catch(e){}
+      if(cb.checked){ var nx=steps[steps.indexOf(el)+1]; if(nx) setTimeout(function(){ nx.scrollIntoView({behavior:'smooth',block:'center'}) },250); } });
+  });
+  upd();
+  document.querySelectorAll('[data-copy]').forEach(function(b){
+    b.addEventListener('click',function(){ var t=document.getElementById(b.dataset.copy).textContent;
+      var ok=function(){ b.textContent='Kopieret ✓'; setTimeout(function(){ b.textContent='Kopiér besked' },1500) };
+      if(navigator.clipboard) navigator.clipboard.writeText(t).then(ok,function(){}); });
+  });
+})();
+</script>
+</body>
+</html>
