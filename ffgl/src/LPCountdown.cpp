@@ -14,7 +14,7 @@
 #include <chrono>
 using namespace ffglex;
 
-enum : FFUInt32 { P_SIZE, P_X, P_Y, P_HEAT, P_PAL, P_LINES, P_FW, P_TRAILS, P_OWL, P_OWLSTYLE, P_OFFSET, P_TEST, P_COUNT };
+enum : FFUInt32 { P_SIZE, P_X, P_Y, P_HEAT, P_PAL, P_LINES, P_FW, P_TRAILS, P_OWL, P_OWLSTYLE, P_OFFSET, P_TEST, P_TARGET, P_HOURS, P_COUNT };
 
 static const float PALS[][9] = {   // a few of Lightpad's palettes: low, mid, high
 	{ .10f,.05f,0.f,  .70f,.42f,0.f,  1.f,.94f,.69f },     // Gold
@@ -49,9 +49,13 @@ public:
 		const char* os[] = { "Burst into owl", "Peony", "Gold rain", "Mix" };
 		for( int i = 0; i < 4; ++i ) SetParamElementInfo( P_OWLSTYLE, i, os[ i ], (float)i );
 		SetParamInfof( P_OFFSET, "Clock offset (-60 - +60 s)", FF_TYPE_STANDARD );
-		SetOptionParamInfo( P_TEST, "Run", 4, p[ P_TEST ] );
+		SetOptionParamInfo( P_TEST, "Run", 5, p[ P_TEST ] );
 		SetParamElementInfo( P_TEST, 0, "Real clock", 0.f ); SetParamElementInfo( P_TEST, 1, "Test: 10 s to midnight", 1.f );
 		SetParamElementInfo( P_TEST, 2, "Test: 1 min to midnight", 2.f ); SetParamElementInfo( P_TEST, 3, "Test: just after midnight", 3.f );
+		SetParamElementInfo( P_TEST, 4, "Check: show the PC's clock", 4.f );
+		SetOptionParamInfo( P_TARGET, "Count down to", 2, p[ P_TARGET ] );
+		SetParamElementInfo( P_TARGET, 0, "New Year (1 January)", 0.f ); SetParamElementInfo( P_TARGET, 1, "Next midnight", 1.f );
+		SetParamInfof( P_HOURS, "Clock offset hours (-12 - +12)", FF_TYPE_STANDARD );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
 	{
@@ -97,7 +101,7 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { .4f, .5f, .5f, .5f, 0.f, 2.f, .5f, .55f, 0.f, 0.f, .5f, 0.f };
+	float p[ P_COUNT ] = { .4f, .5f, .5f, .5f, 0.f, 2.f, .5f, .55f, 0.f, 0.f, .5f, 0.f, 0.f, .5f };
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock; lp::Beat beat;
 	GLuint tex = 0; std::string cdStr; float cdAspect = 4.f; int cdLines = 1;
 	double time = 0; float tS = 0, fT = 0, f1 = 0, fr = 0, sp = 0;
@@ -119,22 +123,35 @@ private:
 		const auto realNow = system_clock::now();
 		const int tm = (int)( p[ P_TEST ] + .5f );
 		if( tm != testMode ){ testMode = tm; testStart = realNow; }
-		const double off = ( p[ P_OFFSET ] - .5f ) * 120.0;          // ±60 s to match another clock
-		const std::tm now = local( system_clock::to_time_t( realNow ) );
-		const double frac = duration< double >( realNow.time_since_epoch() ).count(); const double sub = frac - std::floor( frac );
-		double since = now.tm_hour * 3600.0 + now.tm_min * 60.0 + now.tm_sec + sub + off;   // since the last midnight
-		int nextYear = now.tm_year + 1900 + ( now.tm_mon == 11 ? 1 : 0 );
-		bool newYear = since >= 0 && since < 6 * 3600.0 && now.tm_mon == 0;  // the first hours of 1 January
+		const double off = ( p[ P_OFFSET ] - .5f ) * 120.0                 // ±60 s to match another clock
+			+ std::floor( ( p[ P_HOURS ] - .5f ) * 24.f + .5f ) * 3600.0;  // and whole hours, if the PC's time zone is wrong
+		const double nowS = duration< double >( realNow.time_since_epoch() ).count() + off;   // seconds since 1970 (UTC)
+		const std::time_t nowT = (std::time_t)std::floor( nowS ); const double sub = nowS - (double)nowT;
+		const std::tm now = local( nowT );
+		const auto mid = []( int y, int mon, int d ){ std::tm t{}; t.tm_year = y - 1900; t.tm_mon = mon; t.tm_mday = d; t.tm_isdst = -1; return (double)std::mktime( &t ); };
+		if( testMode == 4 )                                            // check: the time the plugin is using
+			return { 1e5f, 1.f, pad2( now.tm_hour ) + ":" + pad2( now.tm_min ) + ":" + pad2( now.tm_sec ) };
+		const int year = now.tm_year + 1900;
+		const double lastMid = mid( year, now.tm_mon, now.tm_mday );
+		double since = (double)nowT - lastMid + sub;                    // since the last local midnight
+		int nextYear = year + 1;
+		bool newYear = now.tm_mon == 0 && now.tm_mday == 1 && since < 6 * 3600.0;   // the first hours of 1 January
+		if( newYear ) nextYear = year;
+		double left = 0;
 		if( testMode )
 		{
 			const double run = duration< double >( realNow - testStart ).count();
 			const double lead = testMode == 1 ? 10.0 : testMode == 2 ? 60.0 : 0.0;
 			since = run - lead;                                        // negative = before midnight
-			if( since >= 0 ){ newYear = true; nextYear = now.tm_year + 1900 + ( now.tm_mon == 0 ? 0 : 1 ); }
-			else since += 24 * 3600.0;
+			newYear = since >= 0; nextYear = year + ( now.tm_mon == 0 ? 0 : 1 );
+			left = -since;
 		}
-		else if( since < 0 ) since += 24 * 3600.0;
-		if( !newYear && since >= 24 * 3600.0 ){ since -= 24 * 3600.0; }
+		else if( !newYear )
+		{
+			const bool toNewYear = p[ P_TARGET ] < .5f;
+			const double target = toNewYear ? mid( year + 1, 0, 1 ) : lastMid + 24 * 3600.0;   // mktime handles summer time
+			left = target - (double)nowT - sub;
+		}
 		const int lines = std::max( 1, std::min( 3, (int)( p[ P_LINES ] + .5f ) ) );
 		if( newYear )
 		{
@@ -147,7 +164,7 @@ private:
 			const double fade = std::max( 0.0, std::min( { 1.0, since < 5 ? 1.0 : u / .4, ( len - u ) / .4 } ) );
 			return { (float)-since, (float)fade, str };
 		}
-		const double left = 24 * 3600.0 - since; const int n = (int)std::ceil( left );
+		const int n = std::max( 0, (int)std::ceil( left ) );          // more than a day shows as hours, e.g. 193:13:00
 		std::string str = n > 3600 ? std::to_string( n / 3600 ) + ":" + pad2( n % 3600 / 60 ) + ":" + pad2( n % 60 )
 		                : n > 60 ? std::to_string( n / 60 ) + ":" + pad2( n % 60 ) : std::to_string( n );
 		return { (float)left, 1.f, str };
