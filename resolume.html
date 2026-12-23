@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Lightpad <span>plugins</span> til Resolume</h1>
-  <p class="lead">Ni effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De beat-baserede følger Resolumes BPM – eller selve kicket i lyden.</p>
+  <p class="lead">Ti effekter til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De beat-baserede følger Resolumes BPM – eller selve kicket i lyden.</p>
   <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins.zip">Hent til Windows (.zip)</a>
   <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins-mac.zip">Hent til Mac (.zip)</a>
   <a class="btn ghost" href="download.html">Hent Lightpad</a>
@@ -52,18 +52,19 @@
     <a href="#room"><div class="pics"><img src="assets/fx/wr_a.jpg" alt="LP Wire Room" loading="lazy"><img src="assets/fx/wr_b.jpg" alt="LP Wire Room" loading="lazy"></div><div class="t"><b>LP Wire Room</b><span>Et rum af neonlinjer i perspektiv med pulser der løber gennem det.</span></div></a>
     <a href="#motion"><div class="pics"><img src="assets/fx/mm_a.jpg" alt="LP Motion Mask" loading="lazy"><img src="assets/fx/mm_b.jpg" alt="LP Motion Mask" loading="lazy"></div><div class="t"><b>LP Motion Mask</b><span>Viser kun det der bevæger sig – læg den før Fire, så brænder kun DJ'en.</span></div></a>
     <a href="#arcwall"><div class="pics"><img src="assets/fx/aw_a.jpg" alt="LP Arc Wall" loading="lazy"><img src="assets/fx/aw_b.jpg" alt="LP Arc Wall" loading="lazy"></div><div class="t"><b>LP Arc Wall</b><span>Klippet vist på en væg af lysende buer – som en fysisk lysinstallation.</span></div></a>
+    <a href="#arcturn"><div class="pics"><img src="assets/fx/at_a.jpg" alt="LP Arc Turn" loading="lazy"><img src="assets/fx/at_b.jpg" alt="LP Arc Turn" loading="lazy"></div><div class="t"><b>LP Arc Turn</b><span>Få store buer på et omdrejningspunkt, der drejer og tegner klippets omrids – kinetisk installation.</span></div></a>
   </div>
 
   <h2>Sådan installerer du dem – Windows</h2>
   <ol>
-    <li>Pak zip-filen ud. Den indeholder ni filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code>, <code>LPGlitch.dll</code>, <code>LPMaskShapes.dll</code>, <code>LPWireRoom.dll</code>, <code>LPMotionMask.dll</code> og <code>LPArcWall.dll</code>.</li>
+    <li>Pak zip-filen ud. Den indeholder ti filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code>, <code>LPGlitch.dll</code>, <code>LPMaskShapes.dll</code>, <code>LPWireRoom.dll</code>, <code>LPMotionMask.dll</code>, <code>LPArcWall.dll</code> og <code>LPArcTurn.dll</code>.</li>
     <li>Læg dem i <code>Dokumenter\Resolume Arena\Extra Effects</code>. Findes mappen ikke, så lav den (hedder dit program Avenue, er det <code>Resolume Avenue\Extra Effects</code>).</li>
     <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. <b>LP Mask Shapes</b> er en kilde og ligger under <b>Sources</b>.</li>
   </ol>
 
   <h2>Sådan installerer du dem – Mac</h2>
   <ol>
-    <li>Pak zip-filen ud (dobbeltklik). Du får ni plugins: <code>LPFire.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code>, <code>LPGlitch.bundle</code>, <code>LPMaskShapes.bundle</code>, <code>LPWireRoom.bundle</code>, <code>LPMotionMask.bundle</code> og <code>LPArcWall.bundle</code>.</li>
+    <li>Pak zip-filen ud (dobbeltklik). Du får ti plugins: <code>LPFire.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code>, <code>LPGlitch.bundle</code>, <code>LPMaskShapes.bundle</code>, <code>LPWireRoom.bundle</code>, <code>LPMotionMask.bundle</code>, <code>LPArcWall.bundle</code> og <code>LPArcTurn.bundle</code>.</li>
     <li>Læg dem i <code>Dokumenter/Resolume Arena/Extra Effects</code>. Findes mappen ikke, så lav den.</li>
     <li>Fordi de er hentet fra nettet og ikke er godkendt af Apple, skal macOS lige have lov til at åbne dem. Åbn <b>Terminal</b> og indsæt:<br><code>xattr -dr com.apple.quarantine ~/Documents/Resolume\ Arena/Extra\ Effects</code></li>
     <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. <b>LP Mask Shapes</b> er en kilde og ligger under <b>Sources</b>.</li>
@@ -229,6 +230,20 @@
     <tr><td>Angle</td><td>Drej hele mønstret.</td></tr>
   </table></div>
   <p class="note">Tip: Langsomme, bløde klip med store lyse felter giver det mest "fysiske" look. Skru Contrast op, hvis buerne skal tænde og slukke som rigtige lamper.</p>
+
+  <h2 id="arcturn">LP Arc Turn</h2>
+  <p>Søster til Arc Wall – som en kinetisk installation: få, store buer der hver sidder på et omdrejningspunkt og lyser fra én kant. Billedet laves af hvor buerne peger. De drejer roligt, som motorer, i stedet for at hoppe.</p>
+  <img src="assets/arc-turn.png" alt="Eksempler på LP Arc Turn" style="width:100%;border-radius:12px;margin:6px 0 10px">
+  <div class="card"><table>
+    <tr><td>Arcs high</td><td>3–16 buer i højden.</td></tr>
+    <tr><td>Arc length / Arc size / Thickness</td><td>Hvor lang buen er (ca. 40–180°), hvor stor og hvor tyk.</td></tr>
+    <tr><td>Lit edge</td><td>Lyset sidder på yderkanten, inderkanten eller begge.</td></tr>
+    <tr><td>Turn by</td><td><i>Clip edges</i>: buerne vender sig efter kanterne i klippet og tegner omrids. <i>Clip brightness</i>: lysstyrken drejer dem. <i>Spin</i>, <i>Ripple</i> og <i>Flip on hit</i> er mønstre på beatet.</td></tr>
+    <tr><td>Turn speed</td><td>Hvor hurtigt buerne drejer – lavt er langsomt og mekanisk.</td></tr>
+    <tr><td>Light from clip</td><td>Venstre: alle buer lyser. Højre: kun hvor klippet er lyst (Threshold).</td></tr>
+    <tr><td>Colour / White core / Wall glow / Wall detail</td><td>Som på Arc Wall.</td></tr>
+    <tr><td>Beat rate / Follow</td><td>Til mønstrene: hvor tit, og om de følger BPM eller kick.</td></tr>
+  </table></div>
 
   <h2>Gode kombinationer</h2>
   <ul>

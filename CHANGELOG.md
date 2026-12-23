@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.8 – 23. dec. 2026
+- Nyt Resolume-plugin: **LP Arc Turn** – få store buer på omdrejningspunkter der lyser fra én kant og drejer roligt: efter klippets kanter (tegner omrids), lysstyrke, eller mønstre på beatet (spin, ripple, flip på hvert slag). Windows og Mac
+
 ## 1.10.7 – 23. dec. 2026
 - Nyt Resolume-plugin: **LP Arc Wall** – viser klippet på en væg af lysende buer som en fysisk installation: layout (cirkler, forskudte rækker, bølger, ringe), buer pr. cirkel, cirkelstørrelse/overlap, mellemrum, tykkelse, tærskel og kontrast, farve fra klip eller tint, hvid kerne, vægglød og synlige slukkede buer. Plugin-siden har fået billeder af alle ni
 
