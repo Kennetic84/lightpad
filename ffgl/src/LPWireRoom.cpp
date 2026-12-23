@@ -16,7 +16,8 @@ enum : FFUInt32 {
 	P_PULSE, P_PMODE, P_RATE, P_TRAVEL, P_PDIR, P_PWIDTH,
 	P_BEAM, P_BEAMPOS, P_BEAMW,
 	P_CHECK, P_HUEA, P_HUEB, P_SAT, P_SWAP,
-	P_CX, P_CY, P_BLEND, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
+	P_CX, P_CY, P_BLEND,
+	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
 };
 static const int MAXP = 16;
 
@@ -58,6 +59,13 @@ public:
 		SetOptionParamInfo( P_BLEND, "Blend", 4, p[ P_BLEND ] );
 		SetParamElementInfo( P_BLEND, 0, "Room only", 0.f ); SetParamElementInfo( P_BLEND, 1, "Add over clip", 1.f );
 		SetParamElementInfo( P_BLEND, 2, "Clip on the walls", 2.f ); SetParamElementInfo( P_BLEND, 3, "Clip in the lines", 3.f );
+		SetOptionParamInfo( P_LAYOUT, "Layout", 2, p[ P_LAYOUT ] );
+		SetParamElementInfo( P_LAYOUT, 0, "Whole screen", 0.f ); SetParamElementInfo( P_LAYOUT, 1, "Back wall + side columns", 1.f );
+		SetParamInfof( P_BACKL, "Back wall: left edge", FF_TYPE_STANDARD );
+		SetParamInfof( P_BACKR, "Back wall: right edge", FF_TYPE_STANDARD );
+		SetParamInfof( P_SIDELEN, "Side columns: length", FF_TYPE_STANDARD );
+		SetParamInfof( P_BACKWALL, "Show the back wall", FF_TYPE_BOOLEAN );
+		SetParamInfof( P_INF, "Endless depth", FF_TYPE_BOOLEAN );
 		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
@@ -104,7 +112,7 @@ public:
 		sh.Set( "NP", n );
 		sh.Set( "Res", (float)currentViewport.width, (float)currentViewport.height );
 		sh.Set( "Depth", .4f + p[ P_DEPTH ] * p[ P_DEPTH ] * 9.f );
-		sh.Set( "Grid", std::floor( 2.f + p[ P_GRID ] * 22.f ) );
+		sh.Set( "Grid", std::floor( 1.f + p[ P_GRID ] * 23.f + .001f ) );   // 0 = just the room's edges, no cross in the middle
 		sh.Set( "Spacing", .08f + p[ P_SPACING ] * .9f );
 		sh.Set( "Thick", .35f + p[ P_THICK ] * 4.5f );
 		sh.Set( "Glow", p[ P_GLOW ] ); sh.Set( "Fog", p[ P_FOG ] ); sh.Set( "Scroll", scroll );
@@ -114,6 +122,9 @@ public:
 		const bool sw = p[ P_SWAP ] > .5f && ( lastHit & 1 );
 		sh.Set( "HueA", sw ? p[ P_HUEB ] : p[ P_HUEA ] ); sh.Set( "HueB", sw ? p[ P_HUEA ] : p[ P_HUEB ] ); sh.Set( "Sat", p[ P_SAT ] );
 		sh.Set( "Centre", p[ P_CX ], p[ P_CY ] ); sh.Set( "Blend", p[ P_BLEND ] );
+		const float bl = std::min( p[ P_BACKL ], p[ P_BACKR ] - .02f ), br = std::max( p[ P_BACKR ], bl + .02f );
+		sh.Set( "Layout", p[ P_LAYOUT ] ); sh.Set( "BackLR", bl, br );
+		sh.Set( "SideLen", .3f + p[ P_SIDELEN ] * p[ P_SIDELEN ] * 8.f ); sh.Set( "BackOn", p[ P_BACKWALL ] ); sh.Set( "Inf", p[ P_INF ] );
 		quad.Draw();
 		return FF_SUCCESS;
 	}
@@ -121,7 +132,7 @@ public:
 private:
 	struct Pulse { double t0; float odd; };
 	float p[ P_COUNT ] = { .45f, .35f, .3f, .2f, .25f, .5f, .5f, 0.f,  .8f, 0.f, .25f, .3f, 0.f, .25f,  0.f, .5f, .25f,
-		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f, 0.f, .5f };
+		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f,  0.f, .5f };
 	std::deque< Pulse > pulses; double now = 0; float scroll = 0; long long lastHit = -1, launched = 0;
 	std::vector< float > fft;
 	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
@@ -133,6 +144,7 @@ private:
 const std::string LPWireRoom::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform vec2 MaxUV, Res, Centre;
 uniform float PA[16], PK[16]; uniform int NP;
+uniform vec2 BackLR; uniform float Layout, SideLen, BackOn, Inf;
 uniform float Depth, Grid, Spacing, Thick, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
@@ -142,37 +154,51 @@ float gridLine(float u){ float w = fwidth(u); float d = abs(fract(u + .5) - .5) 
   return l * (1. - smoothstep(.25, .6, w)); }                     // fade lines out where they get denser than the pixels
 float glowLine(float u){ float w = fwidth(u); float d = abs(fract(u + .5) - .5) / max(w, 1e-5); return exp(-d / (3. + Thick * 3.)) * (1. - smoothstep(.15, .5, w)); }
 void main(){
-  float asp = Res.x / max(Res.y, 1.);
-  vec2 P = (uv - .5) * 2.; P.x *= asp;
+  float asp0 = Res.x / max(Res.y, 1.);
+  // layout: the whole screen is the room, or the room sits on the back wall and the side columns carry its walls
+  bool sides = Layout > .5;
+  float bw0 = BackLR.y - BackLR.x;
+  vec2 luv = sides ? vec2((uv.x - BackLR.x) / bw0, uv.y) : uv;
+  float asp = sides ? asp0 * bw0 : asp0;
+  int region = !sides ? 0 : uv.x < BackLR.x ? 1 : uv.x > BackLR.y ? 2 : 0;
+  vec2 P = (luv - .5) * 2.; P.x *= asp;
   vec2 V = (Centre - .5) * 2. * vec2(asp, 1.) * .8;               // vanishing point
   vec2 q = P - V;
   vec2 W = vec2(q.x > 0. ? asp - V.x : asp + V.x, q.y > 0. ? 1. - V.y : 1. + V.y);   // the near frame is the screen edge
   vec2 r = abs(q) / W;
   float s = max(max(r.x, r.y), 1e-4);                             // how big the room's cross-section is here (1 = screen edge)
-  float back = 1. / (1. + Depth);
+  float D = Inf > .5 ? 400. : Depth;                              // endless: the room runs into the vanishing point
+  float back = 1. / (1. + D);
   bool onBack = s < back;
-  float z = onBack ? Depth : 1. / s - 1.;                          // depth into the room: 0 at the screen edge
+  float zr = onBack ? D : 1. / s - 1.;                            // depth into the room: 0 at the screen edge
+  // side columns: flat walls along the room, from the audience (outer edge, -SideLen) to the back wall (0)
+  float zs = uv.x < BackLR.x ? -(BackLR.x - uv.x) / max(BackLR.x, 1e-3) * SideLen : -(uv.x - BackLR.y) / max(1. - BackLR.y, 1e-3) * SideLen;
+  float z = region == 0 ? zr : zs;
   // across the surface, -1..1
   float across = onBack ? 0. : (r.x > r.y ? q.y / (s * W.y) : q.x / (s * W.x));
   vec2 bw = q / (back * W);                                         // back wall, -1..1
   // lines
   float uDepth = (z + Scroll) / Spacing;
-  float uAcross = (across * .5 + .5) * Grid;
+  float uAcross = region == 0 ? (across * .5 + .5) * Grid : uv.y * Grid;
   // every line value is worked out for every pixel (derivatives must not sit inside a branch), then the right one is
   // picked. The across-lines are measured on walls and floor/ceiling separately – one shared coordinate would jump at
   // the room's corners and draw a false diagonal
   vec2 g = (bw * .5 + .5) * Grid;
-  float aW = (q.y / (s * W.y) * .5 + .5) * Grid, aF = (q.x / (s * W.x) * .5 + .5) * Grid;
+  float aW = (q.y / (s * W.y) * .5 + .5) * Grid, aF = (q.x / (s * W.x) * .5 + .5) * Grid, aS = uv.y * Grid;
   float lBack = max(gridLine(g.x), gridLine(g.y)), gBack = max(glowLine(g.x), glowLine(g.y));
   float lDepth = gridLine(uDepth), gDepth = glowLine(uDepth);
-  float lW = gridLine(aW), lF = gridLine(aF), gW = glowLine(aW), gF = glowLine(aF);
+  float lW = gridLine(aW), lF = gridLine(aF), gW = glowLine(aW), gF = glowLine(aF), lS = gridLine(aS), gS = glowLine(aS);
   bool wall = r.x > r.y;
-  float line = onBack ? lBack : max(lDepth, wall ? lW : lF);
-  float glow = onBack ? gBack : max(gDepth, wall ? gW : gF);
+  float showBack = BackOn > .5 && Inf < .5 ? 1. : 0.;
+  float line = region != 0 ? max(lDepth, lS) : onBack ? lBack * showBack : max(lDepth, wall ? lW : lF);
+  float glow = region != 0 ? max(gDepth, gS) : onBack ? gBack * showBack : max(gDepth, wall ? gW : gF);
   // checkerboard cells
-  float cell = onBack ? mod(floor((bw.x * .5 + .5) * Grid) + floor((bw.y * .5 + .5) * Grid), 2.) : mod(floor(uDepth) + floor(uAcross), 2.);
+  float cell = onBack && region == 0 ? showBack * mod(floor((bw.x * .5 + .5) * Grid) + floor((bw.y * .5 + .5) * Grid), 2.) : mod(floor(uDepth) + floor(uAcross), 2.);
   // pulses: bands of light that run through the depth of the room
-  float zn = z / Depth, pl = 0.;
+  // 0..1 through the whole room (side columns first, then into the screen) – for pulses, beam and fade
+  float znR = Inf > .5 ? zr / (zr + 2.5) : zr / D;
+  float f = sides ? SideLen / (SideLen + (Inf > .5 ? 2.5 : D)) : 0.;
+  float zn = region != 0 ? (zs + SideLen) / SideLen * f : f + (1. - f) * znR, pl = 0.;
   for(int i = 0; i < NP; i++){
     float a = PA[i]; bool outw = PDir > .5 && (PDir < 1.5 || PK[i] > .5);
     float zp = (outw ? 1. - a : a) * 1.1 - .05;
@@ -195,7 +221,7 @@ void main(){
   if(Blend < .5) outc = room;                                      // room only
   else if(Blend < 1.5){ outc = clip + room; outa = max(cin.a, roomA); }   // added over the clip
   else if(Blend < 2.5){                                            // the clip mapped onto the walls, tiling into the depth
-    vec2 tuv = onBack ? bw * .5 + .5 : vec2(across * .5 + .5, fract(uDepth / max(Grid * .25, 1.)));
+    vec2 tuv = region != 0 ? vec2(fract(uDepth / max(Grid * .25, 1.)), uv.y) : onBack ? bw * .5 + .5 : vec2(across * .5 + .5, fract(uDepth / max(Grid * .25, 1.)));
     vec3 tc = unpremul(texture(InputTexture, clamp(tuv, 0., 1.) * MaxUV));
     outc = tc * fog * mix(1., vis, .85) * (.6 + .4 * boost) + lineCol * fog * vis * .6;
   } else { outc = clip * clamp((line + glow * Glow) * boost, 0., 1.6) * fog * vis; outa = cin.a; }   // the clip only inside the lines

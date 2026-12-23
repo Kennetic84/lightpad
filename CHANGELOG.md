@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.13 – 23. dec. 2026
+- LP Wire Room: **Layout** Back wall + side columns (rummet på bagvæggen, væggene fortsætter på sidesøjlerne), bagvæggens kanter, sidernes længde, **Show the back wall**, **Endless depth**. Grid lines 0 = kun rummets kanter (intet kryds)
+- Windows-plugins bygges nu med statisk runtime (afhænger ikke af msvcp140.dll)
+
 ## 1.10.12 – 23. dec. 2026
 - Resolume-fanen: **Mønster**-menu på hvert spor i sequenceren – 2 og 4, 1 og 3, hvert slag, alle 1'ere, 1'eren hver 2. takt, 3-3-2, off-beat, sidste slag pr. 8, fill i sidste takt, alle, ryd. Følger antal steps (8/16/32) og step-længden
 - Instagram-link på alle sider
