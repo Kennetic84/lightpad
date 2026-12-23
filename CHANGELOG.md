@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.7 – 23. dec. 2026
+- Nyt Resolume-plugin: **LP Arc Wall** – viser klippet på en væg af lysende buer som en fysisk installation: layout (cirkler, forskudte rækker, bølger, ringe), buer pr. cirkel, cirkelstørrelse/overlap, mellemrum, tykkelse, tærskel og kontrast, farve fra klip eller tint, hvid kerne, vægglød og synlige slukkede buer. Plugin-siden har fået billeder af alle ni
+
 ## 1.10.6 – 22. dec. 2026
 - Nyt Resolume-plugin: **LP Motion Mask** – viser kun det der bevæger sig (sammenligner med sidste billede). Sensitivity, noise filter, grow, trail, softness, ignore light changes, visning af selve masken, sort eller gennemsigtig baggrund. Testværten flytter nu en firkant i billedet, så bevægelses-effekter også testes
 
