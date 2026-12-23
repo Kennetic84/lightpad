@@ -170,7 +170,7 @@ const b = (name, def) => ({ name, def, kind: 'b' });
 const RATE6 = [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['1/8 beat', 8]];
 
 const PLUGINS = {
-  LPFire: { title: 'LP Fire', clip: 'dj', params: [f('Source (shapes - motion)', .5), f('Sensitivity', .5), f('Amount', .7), f('Flame height', .5), f('Turbulence', .5), f('Colour (fire - gas)', 0), f('Image', .8)],
+  LPFire: { title: 'LP Fire', clip: 'dj', params: [f('Source (shapes - motion)', .5), f('Sensitivity', .5), f('Amount', .7), f('Flame height', .5), f('Turbulence', .5), f('Colour (fire - gas)', 0), f('Image', .8), f('White-hot core', .25)],
     init(s){ const hw = W / 2, hh = H / 2; s.heat = [target(hw, hh, 1), target(hw, hh, 1)]; s.prev = target(hw, hh, 1); s.cur = 0; s.t = 0; },
     free(s){ s.heat.forEach(x => x.free()); s.prev.free(); },
     frame(s, P, dt){ s.t += dt; const h = s.heat;
@@ -178,7 +178,7 @@ const PLUGINS = {
         Time: s.t % 1000, Dt: dt, Source: P[0], Sens: P[1], Amount: P[2], Height: P[3], Turb: P[4] });
       pass('LPFire_PREV_FS', s.prev, [inTex], { InputTexture: 0, MaxUV: [1, 1] });
       s.cur = 1 - s.cur;
-      pass('LPFire_OUT_FS', null, [inTex, h[s.cur].t], { InputTexture: 0, HeatTex: 1, MaxUV: [1, 1], Colour: P[5], Image: P[6] }); } },
+      pass('LPFire_OUT_FS', null, [inTex, h[s.cur].t], { InputTexture: 0, HeatTex: 1, MaxUV: [1, 1], Colour: P[5], Image: P[6], White: P[7] }); } },
 
   LPFireworks: { title: 'LP Fireworks', clip: 'dj', params: [f('Source (shapes - motion)', .85), f('Sensitivity', .5), f('Amount', .5), f('Size', .5), f('Trails', .5), f('Gravity', .5), f('Colour (clip - gold)', .3), f('Rockets', 0), f('Image', .8)],
     init(s){ const a = W / H; s.lw = 192; s.lh = Math.max(4, Math.floor(192 / a)); s.gw = 48; s.gh = Math.max(2, Math.floor(48 / a + .5));
@@ -240,7 +240,7 @@ const PLUGINS = {
       f('Checkerboard', 0), f('Colour A', .38), f('Colour B', .8), f('Saturation', .8), b('Swap colours on hit', 0), f('Centre X', .5), f('Centre Y', .5),
       o('Blend', 0, [['Room only', 0], ['Add over clip', 1], ['Clip on the walls', 2], ['Clip in the lines', 3]]),
       o('Layout', 0, [['Whole screen', 0], ['Back wall + side columns', 1]]), f('Back wall: left edge', .35), f('Back wall: right edge', .65), f('Side columns: length', .35),
-      b('Show the back wall', 1), b('Endless depth', 0)],
+      b('Show the back wall', 1), b('Endless depth', 0), f('Clip amount', 1)],
     init(s){ s.pulses = []; s.now = 0; s.last = -1; s.n = 0; s.scroll = 0; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[10]), per = Math.max(.02, t.per);
       if(t.hit !== s.last){ s.last = t.hit; s.n++; s.pulses.push({ t0: s.now - t.since, odd: s.n & 1 }); if(s.pulses.length > 16) s.pulses.shift(); }
@@ -253,7 +253,7 @@ const PLUGINS = {
       pass('LPWireRoom_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], PA: A, PK: K, NP: n, Res: [W, H], Depth: .4 + P[0] * P[0] * 9, Grid: Math.floor(1 + P[1] * 23 + .001), Spacing: .08 + P[2] * .9,
         Thick: .35 + P[3] * 4.5, Glow: P[4], Fog: P[5], Scroll: s.scroll, Pulse: P[8], PMode: P[9], PDir: P[12], PWidth: .03 + P[13] * .5, Beam: P[14], BeamPos: P[15], BeamW: .02 + P[16] * .6,
         Check: P[17], HueA: sw ? P[19] : P[18], HueB: sw ? P[18] : P[19], Sat: P[20], Centre: [P[22], P[23]], Blend: P[24],
-        Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30] }); } },
+        Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30], ClipAmt: P[31] }); } },
 
   LPMotionMask: { title: 'LP Motion Mask', clip: 'dj', params: [f('Sensitivity', .55), f('Noise filter', .35), f('Grow', .35), f('Trail', .3), f('Softness', .35), f('Ignore light changes', .5),
       o('Show', 0, [['Moving parts', 0], ['Mask (set-up)', 1], ['Still parts', 2]]), o('Background', 0, [['Black', 0], ['Transparent', 1]])],

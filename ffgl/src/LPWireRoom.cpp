@@ -17,7 +17,7 @@ enum : FFUInt32 {
 	P_BEAM, P_BEAMPOS, P_BEAMW,
 	P_CHECK, P_HUEA, P_HUEB, P_SAT, P_SWAP,
 	P_CX, P_CY, P_BLEND,
-	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
+	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_CLIPAMT, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
 };
 static const int MAXP = 16;
 
@@ -66,6 +66,7 @@ public:
 		SetParamInfof( P_SIDELEN, "Side columns: length", FF_TYPE_STANDARD );
 		SetParamInfof( P_BACKWALL, "Show the back wall", FF_TYPE_BOOLEAN );
 		SetParamInfof( P_INF, "Endless depth", FF_TYPE_BOOLEAN );
+		SetParamInfof( P_CLIPAMT, "Clip amount", FF_TYPE_STANDARD );
 		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
@@ -124,7 +125,7 @@ public:
 		sh.Set( "Centre", p[ P_CX ], p[ P_CY ] ); sh.Set( "Blend", p[ P_BLEND ] );
 		const float bl = std::min( p[ P_BACKL ], p[ P_BACKR ] - .02f ), br = std::max( p[ P_BACKR ], bl + .02f );
 		sh.Set( "Layout", p[ P_LAYOUT ] ); sh.Set( "BackLR", bl, br );
-		sh.Set( "SideLen", .3f + p[ P_SIDELEN ] * p[ P_SIDELEN ] * 8.f ); sh.Set( "BackOn", p[ P_BACKWALL ] ); sh.Set( "Inf", p[ P_INF ] );
+		sh.Set( "SideLen", .3f + p[ P_SIDELEN ] * p[ P_SIDELEN ] * 8.f ); sh.Set( "BackOn", p[ P_BACKWALL ] ); sh.Set( "Inf", p[ P_INF ] ); sh.Set( "ClipAmt", p[ P_CLIPAMT ] );
 		quad.Draw();
 		return FF_SUCCESS;
 	}
@@ -132,7 +133,7 @@ public:
 private:
 	struct Pulse { double t0; float odd; };
 	float p[ P_COUNT ] = { .45f, .35f, .3f, .2f, .25f, .5f, .5f, 0.f,  .8f, 0.f, .25f, .3f, 0.f, .25f,  0.f, .5f, .25f,
-		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f,  0.f, .5f };
+		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f, 1.f,  0.f, .5f };
 	std::deque< Pulse > pulses; double now = 0; float scroll = 0; long long lastHit = -1, launched = 0;
 	std::vector< float > fft;
 	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
@@ -144,7 +145,7 @@ private:
 const std::string LPWireRoom::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform vec2 MaxUV, Res, Centre;
 uniform float PA[16], PK[16]; uniform int NP;
-uniform vec2 BackLR; uniform float Layout, SideLen, BackOn, Inf;
+uniform vec2 BackLR; uniform float Layout, SideLen, BackOn, Inf, ClipAmt;
 uniform float Depth, Grid, Spacing, Thick, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
@@ -216,13 +217,13 @@ void main(){
   if(PMode > 1.5) cellCol += (cell > .5 ? cB : cA) * pl * Pulse * .9;   // flash cells
   vec3 room = (lineCol + cellCol) * fog * vis;
   float roomA = clamp(max(line + glow * Glow * .6, Check * .9 + (PMode > 1.5 ? pl * Pulse : 0.)) * fog * vis, 0., 1.);
-  vec4 cin = texture(InputTexture, uv * MaxUV); vec3 clip = unpremul(cin);
+  vec4 cin = texture(InputTexture, uv * MaxUV); vec3 clip = unpremul(cin) * ClipAmt;   // Clip amount fades the clip in every blend
   vec3 outc; float outa = 1.;
   if(Blend < .5) outc = room;                                      // room only
   else if(Blend < 1.5){ outc = clip + room; outa = max(cin.a, roomA); }   // added over the clip
   else if(Blend < 2.5){                                            // the clip mapped onto the walls, tiling into the depth
     vec2 tuv = region != 0 ? vec2(fract(uDepth / max(Grid * .25, 1.)), uv.y) : onBack ? bw * .5 + .5 : vec2(across * .5 + .5, fract(uDepth / max(Grid * .25, 1.)));
-    vec3 tc = unpremul(texture(InputTexture, clamp(tuv, 0., 1.) * MaxUV));
+    vec3 tc = unpremul(texture(InputTexture, clamp(tuv, 0., 1.) * MaxUV)) * ClipAmt;
     outc = tc * fog * mix(1., vis, .85) * (.6 + .4 * boost) + lineCol * fog * vis * .6;
   } else { outc = clip * clamp((line + glow * Glow) * boost, 0., 1.6) * fog * vis; outa = cin.a; }   // the clip only inside the lines
   outc = min(outc, vec3(1.));

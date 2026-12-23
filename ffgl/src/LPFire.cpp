@@ -4,7 +4,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_SOURCE, P_SENS, P_AMOUNT, P_HEIGHT, P_TURB, P_COLOUR, P_IMAGE, P_COUNT };
+enum : FFUInt32 { P_SOURCE, P_SENS, P_AMOUNT, P_HEIGHT, P_TURB, P_COLOUR, P_IMAGE, P_WHITE, P_COUNT };
 
 class LPFire : public CFFGLPlugin
 {
@@ -19,6 +19,7 @@ public:
 		SetParamInfof( P_TURB, "Turbulence", FF_TYPE_STANDARD );
 		SetParamInfof( P_COLOUR, "Colour (fire - gas)", FF_TYPE_STANDARD );
 		SetParamInfof( P_IMAGE, "Image", FF_TYPE_STANDARD );
+		SetParamInfof( P_WHITE, "White-hot core", FF_TYPE_STANDARD );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override;
 	FFResult ProcessOpenGL( ProcessOpenGLStruct* pGL ) override;
@@ -27,7 +28,7 @@ public:
 	float GetFloatParameter( unsigned int i ) override { return i < P_COUNT ? p[ i ] : 0.f; }
 
 private:
-	float p[ P_COUNT ] = { .5f, .5f, .7f, .5f, .5f, 0.f, .8f };
+	float p[ P_COUNT ] = { .5f, .5f, .7f, .5f, .5f, 0.f, .8f, .25f };
 	FFGLShader heatSh, prevSh, outSh;
 	FFGLScreenQuad quad;
 	lp::Target heat[ 2 ], prev;
@@ -76,16 +77,18 @@ void main(){ fragColor = vec4(luma(unpremul(texture(InputTexture, uv * MaxUV))),
 
 static const std::string OUT_FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform sampler2D HeatTex;
-uniform vec2 MaxUV; uniform float Colour, Image;
+uniform vec2 MaxUV; uniform float Colour, Image, White;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
 vec3 hue(vec3 c, float a){ vec3 k = vec3(.57735); float co = cos(a), si = sin(a); return c * co + cross(k, c) * si + k * dot(k, c) * (1. - co); }
 void main(){
   vec4 c = texture(InputTexture, uv * MaxUV);
   float h = texture(HeatTex, uv).r;
-  vec3 fire = clamp(vec3(h * 1.7, h * h * 1.35, pow(h, 4.) * 1.1), 0., 1.);   // deep red -> orange -> yellow -> white
+  // deep red -> orange -> yellow; White decides how far the hottest parts go towards white
+  vec3 fire = vec3(1. - exp(-h * 2.4), (1. - exp(-h * h * 2.)) * (.72 + .25 * White), pow(h, 4.) * .85 * White * White);
   fire = max(hue(fire, Colour * 6.2832 * .75), 0.);
-  vec3 rgb = min(c.rgb * Image + fire, vec3(1.));
+  vec3 img = min(c.rgb * Image, vec3(1.));
+  vec3 rgb = 1. - (1. - img) * (1. - min(fire, vec3(1.)));        // screen: bright flames over a bright clip don't burn out to white
   fragColor = vec4(rgb, max(c.a, max(rgb.r, max(rgb.g, rgb.b))));
 }
 )";
@@ -137,7 +140,7 @@ FFResult LPFire::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		ScopedShaderBinding sb( outSh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle ); tu.Bind( 1, heat[ cur ].Tex() );
 		outSh.Set( "InputTexture", 0 ); outSh.Set( "HeatTex", 1 ); outSh.Set( "MaxUV", maxUV.s, maxUV.t );
-		outSh.Set( "Colour", p[ P_COLOUR ] ); outSh.Set( "Image", p[ P_IMAGE ] );
+		outSh.Set( "Colour", p[ P_COLOUR ] ); outSh.Set( "Image", p[ P_IMAGE ] ); outSh.Set( "White", p[ P_WHITE ] );
 		quad.Draw();
 	}
 	return FF_SUCCESS;
