@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.9 – 23. dec. 2026
+- Ny side: **Prøv plugins** (try.html) – alle ti Resolume-plugins kører i browseren, også på telefonen: vælg plugin, billede (tre testklip, kameraet eller egen video), tap tempoet og skru på de samme fadere som i Resolume. Det er de samme shaders som i plugins'ene
+
 ## 1.10.8 – 23. dec. 2026
 - Nyt Resolume-plugin: **LP Arc Turn** – få store buer på omdrejningspunkter der lyser fra én kant og drejer roligt: efter klippets kanter (tegner omrids), lysstyrke, eller mønstre på beatet (spin, ripple, flip på hvert slag). Windows og Mac
 

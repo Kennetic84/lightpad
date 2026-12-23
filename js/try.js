@@ -1,0 +1,319 @@
+// "Prøv plugins" – a small FFGL-like host in the browser. It runs the very same GLSL as the Resolume plugins
+// (pulled out of ffgl/src by ffgl/extract_shaders.py into plugin-shaders.js), and mirrors each plugin's C++ part
+// (passes, beat logic, rings, shells) in JavaScript, so what you see here is what the plugin does in Resolume.
+import { SH } from './plugin-shaders.js';
+
+const $ = s => document.querySelector(s);
+const cv = $('#view');
+const gl = cv.getContext('webgl2', { alpha: false, preserveDrawingBuffer: true, antialias: false });
+if(!gl){ $('#msg').textContent = 'Din browser kan ikke køre WebGL2 – prøv Chrome eller Safari (iOS 15+).'; throw new Error('no webgl2'); }
+const FLOAT_OK = !!gl.getExtension('EXT_color_buffer_float');
+gl.getExtension('OES_texture_float_linear');
+let W = 768, H = 432;
+
+// ── GL helpers ──
+const progCache = {};
+function prog(name){
+  if(progCache[name]) return progCache[name];
+  const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+    if(!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, SH.VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, SH[name])); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
+  p._t = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for(let i = 0; i < n; i++){ const u = gl.getActiveUniform(p, i); p._t[u.name.replace(/\[0\]$/, '')] = u; }
+  return (progCache[name] = p);
+}
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,0,1, 0,0, 1,-1,0,1, 1,0, -1,1,0,1, 0,1, 1,1,0,1, 1,1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+function target(w, h, float){
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  const fl = float && FLOAT_OK;
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, fl ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, fl ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+  [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+  [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { t, f, w, h, free(){ gl.deleteTexture(t); gl.deleteFramebuffer(f); } };
+}
+// draw a pass: into a target (or the screen), with textures and uniforms
+function pass(name, to, texs, uni){
+  const p = prog(name); gl.useProgram(p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
+  gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
+  texs.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+  for(const [k, v] of Object.entries(uni)){
+    const u = p._t[k]; if(!u) continue; const l = gl.getUniformLocation(p, u.name);
+    if(u.type === gl.SAMPLER_2D || u.type === gl.INT) gl.uniform1i(l, v);
+    else if(u.size > 1) (u.type === gl.FLOAT_VEC4 ? gl.uniform4fv(l, v) : gl.uniform1fv(l, v));
+    else if(Array.isArray(v)) (v.length === 2 ? gl.uniform2f(l, v[0], v[1]) : gl.uniform3f(l, v[0], v[1], v[2]));
+    else gl.uniform1f(l, v);
+  }
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+// ── the clip going in ──
+const inTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, inTex);
+[gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+[gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+const sc = document.createElement('canvas'); const s2 = sc.getContext('2d');
+let source = 'dj', video = null;
+function drawDJ(t){
+  const w = sc.width, h = sc.height, k = w / 640;
+  const g = s2.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a0614'); g.addColorStop(1, '#1c0a36'); s2.fillStyle = g; s2.fillRect(0, 0, w, h);
+  [[255, 40, 120], [60, 120, 255], [255, 180, 40]].forEach((c, i) => { const x = (100 + i * 220 + 60 * Math.sin(t * 2 + i)) * k;
+    s2.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},.22)`; s2.beginPath(); s2.moveTo(x, 0); s2.lineTo(x - 70 * k, h); s2.lineTo(x + 70 * k, h); s2.fill(); });
+  s2.fillStyle = '#14141c'; s2.fillRect(180 * k, 250 * k, 280 * k, 110 * k); s2.fillStyle = '#5a5a6e'; s2.fillRect(180 * k, 246 * k, 280 * k, 6 * k);
+  const cx = (320 + 40 * Math.sin(t * 3.2)) * k, bob = 8 * Math.abs(Math.sin(t * 6.5)) * k, arm = Math.sin(t * 6.5) * 40 * k;
+  s2.fillStyle = '#d2aa8c'; s2.beginPath(); s2.ellipse(cx, 143 * k - bob, 22 * k, 23 * k, 0, 0, 7); s2.fill();
+  s2.fillStyle = '#288cc8'; s2.fillRect(cx - 48 * k, 165 * k - bob, 96 * k, 95 * k);
+  s2.strokeStyle = '#d2aa8c'; s2.lineWidth = 16 * k; s2.lineCap = 'round';
+  s2.beginPath(); s2.moveTo(cx + 40 * k, 175 * k - bob); s2.lineTo(cx + 80 * k, 120 * k - bob - arm); s2.stroke();
+  s2.beginPath(); s2.moveTo(cx - 40 * k, 175 * k - bob); s2.lineTo(cx - 70 * k, 230 * k); s2.stroke();
+  s2.fillStyle = '#040408'; for(let i = 0; i < 9; i++){ const x = (30 + i * 72) * k, y = (330 + 6 * Math.sin(t * 6.5 + i)) * k; s2.beginPath(); s2.ellipse(x, y + 9 * k, 22 * k, 31 * k, 0, 0, 7); s2.fill(); }
+}
+function drawBlobs(t){
+  const w = sc.width, h = sc.height; s2.fillStyle = '#000'; s2.fillRect(0, 0, w, h);
+  [['80,120,255', 0], ['255,140,40', 1], ['255,255,255', 2]].forEach(([c, i]) => {
+    const x = w / 2 + w * .31 * Math.sin(t * 1.3 + i * 2.1), y = h / 2 + h * .33 * Math.cos(t * 1.7 + i), r = h * .4;
+    const g = s2.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${c},1)`); g.addColorStop(.45, `rgba(${c},.9)`); g.addColorStop(1, `rgba(${c},0)`);
+    s2.fillStyle = g; s2.fillRect(0, 0, w, h); });
+}
+function drawText(t){
+  const w = sc.width, h = sc.height; const g = s2.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, '#f20'); g.addColorStop(.35, '#fd0'); g.addColorStop(.65, '#0cf'); g.addColorStop(1, '#a0f'); s2.fillStyle = g; s2.fillRect(0, 0, w, h);
+  s2.fillStyle = 'rgba(0,0,0,.55)'; for(let i = 0; i < 12; i++) s2.fillRect(((i * 97 + t * 160) % (w + 80)) - 80, 0, 40, h);
+  s2.fillStyle = '#fff'; s2.font = `bold ${h * .2}px system-ui, sans-serif`; s2.textAlign = 'center'; s2.fillText('ODEOLOGY', w / 2 + Math.sin(t) * w * .05, h * .58);
+}
+function updateInput(t){
+  gl.bindTexture(gl.TEXTURE_2D, inTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  if((source === 'cam' || source === 'file') && video && video.readyState >= 2){
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video); return; }
+  if(sc.width !== W || sc.height !== H){ sc.width = W; sc.height = H; }
+  if(source === 'blobs') drawBlobs(t); else if(source === 'text') drawText(t); else drawDJ(t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc);
+}
+
+// ── beat (BPM + tap) ──
+const tempo = { bpm: 128, origin: performance.now() / 1000 };
+const beatsNow = () => (performance.now() / 1000 - tempo.origin) * tempo.bpm / 60;
+function trig(rate){        // like lp::Trigger on BPM: hit counter, seconds since the hit, seconds per hit
+  const spb = 60 / tempo.bpm, bh = beatsNow() * rate, hit = Math.floor(bh);
+  return { hit, since: (bh - hit) * spb / rate, per: spb / rate, beats: beatsNow() };
+}
+const columns = v => Math.min(20, Math.max(1, 1 + Math.floor(v * 19 + .5)));
+let rngSeed = 12345; const rnd = () => { rngSeed ^= rngSeed << 13; rngSeed ^= rngSeed >>> 17; rngSeed ^= rngSeed << 5; return ((rngSeed >>> 0) & 0xFFFFFF) / 0x1000000; };
+
+// ── the plugins: parameters as in Resolume, and what each does per frame ──
+const f = (name, def) => ({ name, def, kind: 'f' });
+const o = (name, def, opts) => ({ name, def, kind: 'o', opts });
+const b = (name, def) => ({ name, def, kind: 'b' });
+const RATE6 = [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['1/8 beat', 8]];
+
+const PLUGINS = {
+  LPFire: { title: 'LP Fire', clip: 'dj', params: [f('Source (shapes - motion)', .5), f('Sensitivity', .5), f('Amount', .7), f('Flame height', .5), f('Turbulence', .5), f('Colour (fire - gas)', 0), f('Image', .8)],
+    init(s){ const hw = W / 2, hh = H / 2; s.heat = [target(hw, hh, 1), target(hw, hh, 1)]; s.prev = target(hw, hh, 1); s.cur = 0; s.t = 0; },
+    free(s){ s.heat.forEach(x => x.free()); s.prev.free(); },
+    frame(s, P, dt){ s.t += dt; const h = s.heat;
+      pass('LPFire_HEAT_FS', h[1 - s.cur], [inTex, h[s.cur].t, s.prev.t], { InputTexture: 0, HeatTex: 1, PrevTex: 2, MaxUV: [1, 1], Texel: [1 / h[0].w, 1 / h[0].h], InTexel: [1 / W, 1 / H],
+        Time: s.t % 1000, Dt: dt, Source: P[0], Sens: P[1], Amount: P[2], Height: P[3], Turb: P[4] });
+      pass('LPFire_PREV_FS', s.prev, [inTex], { InputTexture: 0, MaxUV: [1, 1] });
+      s.cur = 1 - s.cur;
+      pass('LPFire_OUT_FS', null, [inTex, h[s.cur].t], { InputTexture: 0, HeatTex: 1, MaxUV: [1, 1], Colour: P[5], Image: P[6] }); } },
+
+  LPFireworks: { title: 'LP Fireworks', clip: 'dj', params: [f('Source (shapes - motion)', .85), f('Sensitivity', .5), f('Amount', .5), f('Size', .5), f('Trails', .5), f('Gravity', .5), f('Colour (clip - gold)', .3), f('Rockets', 0), f('Image', .8)],
+    init(s){ const a = W / H; s.lw = 192; s.lh = Math.max(4, Math.floor(192 / a)); s.gw = 48; s.gh = Math.max(2, Math.floor(48 / a + .5));
+      s.luma = [target(s.lw, s.lh, 1), target(s.lw, s.lh, 1)]; s.scan = target(s.gw, s.gh, 0); s.cur = 0; s.t = 0;
+      s.cool = new Float32Array(s.gw * s.gh); s.px = new Uint8Array(s.gw * s.gh * 4); s.shells = []; },
+    free(s){ s.luma.forEach(x => x.free()); s.scan.free(); },
+    frame(s, P, dt){ s.t += dt;
+      pass('LPFireworks_LUMA_FS', s.luma[s.cur], [inTex], { InputTexture: 0, MaxUV: [1, 1] });
+      pass('LPFireworks_SCAN_FS', s.scan, [inTex, s.luma[s.cur].t, s.luma[1 - s.cur].t], { InputTexture: 0, LumaNow: 1, LumaBefore: 2, MaxUV: [1, 1], Cell: [1 / s.gw, 1 / s.gh], Source: P[0], Sens: P[1] });
+      gl.readPixels(0, 0, s.gw, s.gh, gl.RGBA, gl.UNSIGNED_BYTE, s.px); s.cur = 1 - s.cur;
+      s.shells.forEach(x => x.t += dt); s.shells = s.shells.filter(x => x.t - x.launch <= 2.6);
+      const rate = .15 + P[2] * P[2] * 6, px = s.px;
+      for(let y = 0; y < s.gh; y++) for(let x = 0; x < s.gw; x++){ const i = y * s.gw + x; s.cool[i] = Math.max(0, s.cool[i] - dt); const e = px[i * 4 + 3] / 255;
+        if(e < .08 || s.cool[i] > 0 || s.shells.length >= 32) continue; if(rnd() > e * e * rate * dt * 4) continue;
+        let r = px[i*4]/255, g = px[i*4+1]/255, bb = px[i*4+2]/255, mx = Math.max(r, g, bb), mn = Math.min(r, g, bb);
+        if(mx > .02){ r = mn + (r - mn) * 1.6; g = mn + (g - mn) * 1.6; bb = mn + (bb - mn) * 1.6; mx = Math.max(r, g, bb); r /= mx; g /= mx; bb /= mx; } else r = g = bb = 1;
+        const k = P[6]; s.shells.push({ x: (x + rnd()) / s.gw, y: (y + rnd()) / s.gh, R: (.06 + P[3] * .3) * (.7 + .6 * rnd()), r: r + (1 - r) * k, g: g + (.72 - g) * k, b: bb + (.32 - bb) * k,
+          seed: rnd() * 100, launch: P[7] > .02 ? .35 + P[7] * .6 : 0, t: 0 }); s.cool[i] = .35 + rnd() * .4; }
+      const bv = new Float32Array(128), cvv = new Float32Array(128), lv = new Float32Array(32);
+      s.shells.forEach((x, i) => { bv.set([x.x, x.y, x.t, x.R], i * 4); cvv.set([x.r, x.g, x.b, x.seed], i * 4); lv[i] = x.launch; });
+      pass('LPFireworks_OUT_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Aspect: W / H, Time: s.t % 1000, Trails: P[4], Gravity: P[5], Image: P[8], N: s.shells.length, B: bv, C: cvv, Lx: lv }); } },
+
+  LPStrobe: { title: 'LP Strobe', clip: 'text', params: [o('Mode', 0, [['All', 0], ['Chase', 1], ['Bounce', 2], ['Random', 3], ['Centre out', 4], ['Fill up', 5]]), o('Rate', 1, RATE6),
+      f('Columns (1-20)', 1), f('Flash', .9), f('Decay (short - long)', .35), f('Dark between', .7), o('Colour', 0, [['White', 0], ['Clip', 1], ['Gold', 2], ['Red', 3], ['Blue', 4]])],
+    frame(s, P){ const t = trig(P[1]);
+      pass('LPStrobe_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Hit: t.hit % 100000, HitFrac: t.since / t.per, SecPerHit: t.per, Mode: P[0], N: columns(P[2]), Flash: P[3], Decay: P[4], Dark: P[5], Colour: P[6] }); } },
+
+  LPBeams: { title: 'LP Beams', clip: 'text', params: [o('Pattern', 1, [['Parallel', 0], ['Fan', 1], ['Wave', 2], ['Cross', 3], ['Scatter', 4], ['Still', 5]]), f('Lamps (1-20)', 1), f('Swing', .5),
+      o('Speed', 4, [['4 bars', 16], ['2 bars', 8], ['1 bar', 4], ['1/2 bar', 2], ['1 beat', 1]]), f('Beam width', .35), f('Haze', .6), f('Pulse on beat', .3), f('Follow clip brightness', .5),
+      f('Colour (clip - white)', .2), o('Lamps at', 0, [['Top', 0], ['Bottom', 1]]), f('Image', 0)],
+    frame(s, P){ const t = trig(1), per = P[3] || 4;
+      pass('LPBeams_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Aspect: W / H, Cycle: (t.beats / per) % 1000, BeatFrac: Math.min(1, t.since / t.per), Time: (performance.now() / 1000) % 1000,
+        Pattern: P[0], N: columns(P[1]), Swing: P[2], Width: P[4], Haze: P[5], Pulse: P[6], Follow: P[7], Colour: P[8], FromBottom: P[9], Image: P[10] }); } },
+
+  LPGlitch: { title: 'LP Column Glitch', clip: 'text', params: [o('Rate', 1, RATE6), f('Columns (1-20)', 1), f('Amount', .5), f('Decay (snap back - hold)', .3), f('Slip', .6), f('RGB split', .4), f('Freeze', .3), f('Smear', .3), f('Invert / drop out', .2)],
+    init(s){ s.held = target(W, H, 0); s.last = -1; }, free(s){ s.held.free(); },
+    frame(s, P){ const t = trig(P[0]);
+      if(t.hit !== s.last){ s.last = t.hit; pass('LPGlitch_COPY_FS', s.held, [inTex], { InputTexture: 0, MaxUV: [1, 1] }); }
+      pass('LPGlitch_FS', null, [inTex, s.held.t], { InputTexture: 0, Held: 1, MaxUV: [1, 1], Hit: t.hit % 100000, Sec: t.since, N: columns(P[1]), Amount: P[2], Decay: P[3], Slip: P[4], Split: P[5], Freeze: P[6], Smear: P[7], Drop: P[8] }); } },
+
+  LPMaskShapes: { title: 'LP Mask Shapes', source: true, params: [f('Shape', .5), o('Auto shape', 0, [['Off', 0], ['Next every hit', 1], ['Random every hit', 2], ['Next every bar', 3]]),
+      o('Rate', 1, [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['2 bars', .125]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
+      o('Direction', 0, [['Out', 0], ['In', 1], ['Out & back', 2], ['Alternate', 3]]), o('Style', 0, [['Line', 0], ['Fill (wipe)', 1], ['Bands', 2]]), f('Ease (even - punchy)', .5), f('Fade out', .3),
+      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0)],
+    init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; },
+    frame(s, P, dt){ s.now += dt; const t = trig(P[2]), per = Math.max(.02, t.per);
+      if(t.hit !== s.last){ s.last = t.hit; s.n++; const au = Math.round(P[1]);
+        if(au === 1) s.auto += 1; else if(au === 2) s.auto = Math.floor(rnd() * 8); else if(au === 3){ const bar = Math.floor(t.beats / 4); if(bar !== s.lastBar){ s.lastBar = bar; s.auto += 1; } }
+        s.rings.push({ t0: s.now - t.since, shape: au ? s.auto : -1, odd: s.n & 1 }); if(s.rings.length > 24) s.rings.shift(); }
+      const travel = 1 + P[3] * 7, base = P[0] * 7; s.rings = s.rings.filter(r => (s.now - r.t0) / (per * travel) <= 1);
+      const A = new Float32Array(24), S = new Float32Array(24), K = new Float32Array(24); let n = 0;
+      for(const r of s.rings){ const a = (s.now - r.t0) / (per * travel); if(a < 0) continue; A[n] = a; S[n] = r.shape < 0 ? base : (Math.floor(base + .5) + r.shape) % 8; K[n] = r.odd; n++; }
+      pass('LPMaskShapes_FS', null, [], { A, S, K, NR: n, Aspect: W / H, Thick: .002 + P[4] * P[4] * .35, Feather: P[5] * P[5] * .35 + .0015, Angle: P[6] * Math.PI, Dir: P[7], Style: P[8], Ease: P[9], Fade: P[10],
+        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15] }); } },
+
+  LPWireRoom: { title: 'LP Wire Room', clip: 'dj', params: [f('Room depth', .45), f('Grid lines', .35), f('Depth spacing', .3), f('Line thickness', .2), f('Glow', .25), f('Depth fade', .5), f('Travel (back - stop - in)', .5), b('Travel on the beat', 0),
+      f('Pulse amount', .8), o('Pulse mode', 0, [['Light up lines', 0], ['Reveal (only pulses)', 1], ['Flash cells', 2]]), o('Pulse rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]),
+      f('Pulse travel (1-8 hits)', .3), o('Pulse direction', 0, [['Into the room', 0], ['Out of the room', 1], ['Alternate', 2]]), f('Pulse width', .25), b('Beam reveal', 0), f('Beam position', .5), f('Beam width', .25),
+      f('Checkerboard', 0), f('Colour A', .38), f('Colour B', .8), f('Saturation', .8), b('Swap colours on hit', 0), f('Centre X', .5), f('Centre Y', .5),
+      o('Blend', 0, [['Room only', 0], ['Add over clip', 1], ['Clip on the walls', 2], ['Clip in the lines', 3]])],
+    init(s){ s.pulses = []; s.now = 0; s.last = -1; s.n = 0; s.scroll = 0; },
+    frame(s, P, dt){ s.now += dt; const t = trig(P[10]), per = Math.max(.02, t.per);
+      if(t.hit !== s.last){ s.last = t.hit; s.n++; s.pulses.push({ t0: s.now - t.since, odd: s.n & 1 }); if(s.pulses.length > 16) s.pulses.shift(); }
+      const travel = 1 + P[11] * 7; s.pulses = s.pulses.filter(q => (s.now - q.t0) / (per * travel) <= 1.15);
+      const A = new Float32Array(16), K = new Float32Array(16); let n = 0;
+      for(const q of s.pulses){ const a = (s.now - q.t0) / (per * travel); if(a < 0) continue; A[n] = a; K[n] = q.odd; n++; }
+      const sp = (P[6] - .5) * 2, spd = Math.abs(sp) < .04 ? 0 : sp;
+      s.scroll = P[7] > .5 ? (t.beats * spd) % 1000 : (s.scroll + dt * spd * 1.5) % 1000;
+      const sw = P[21] > .5 && (s.last & 1);
+      pass('LPWireRoom_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], PA: A, PK: K, NP: n, Res: [W, H], Depth: .4 + P[0] * P[0] * 9, Grid: Math.floor(2 + P[1] * 22), Spacing: .08 + P[2] * .9,
+        Thick: .35 + P[3] * 4.5, Glow: P[4], Fog: P[5], Scroll: s.scroll, Pulse: P[8], PMode: P[9], PDir: P[12], PWidth: .03 + P[13] * .5, Beam: P[14], BeamPos: P[15], BeamW: .02 + P[16] * .6,
+        Check: P[17], HueA: sw ? P[19] : P[18], HueB: sw ? P[18] : P[19], Sat: P[20], Centre: [P[22], P[23]], Blend: P[24] }); } },
+
+  LPMotionMask: { title: 'LP Motion Mask', clip: 'dj', params: [f('Sensitivity', .55), f('Noise filter', .35), f('Grow', .35), f('Trail', .3), f('Softness', .35), f('Ignore light changes', .5),
+      o('Show', 0, [['Moving parts', 0], ['Mask (set-up)', 1], ['Still parts', 2]]), o('Background', 0, [['Black', 0], ['Transparent', 1]])],
+    init(s){ const hw = W / 2, hh = H / 2; s.acc = [target(hw, hh, 1), target(hw, hh, 1)]; s.prev = target(hw, hh, 1); s.cur = 0; s.fresh = true; },
+    free(s){ s.acc.forEach(x => x.free()); s.prev.free(); },
+    frame(s, P, dt){ const a = s.acc, trail = .03 + P[3] * P[3] * 4;
+      if(!s.fresh){ pass('LPMotionMask_MOT_FS', a[1 - s.cur], [inTex, s.prev.t, a[s.cur].t], { InputTexture: 0, PrevTex: 1, AccTex: 2, MaxUV: [1, 1], Texel: [1 / a[0].w, 1 / a[0].h],
+        Sens: P[0], Noise: P[1], Grow: P[2], Light: P[5], Keep: Math.exp(-Math.min(dt, .1) / trail) }); s.cur = 1 - s.cur; }
+      s.fresh = false;
+      pass('LPMotionMask_COPY_FS', s.prev, [inTex], { InputTexture: 0, MaxUV: [1, 1] });
+      pass('LPMotionMask_OUT_FS', null, [inTex, a[s.cur].t], { InputTexture: 0, AccTex: 1, MaxUV: [1, 1], Texel: [1 / a[0].w, 1 / a[0].h], Soft: P[4], Show: P[6], Bg: P[7] }); } },
+
+  LPArcWall: { title: 'LP Arc Wall', clip: 'blobs', params: [f('Size (circles high)', .35), o('Layout', 0, [['Circles', 0], ['Offset rows', 1], ['Waves', 2], ['Rings', 3]]), o('Arcs per circle', 4, [['3', 3], ['4', 4], ['6', 6]]),
+      f('Gap', .3), f('Thickness', .45), f('Threshold', .12), f('Contrast (soft - on/off)', .45), o('Colour', 0, [['From the clip', 0], ['Tint', 1]]), f('Tint hue', .62), f('Saturation', .75), f('White core', .6),
+      f('Wall glow', .6), f('Glow size', .35), f('Wall detail', .5), f('Angle', .5), f('Circle size (apart - overlapping)', .55)],
+    init(s){ s.small = null; }, free(s){ s.small && s.small.free(); },
+    frame(s, P){ const cells = Math.floor(4 + P[0] * P[0] * 36), asp = W / H, sw = Math.max(8, cells * 6), shh = Math.max(8, cells * 6 / asp);
+      if(!s.small || s.small.w !== Math.round(sw) || s.small.h !== Math.round(shh)){ s.small && s.small.free(); s.small = target(sw, shh, 0); }
+      pass('LPArcWall_DOWN_FS', s.small, [inTex], { InputTexture: 0, MaxUV: [1, 1], Step: [1 / s.small.w, 1 / s.small.h] });
+      pass('LPArcWall_FS', null, [s.small.t], { Small: 0, Res: [W, H], Cells: cells, Layout: P[1], Arcs: P[2] > 2 ? P[2] : 4, Gap: .02 + P[3] * .45, Thick: .012 + P[4] * P[4] * .12,
+        Thresh: P[5], Contrast: P[6], ColMode: P[7], Hue: P[8], Sat: P[9], Core: P[10], Glow: P[11], GlowSize: .05 + P[12] * .45, Wall: P[13], Angle: (P[14] - .5) * Math.PI, R: .3 + P[15] * .5 }); } },
+
+  LPArcTurn: { title: 'LP Arc Turn', clip: 'blobs', params: [f('Arcs high (3-16)', .35), f('Arc length', .45), f('Arc size', .55), f('Thickness', .4), o('Lit edge', 0, [['Outer', 0], ['Inner', 1], ['Both', 2]]),
+      o('Turn by', 0, [['Clip edges (outlines)', 0], ['Clip brightness', 1], ['Spin', 2], ['Ripple', 3], ['Flip on hit', 4]]), f('Turn speed', .45), f('Light from clip (always - clip)', 1), f('Threshold', .15),
+      o('Colour', 1, [['From the clip', 0], ['Tint', 1]]), f('Tint hue', .62), f('Saturation', .8), f('White core', .6), f('Wall glow', .6), f('Wall detail', .5),
+      o('Beat rate', .25, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2]])],
+    init(s){ s.small = null; s.state = null; s.cur = 0; }, free(s){ s.small && s.small.free(); s.state && s.state.forEach(x => x.free()); },
+    frame(s, P, dt){ const t = trig(P[15] || 1), asp = W / H, rows = Math.floor(3 + P[0] * 13), cols = Math.floor(rows * asp + .5);
+      if(!s.small || s.small.w !== cols * 8 || s.small.h !== rows * 8){ s.small && s.small.free(); s.small = target(cols * 8, rows * 8, 0); }
+      let fresh = false; if(!s.state || s.state[0].w !== cols || s.state[0].h !== rows){ s.state && s.state.forEach(x => x.free()); s.state = [target(cols, rows, 1), target(cols, rows, 1)]; fresh = true; }
+      pass('LPArcTurn_DOWN_FS', s.small, [inTex], { InputTexture: 0, MaxUV: [1, 1], Step: [1 / s.small.w, 1 / s.small.h] });
+      const d = Math.min(dt, .1);
+      pass('LPArcTurn_STATE_FS', s.state[1 - s.cur], [s.small.t, s.state[s.cur].t], { Small: 0, State: 1, Grid: [cols, rows], Mode: P[5],
+        Ease: fresh ? 1 : 1 - Math.exp(-d * (.6 + P[6] * P[6] * 14)), LightEase: fresh ? 1 : 1 - Math.exp(-d * 12), Beats: (t.beats * (P[15] || 1)) % 4096, Hit: t.hit, Light: P[7], Thresh: P[8] });
+      s.cur = 1 - s.cur;
+      pass('LPArcTurn_FS', null, [s.small.t, s.state[s.cur].t], { Small: 0, State: 1, Res: [W, H], Grid: [cols, rows], Len: .11 + P[1] * .39, Rad: .28 + P[2] * .4, Thick: .02 + P[3] * P[3] * .16,
+        Edge: P[4], ColMode: P[9], Hue: P[10], Sat: P[11], Core: P[12], Glow: P[13], Wall: P[14] }); } },
+};
+
+// ── UI ──
+const ORDER = ['LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn'];
+let cur = null, state = {}, vals = [], bypass = false;
+function pick(id){
+  if(cur && PLUGINS[cur].free) PLUGINS[cur].free(state);
+  cur = id; state = {}; const pl = PLUGINS[id];
+  vals = pl.params.map(p => p.def);
+  try { if(pl.init) pl.init(state); } catch(e){ showErr(e); }
+  document.querySelectorAll('#plugins button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  if(pl.clip && !['cam', 'file'].includes(source)) setSource(pl.clip, true);
+  renderParams(); try { history.replaceState(null, '', '#' + id); } catch(_){}
+}
+function renderParams(){
+  const pl = PLUGINS[cur], box = $('#params');
+  box.innerHTML = pl.params.map((p, i) => {
+    if(p.kind === 'o') return `<label class="pr"><span>${p.name}</span><select data-i="${i}">${p.opts.map(([l, v]) => `<option value="${v}"${v === vals[i] ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    if(p.kind === 'b') return `<label class="pr"><span>${p.name}</span><input type="checkbox" data-i="${i}"${vals[i] > .5 ? ' checked' : ''}></label>`;
+    return `<label class="pr"><span>${p.name}</span><input type="range" min="0" max="1000" value="${Math.round(vals[i] * 1000)}" data-i="${i}"><b>${Math.round(vals[i] * 100)}</b></label>`;
+  }).join('') + `<button class="rst" id="reset">Nulstil til standard</button>`;
+  $('#ptitle').textContent = pl.title + (pl.source ? ' (kilde – laver sit eget billede)' : '');
+}
+$('#params').addEventListener('input', e => { const el = e.target, i = +el.dataset.i; if(isNaN(i)) return;
+  if(el.type === 'range'){ vals[i] = +el.value / 1000; el.nextElementSibling.textContent = Math.round(vals[i] * 100); }
+  else if(el.type === 'checkbox') vals[i] = el.checked ? 1 : 0; else vals[i] = +el.value; });
+$('#params').addEventListener('change', e => { const el = e.target, i = +el.dataset.i; if(el.tagName === 'SELECT') vals[i] = +el.value; if(el.type === 'checkbox') vals[i] = el.checked ? 1 : 0; });
+$('#params').addEventListener('click', e => { if(e.target.id === 'reset'){ vals = PLUGINS[cur].params.map(p => p.def); renderParams(); } });
+$('#plugins').innerHTML = ORDER.map(id => `<button data-id="${id}">${PLUGINS[id].title.replace('LP ', '')}</button>`).join('');
+$('#plugins').addEventListener('click', e => { const b = e.target.closest('button'); if(b) pick(b.dataset.id); });
+
+// sources
+async function setSource(s, quiet){
+  if(video && source === 'cam' && s !== 'cam'){ video.srcObject && video.srcObject.getTracks().forEach(t => t.stop()); }
+  if(s === 'cam'){
+    try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = st; await video.play(); }
+    catch(e){ toast('Kunne ikke åbne kameraet: ' + (e.message || e)); return; }
+  }
+  source = s;
+  document.querySelectorAll('#sources button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  if(!quiet && s !== 'file') toast({ dj: 'Testklip: DJ på scene', blobs: 'Testklip: lysklatter', text: 'Testklip: tekst og farver', cam: 'Kamera' }[s]);
+}
+$('#sources').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.s === 'file') $('#file').click(); else setSource(b.dataset.s); });
+$('#file').addEventListener('change', e => { const fl = e.target.files[0]; if(!fl) return;
+  video = document.createElement('video'); video.playsInline = true; video.muted = true; video.loop = true; video.src = URL.createObjectURL(fl); video.play(); setSource('file'); });
+
+// tempo
+const taps = [];
+$('#tap').addEventListener('click', () => { const t = performance.now() / 1000; if(taps.length && t - taps[taps.length - 1] > 2) taps.length = 0; taps.push(t); if(taps.length > 6) taps.shift();
+  if(taps.length >= 2){ const d = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); setBpm(60 / d, t); } else tempo.origin = t; });
+function setBpm(v, originAt){ tempo.bpm = Math.max(40, Math.min(220, v)); if(originAt) tempo.origin = originAt; $('#bpm').value = tempo.bpm.toFixed(1); }
+$('#bpm').addEventListener('change', e => setBpm(+e.target.value || 128));
+$('#sync').addEventListener('click', () => { tempo.origin = performance.now() / 1000; });
+$('#bypass').addEventListener('pointerdown', () => { bypass = true; $('#bypass').classList.add('on'); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('#bypass').addEventListener(ev, () => { bypass = false; $('#bypass').classList.remove('on'); }));
+$('#full').addEventListener('click', () => { const el = $('#stage'); (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); });
+
+function toast(m){ const t = $('#msg'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
+function showErr(e){ console.error(e); $('#msg').textContent = 'Fejl: ' + (e.message || e).slice(0, 300); $('#msg').classList.add('show'); }
+
+// size: 16:9, a bit lower on small phones to keep it smooth
+function fit(){ const small = Math.min(screen.width, screen.height) < 500; const nw = small ? 640 : 960, nh = Math.round(nw * 9 / 16);
+  if(nw !== W){ W = nw; H = nh; cv.width = W; cv.height = H; if(cur){ const id = cur; cur = null; pick(id); } } }
+
+// beat dots
+const dots = $('#dots');
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  updateInput(now / 1000);
+  if(cur){
+    try { if(bypass) pass('LPGlitch_COPY_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1] }); else PLUGINS[cur].frame(state, vals, dt); }
+    catch(e){ showErr(e); cur = null; }
+  }
+  const bt = Math.floor(beatsNow()) % 4; if(dots.dataset.b != bt){ dots.dataset.b = bt; [...dots.children].forEach((d, i) => d.classList.toggle('on', i === bt)); }
+  requestAnimationFrame(loop);
+}
+cv.width = W; cv.height = H; fit();
+// compile everything once up front so switching is instant (and errors show at once)
+try { Object.keys(SH).filter(k => k !== 'VS').forEach(prog); } catch(e){ showErr(e); }
+pick(PLUGINS[location.hash.slice(1)] ? location.hash.slice(1) : 'LPArcTurn');
+requestAnimationFrame(loop);
+window.lpTry = { pick, setSource, setBpm, get vals(){ return vals; }, PLUGINS };

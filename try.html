@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e">
+<title>Lightpad – Prøv plugins</title>
+<style>
+  :root{ --bg:#0b0c0e; --panel:#15181d; --line:#262a31; --ink:#ebe7df; --dim:#8d929b; --acc:#ff6a2a; --acc2:#ffd27a; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif }
+  main{ max-width:980px; margin:0 auto; padding:14px 14px 60px }
+  header{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px }
+  h1{ font-size:22px; margin:0 } h1 span{ color:var(--acc) }
+  header a{ color:var(--dim); font-size:14px }
+  #stage{ position:relative; background:#000; border-radius:12px; overflow:hidden; border:1px solid var(--line) }
+  #view{ display:block; width:100%; aspect-ratio:16/9; height:auto }
+  #stage:fullscreen #view{ width:100vw; height:100vh; object-fit:contain }
+  #dots{ position:absolute; left:10px; top:10px; display:flex; gap:5px }
+  #dots i{ width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.22) } #dots i.on{ background:var(--acc) }
+  #full{ position:absolute; right:8px; top:8px; background:rgba(0,0,0,.45); color:#fff; border:0; border-radius:8px; padding:6px 10px; font-size:15px }
+  #msg{ position:absolute; left:50%; bottom:12px; transform:translateX(-50%); background:rgba(0,0,0,.75); padding:7px 12px; border-radius:8px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; max-width:92%; text-align:center }
+  #msg.show{ opacity:1 }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 }
+  .chips{ display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none } .chips::-webkit-scrollbar{ display:none }
+  .chips button, .tb{ flex:none; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:9px 14px; font:inherit; font-weight:600; white-space:nowrap }
+  .chips button.on{ background:var(--acc); color:#140800; border-color:transparent }
+  .tb.on{ background:var(--acc2); color:#140800 }
+  #tap{ background:var(--acc); color:#140800; border:0; min-width:70px }
+  #bpm{ width:76px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-weight:700; text-align:center }
+  small.l{ color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.08em; display:block; margin:12px 0 4px }
+  #ptitle{ font-size:18px; margin:16px 0 6px }
+  #params{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:2px 22px }
+  .pr{ display:grid; grid-template-columns:minmax(110px,42%) 1fr 34px; gap:8px; align-items:center; min-height:42px; border-bottom:1px solid var(--line) }
+  .pr span{ color:var(--dim); font-size:14px; line-height:1.2 }
+  .pr b{ font-weight:600; font-size:13px; text-align:right; color:var(--ink) }
+  .pr input[type=range]{ width:100%; accent-color:var(--acc); height:30px }
+  .pr select{ grid-column:2/4; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px; font:inherit }
+  .pr input[type=checkbox]{ width:24px; height:24px; accent-color:var(--acc) }
+  .rst{ margin-top:12px; background:none; color:var(--dim); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; justify-self:start }
+  p.note{ color:var(--dim); font-size:14px }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Prøv <span>plugins</span></h1><a href="resolume.html">← Plugin-siden</a></header>
+  <div id="stage">
+    <canvas id="view" width="768" height="432"></canvas>
+    <div id="dots"><i></i><i></i><i></i><i></i></div>
+    <button id="full" title="Fuld skærm">⛶</button>
+    <div id="msg"></div>
+  </div>
+
+  <small class="l">Plugin</small>
+  <div class="chips" id="plugins"></div>
+
+  <small class="l">Billede ind</small>
+  <div class="chips" id="sources">
+    <button data-s="dj">DJ-testklip</button><button data-s="blobs">Lysklatter</button><button data-s="text">Tekst og farver</button>
+    <button data-s="cam">📷 Kamera</button><button data-s="file">🎞 Egen video</button>
+  </div>
+  <input type="file" id="file" accept="video/*" hidden>
+
+  <small class="l">Tempo</small>
+  <div class="row">
+    <button class="tb" id="tap">Tap</button>
+    <input id="bpm" type="number" value="128" min="40" max="220" step="0.1" inputmode="decimal"> <span style="color:var(--dim)">BPM</span>
+    <button class="tb" id="sync" title="Næste slag er 1'eren">Sync</button>
+    <button class="tb" id="bypass">Hold: uden effekt</button>
+  </div>
+
+  <h2 id="ptitle"></h2>
+  <div id="params"></div>
+
+  <p class="note">Det er de samme shaders som i Resolume-plugins'ene, kørt i browseren – så det ligner det du får. Forskelle: her følger beat-effekterne kun BPM (tap tempoet), ikke kicket, og telefonen kører en lavere opløsning så det holder farten. Kameraet bruges kun her på siden og sendes ingen steder hen.</p>
+</main>
+<script type="module" src="js/try.js"></script>
+</body>
+</html>

@@ -19,3 +19,8 @@ frame to frame (spectral flux) and fires when it rises clearly above its running
 hold-off). `lp::Trigger` turns that into the hit counter the shaders already use. The "Follow" option picks BPM, Kick,
 or Kick with BPM taking over when no kick has come for a bar. Tested on synthetic 125 BPM spectra at different scales:
 every kick caught, no hits on a sustained bass line.
+
+## Try page
+
+`try.html` runs the same shaders in the browser (phone too). After changing any shader, regenerate them:
+`python3 ffgl/extract_shaders.py js/plugin-shaders.js` – and mirror any change in a plugin's C++ part in `js/try.js`.
