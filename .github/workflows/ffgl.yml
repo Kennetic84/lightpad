@@ -40,6 +40,8 @@ jobs:
             $x = $tpl.Replace('..\..\source\plugins\AddSubtract\AddSubtract.cpp', "..\..\source\plugins\Lightpad\$p.cpp")
             $x = $x.Replace('..\..\source\plugins\AddSubtract\AddSubtract.h', '..\..\source\plugins\Lightpad\LPCommon.h')
             $x = $x.Replace('8EE99351-6226-415E-B2E9-2DCB2985F371', [guid]::NewGuid().ToString().ToUpper())
+            # static C runtime: the plugin doesn't depend on whichever msvcp140.dll Resolume (or Windows) happens to load
+            $x = $x.Replace('<RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>', '<RuntimeLibrary>MultiThreaded</RuntimeLibrary>')
             Set-Content "sdk/build/windows/$p.vcxproj" $x
             msbuild "sdk/build/windows/$p.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /m /v:minimal
             if ($LASTEXITCODE -ne 0) { exit 1 }
