@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.10 – 23. dec. 2026
+- LP Arc Turn: ny **Light by** (klippets lysstyrke / kun kanterne / altid) – på kant-indstillingen lyser kun omridsene, flader forbliver slukkede. Op til 48 buer i højden (flere tusinde). Kantsøgning virker også med små buer. **Edge threshold** og **Image**
+- LP Arc Wall: **Image**-fader (klippet nedenunder)
+- Prøv plugins: testmønster med linjer på beatet, **Lightpad-visuals som input** (vælg effekt og palette), **gem scener** i browseren og **del en scene som link**
+
 ## 1.10.9 – 23. dec. 2026
 - Ny side: **Prøv plugins** (try.html) – alle ti Resolume-plugins kører i browseren, også på telefonen: vælg plugin, billede (tre testklip, kameraet eller egen video), tap tempoet og skru på de samme fadere som i Resolume. Det er de samme shaders som i plugins'ene
 

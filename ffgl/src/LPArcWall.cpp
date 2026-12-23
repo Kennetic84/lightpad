@@ -11,7 +11,7 @@
 using namespace ffglex;
 
 enum : FFUInt32 { P_SIZE, P_LAYOUT, P_ARCS, P_GAP, P_THICK, P_THRESH, P_CONTRAST, P_COLMODE, P_HUE, P_SAT, P_CORE,
-	P_GLOW, P_GLOWSIZE, P_WALL, P_ANGLE, P_RADIUS, P_COUNT };
+	P_GLOW, P_GLOWSIZE, P_WALL, P_ANGLE, P_RADIUS, P_IMAGE, P_COUNT };
 
 class LPArcWall : public CFFGLPlugin
 {
@@ -39,6 +39,7 @@ public:
 		SetParamInfof( P_WALL, "Wall detail", FF_TYPE_STANDARD );
 		SetParamInfof( P_ANGLE, "Angle", FF_TYPE_STANDARD );
 		SetParamInfof( P_RADIUS, "Circle size (apart - overlapping)", FF_TYPE_STANDARD );
+		SetParamInfof( P_IMAGE, "Image", FF_TYPE_STANDARD );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
 	{
@@ -68,8 +69,8 @@ public:
 		}
 		glViewport( currentViewport.x, currentViewport.y, currentViewport.width, currentViewport.height );
 		ScopedShaderBinding sb( sh.GetGLID() );
-		lp::TexUnits tu; tu.Bind( 0, small.Tex() );
-		sh.Set( "Small", 0 );
+		lp::TexUnits tu; tu.Bind( 0, small.Tex() ); tu.Bind( 1, in.Handle );
+		sh.Set( "Small", 0 ); sh.Set( "InputTexture", 1 ); sh.Set( "MaxUV", maxUV.s, maxUV.t ); sh.Set( "Image", p[ P_IMAGE ] );
 		sh.Set( "Res", (float)currentViewport.width, (float)currentViewport.height );
 		sh.Set( "Cells", cells ); sh.Set( "Layout", p[ P_LAYOUT ] ); sh.Set( "Arcs", p[ P_ARCS ] > 2.f ? p[ P_ARCS ] : 4.f );
 		sh.Set( "Gap", .02f + p[ P_GAP ] * .45f ); sh.Set( "Thick", .012f + p[ P_THICK ] * p[ P_THICK ] * .12f );
@@ -82,7 +83,7 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { .35f, 0.f, 4.f, .3f, .45f, .12f, .45f, 0.f, .62f, .75f, .6f, .6f, .35f, .5f, .5f, .55f };
+	float p[ P_COUNT ] = { .35f, 0.f, 4.f, .3f, .45f, .12f, .45f, 0.f, .62f, .75f, .6f, .6f, .35f, .5f, .5f, .55f, 0.f };
 	lp::Target small;
 	FFGLShader sh, downSh; FFGLScreenQuad quad;
 	static const std::string FS, DOWN_FS;
@@ -100,7 +101,7 @@ void main(){
 )";
 
 const std::string LPArcWall::FS = std::string( R"(#version 410 core
-uniform sampler2D Small; uniform vec2 Res;
+uniform sampler2D Small, InputTexture; uniform vec2 Res, MaxUV; uniform float Image;
 uniform float Cells, Layout, Arcs, Gap, Thick, Thresh, Contrast, ColMode, Hue, Sat, Core, Glow, GlowSize, Wall, Angle;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
@@ -170,6 +171,8 @@ void main(){
   vec3 c = wall * (1. - groove * .75 * (1. - litMax));
   c += wall * grooveRim * 1.4 * (1. - litMax);
   c += core * (1. + Glow * .4);
+  // Image: the clip itself underneath the arcs, as on the other plugins
+  c += unpremul(texture(InputTexture, uv * MaxUV)) * Image * .9;
   c = 1. - exp(-c * 1.4);                                          // soft highlight roll-off, like a camera
   fragColor = vec4(c, 1.);
 }

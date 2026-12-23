@@ -38,6 +38,7 @@
   .pr select{ grid-column:2/4; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px; font:inherit }
   .pr input[type=checkbox]{ width:24px; height:24px; accent-color:var(--acc) }
   .rst{ margin-top:12px; background:none; color:var(--dim); border:1px solid var(--line); border-radius:8px; padding:9px 12px; font:inherit; justify-self:start }
+  .sc{ display:inline-flex; flex:none } .sc button{ border-radius:999px 0 0 999px !important } .sc .x{ border-radius:0 999px 999px 0 !important; padding:9px 11px !important; color:var(--dim) !important; border-left:0 !important }
   p.note{ color:var(--dim); font-size:14px }
 </style>
 </head>
@@ -56,10 +57,11 @@
 
   <small class="l">Billede ind</small>
   <div class="chips" id="sources">
-    <button data-s="dj">DJ-testklip</button><button data-s="blobs">Lysklatter</button><button data-s="text">Tekst og farver</button>
+    <button data-s="dj">DJ-testklip</button><button data-s="blobs">Lysklatter</button><button data-s="text">Tekst og farver</button><button data-s="lines">Linjer på beatet</button><button data-s="lp">✨ Lightpad-visuals</button>
     <button data-s="cam">📷 Kamera</button><button data-s="file">🎞 Egen video</button>
   </div>
   <input type="file" id="file" accept="video/*" hidden>
+  <div class="row" id="lpopts" hidden><label class="pr" style="flex:1;min-width:250px;border:0"><span>Lightpad-effekt</span><select id="lpfx"></select></label><label class="pr" style="flex:1;min-width:250px;border:0"><span>Farver</span><select id="lppal"></select></label></div>
 
   <small class="l">Tempo</small>
   <div class="row">
@@ -69,10 +71,14 @@
     <button class="tb" id="bypass">Hold: uden effekt</button>
   </div>
 
+  <small class="l">Scener</small>
+  <div class="row"><button class="tb" id="save">💾 Gem scene</button><button class="tb" id="share">🔗 Del som link</button></div>
+  <div class="chips" id="scenes"></div>
+
   <h2 id="ptitle"></h2>
   <div id="params"></div>
 
-  <p class="note">Det er de samme shaders som i Resolume-plugins'ene, kørt i browseren – så det ligner det du får. Forskelle: her følger beat-effekterne kun BPM (tap tempoet), ikke kicket, og telefonen kører en lavere opløsning så det holder farten. Kameraet bruges kun her på siden og sendes ingen steder hen.</p>
+  <p class="note">Det er de samme shaders som i Resolume-plugins'ene, kørt i browseren – så det ligner det du får. Gemte scener ligger kun i denne browser – brug <i>Del som link</i> for at sende en scene til en anden. Forskelle: her følger beat-effekterne kun BPM (tap tempoet), ikke kicket, og telefonen kører en lavere opløsning så det holder farten. Kameraet bruges kun her på siden og sendes ingen steder hen.</p>
 </main>
 <script type="module" src="js/try.js"></script>
 </body>

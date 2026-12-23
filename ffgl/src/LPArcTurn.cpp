@@ -2,15 +2,15 @@
 // installation. The picture is made by where the arcs point: they turn to follow the edges of shapes in the clip (so
 // they trace outlines), or follow its brightness, or run patterns on the beat (spin, ripple, flip on every hit).
 // The arcs turn at motor speed – they ease towards where they should point instead of jumping.
-//  • Arcs high (3-16), arc length, arc size, thickness, lit edge (outer / inner / both)
+//  • Arcs high (3-48), arc length, arc size, thickness, lit edge (outer / inner / both)
 //  • Turn by: clip edges, clip brightness, spin, ripple, flip on hit. Turn speed. Follow BPM / kick for the beat patterns
-//  • Light: from the clip or always on; threshold; colour from the clip or a tint, white core; wall glow; wall detail
+//  • Light by: clip brightness, clip edges (only the outlines light, flat areas stay dark) or always on; threshold; colour from the clip or a tint, white core; wall glow; wall detail
 #include "LPCommon.h"
 #include <string>
 using namespace ffglex;
 
 enum : FFUInt32 { P_GRID, P_LEN, P_SIZE, P_THICK, P_EDGE, P_MODE, P_SPEED, P_LIGHT, P_THRESH, P_COLMODE, P_HUE, P_SAT,
-	P_CORE, P_GLOW, P_WALL, P_RATE, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT };
+	P_CORE, P_GLOW, P_WALL, P_RATE, P_TRIG, P_KSENS, P_LIGHTBY, P_EDGEMIN, P_IMAGE, P_COUNT, P_FFT = P_COUNT };
 
 class LPArcTurn : public CFFGLPlugin
 {
@@ -18,7 +18,7 @@ public:
 	LPArcTurn()
 	{
 		SetMinInputs( 1 ); SetMaxInputs( 1 );
-		SetParamInfof( P_GRID, "Arcs high (3-16)", FF_TYPE_STANDARD );
+		SetParamInfof( P_GRID, "Arcs high (3-48)", FF_TYPE_STANDARD );
 		SetParamInfof( P_LEN, "Arc length", FF_TYPE_STANDARD );
 		SetParamInfof( P_SIZE, "Arc size", FF_TYPE_STANDARD );
 		SetParamInfof( P_THICK, "Thickness", FF_TYPE_STANDARD );
@@ -44,6 +44,10 @@ public:
 		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_LIGHTBY, "Light by", 3, p[ P_LIGHTBY ] );
+		SetParamElementInfo( P_LIGHTBY, 0, "Clip brightness", 0.f ); SetParamElementInfo( P_LIGHTBY, 1, "Clip edges (outlines only)", 1.f ); SetParamElementInfo( P_LIGHTBY, 2, "Always on", 2.f );
+		SetParamInfof( P_EDGEMIN, "Edge threshold", FF_TYPE_STANDARD );
+		SetParamInfof( P_IMAGE, "Image", FF_TYPE_STANDARD );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -71,7 +75,7 @@ public:
 		const float rate = p[ P_RATE ] > 0.f ? p[ P_RATE ] : 1.f;
 		ReadFFT(); const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), rate, beats, b, fft, dt, p[ P_KSENS ] );
 		const float asp = currentViewport.height > 0 ? (float)currentViewport.width / currentViewport.height : 1.f;
-		const float rows = std::floor( 3.f + p[ P_GRID ] * 13.f );
+		const float rows = std::floor( 3.f + p[ P_GRID ] * p[ P_GRID ] * 45.f );
 		const float cols = std::floor( rows * asp + .5f );
 		// 1. a small soft copy of the clip (brightness and edges are read from it)
 		const GLsizei sw = (GLsizei)( cols * 8.f ), shh = (GLsizei)( rows * 8.f );
@@ -97,15 +101,15 @@ public:
 			stSh.Set( "Ease", fresh ? 1.f : 1.f - std::exp( -dt * ( .6f + p[ P_SPEED ] * p[ P_SPEED ] * 14.f ) ) );
 			stSh.Set( "LightEase", fresh ? 1.f : 1.f - std::exp( -dt * 12.f ) );
 			stSh.Set( "Beats", (float)std::fmod( beats * rate, 4096.0 ) ); stSh.Set( "Hit", t.hit );
-			stSh.Set( "Light", p[ P_LIGHT ] ); stSh.Set( "Thresh", p[ P_THRESH ] );
+			stSh.Set( "Light", p[ P_LIGHT ] ); stSh.Set( "Thresh", p[ P_THRESH ] ); stSh.Set( "LightBy", p[ P_LIGHTBY ] ); stSh.Set( "EdgeMin", .01f + p[ P_EDGEMIN ] * .3f );
 			quad.Draw();
 			cur = 1 - cur;
 		}
 		// 3. draw the wall
 		glViewport( currentViewport.x, currentViewport.y, currentViewport.width, currentViewport.height );
 		ScopedShaderBinding sb( sh.GetGLID() );
-		lp::TexUnits tu; tu.Bind( 0, small.Tex() ); tu.Bind( 1, state[ cur ].Tex() );
-		sh.Set( "Small", 0 ); sh.Set( "State", 1 );
+		lp::TexUnits tu; tu.Bind( 0, small.Tex() ); tu.Bind( 1, state[ cur ].Tex() ); tu.Bind( 2, in.Handle );
+		sh.Set( "Small", 0 ); sh.Set( "State", 1 ); sh.Set( "InputTexture", 2 ); sh.Set( "MaxUV", maxUV.s, maxUV.t ); sh.Set( "Image", p[ P_IMAGE ] );
 		sh.Set( "Res", (float)currentViewport.width, (float)currentViewport.height ); sh.Set( "Grid", cols, rows );
 		sh.Set( "Len", .11f + p[ P_LEN ] * .39f ); sh.Set( "Rad", .28f + p[ P_SIZE ] * .4f );
 		sh.Set( "Thick", .02f + p[ P_THICK ] * p[ P_THICK ] * .16f ); sh.Set( "Edge", p[ P_EDGE ] );
@@ -116,7 +120,7 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { .35f, .45f, .55f, .4f, 0.f, 0.f, .45f, 1.f, .15f, 1.f, .62f, .8f, .6f, .6f, .5f, .25f, 0.f, .5f };
+	float p[ P_COUNT ] = { .5f, .45f, .55f, .4f, 0.f, 0.f, .45f, 1.f, .15f, 1.f, .62f, .8f, .6f, .6f, .5f, .25f, 0.f, .5f, 1.f, .25f, 0.f };
 	lp::Target small, state[ 2 ]; int cur = 0;
 	std::vector< float > fft;
 	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
@@ -138,7 +142,7 @@ void main(){
 
 const std::string LPArcTurn::STATE_FS = std::string( R"(#version 410 core
 uniform sampler2D Small, State; uniform vec2 Grid;
-uniform float Mode, Ease, LightEase, Beats, Hit, Light, Thresh;
+uniform float Mode, Ease, LightEase, Beats, Hit, Light, Thresh, LightBy, EdgeMin;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
 const float PI = 3.14159265;
@@ -146,7 +150,7 @@ float lum(vec2 p){ return luma(texture(Small, clamp(p, 0., 1.)).rgb); }
 float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 cell = floor(uv * Grid), c = (cell + .5) / Grid;
-  vec2 e = 1. / Grid * .45;
+  vec2 e = max(1. / Grid * .45, vec2(.025));                       // look far enough to find edges, also with many small arcs
   float l = lum(c);
   vec2 g = vec2(lum(c + vec2(e.x, 0.)) - lum(c - vec2(e.x, 0.)), lum(c + vec2(0., e.y)) - lum(c - vec2(0., e.y)));
   float target;
@@ -160,13 +164,17 @@ void main(){
   vec4 st = texture(State, uv);
   vec2 dir = length(st.xy) < .01 ? want : st.xy;
   dir = normalize(mix(dir, want, Ease) + vec2(1e-4, 0.));            // ease towards it – arcs turn at motor speed
-  float lit = mix(1., smoothstep(Thresh * .8, Thresh * .8 + .25, l), Light);
+  // how lit: by the clip's brightness, only where there is an edge (so flat areas stay dark and the outlines draw), or always
+  float src = LightBy < .5 ? smoothstep(Thresh * .8, Thresh * .8 + .25, l)
+            : LightBy < 1.5 ? smoothstep(EdgeMin, EdgeMin * 1.6 + .02, length(g)) * smoothstep(Thresh * .5, Thresh * .5 + .1, max(l, lum(c + normalize(g + 1e-5) * e)))
+            : 1.;
+  float lit = mix(1., src, Light);
   fragColor = vec4(dir, mix(st.z, lit, LightEase), 1.);
 }
 )";
 
 const std::string LPArcTurn::FS = std::string( R"(#version 410 core
-uniform sampler2D Small, State; uniform vec2 Res, Grid;
+uniform sampler2D Small, State, InputTexture; uniform vec2 Res, Grid, MaxUV; uniform float Image;
 uniform float Len, Rad, Thick, Edge, ColMode, Hue, Sat, Core, Glow, Wall;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
@@ -218,6 +226,8 @@ void main(){
   c += vec3(.08) * rim * Wall;
   c = mix(c, wall * .4, pivot * Wall);
   c += core * (1. + Glow * .4);
+  // Image: the clip itself underneath the arcs, as on the other plugins
+  c += unpremul(texture(InputTexture, uv * MaxUV)) * Image * .9;
   c = 1. - exp(-c * 1.4);
   fragColor = vec4(c, 1.);
 }

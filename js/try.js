@@ -89,12 +89,67 @@ function drawText(t){
   s2.fillStyle = 'rgba(0,0,0,.55)'; for(let i = 0; i < 12; i++) s2.fillRect(((i * 97 + t * 160) % (w + 80)) - 80, 0, 40, h);
   s2.fillStyle = '#fff'; s2.font = `bold ${h * .2}px system-ui, sans-serif`; s2.textAlign = 'center'; s2.fillText('ODEOLOGY', w / 2 + Math.sin(t) * w * .05, h * .58);
 }
+// test pattern: white lines sweeping across on the beat – a new direction every bar
+function drawLines(t){
+  const w = sc.width, h = sc.height, bt = beatsNow(), bar = Math.floor(bt / 4), ph = bt - Math.floor(bt);
+  s2.fillStyle = '#000'; s2.fillRect(0, 0, w, h);
+  const e = 1 - Math.pow(1 - ph, 2), lw = h * .09;
+  const glow = (x0, y0, x1, y1) => { const g = s2.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); return g; };
+  s2.save();
+  switch(bar % 5){
+    case 0: { const x = -lw + e * (w + 2 * lw); s2.fillStyle = glow(x - lw, 0, x + lw, 0); s2.fillRect(x - lw, 0, lw * 2, h); break; }           // sweep left to right
+    case 1: { const y = -lw + e * (h + 2 * lw); s2.fillStyle = glow(0, y - lw, 0, y + lw); s2.fillRect(0, y - lw, w, lw * 2); break; }           // top to bottom
+    case 2: { [-1, 1].forEach(d => { const x = w / 2 + d * e * (w / 2 + lw); s2.fillStyle = glow(x - lw, 0, x + lw, 0); s2.fillRect(x - lw, 0, lw * 2, h); }); break; }   // centre out
+    case 3: { s2.translate(w / 2, h / 2); s2.rotate(-Math.PI / 4); const L = Math.hypot(w, h), x = -L / 2 + e * L; s2.fillStyle = glow(x - lw, 0, x + lw, 0); s2.fillRect(x - lw, -L, lw * 2, L * 2); break; }   // diagonal
+    default: { const r = e * Math.hypot(w, h) * .55; s2.strokeStyle = '#fff'; s2.lineWidth = lw; s2.shadowColor = '#fff'; s2.shadowBlur = lw; s2.beginPath(); s2.arc(w / 2, h / 2, r, 0, 7); s2.stroke(); }   // ring
+  }
+  s2.restore();
+}
+// ── Lightpad's own visuals as the picture going in: its engine runs here on a canvas of its own ──
+const LP = { E: null, fx: 'glow', pal: 0, canvas: null, EFFECTS: null, PALETTES: null, hexToRgb: null, loading: null, t0: performance.now() / 1000 };
+async function lpLoad(){
+  if(LP.E) return true; if(LP.loading) return LP.loading;
+  LP.loading = (async () => {
+    try {
+      const [{ Engine }, fxm, pm] = await Promise.all([import('./engine.js'), import('./effects.js'), import('./palettes.js')]);
+      LP.EFFECTS = fxm.EFFECTS.filter(e => e.cat !== 'media' && !e.custom); LP.PALETTES = pm.PALETTES; LP.hexToRgb = pm.hexToRgb;
+      LP.canvas = document.createElement('canvas'); LP.canvas.width = W; LP.canvas.height = H;
+      LP.E = new Engine(LP.canvas);
+      if(!LP.EFFECTS.find(e => e.id === LP.fx)) LP.fx = LP.EFFECTS[0].id;
+      $('#lpfx').innerHTML = LP.EFFECTS.map(e => `<option value="${e.id}"${e.id === LP.fx ? ' selected' : ''}>${e.name}</option>`).join('');
+      $('#lppal').innerHTML = LP.PALETTES.map((p, i) => `<option value="${i}"${i === LP.pal ? ' selected' : ''}>${p.name}</option>`).join('');
+      return true;
+    } catch(e){ showErr(e); return false; }
+  })();
+  return LP.loading;
+}
+// a few "fingers" wander over the pad, so touch effects have something to draw
+const lpTouch = new Float32Array(40), lpVel = new Float32Array(20), lpRel = new Float32Array(20).fill(-1);
+function drawLightpad(t){
+  const E = LP.E; if(!E) return false;
+  if(LP.canvas.width !== W || LP.canvas.height !== H){ LP.canvas.width = W; LP.canvas.height = H; E.resize(W, H); }
+  for(let i = 0; i < 3; i++){ const a = t * (.31 + i * .17) + i * 2.1;
+    lpTouch[i * 4] = .5 + .34 * Math.sin(a); lpTouch[i * 4 + 1] = .5 + .3 * Math.sin(a * 1.37 + i); lpTouch[i * 4 + 2] = 1; lpTouch[i * 4 + 3] = 1; lpVel[i * 2] = .5; }
+  const bt = beatsNow();
+  const st = { time: t - LP.t0, dt: 1 / 60, beat: bt - Math.floor(bt), bar: (bt / 4) % 1, bpm: tempo.bpm, beatCount: Math.floor(bt), touchArr: lpTouch, velArr: lpVel, relArr: lpRel,
+    palette: LP.PALETTES[LP.pal].c.map(LP.hexToRgb), faders: { master: 1, size: .4, heat: .5, trails: .35, flow: .5, speed: .45, density: .5 } };
+  const P = E.effectProgram(LP.fx); if(!P) return false;
+  const g = E.gl; g.bindVertexArray(E.vao); E.target(null); g.disable(g.BLEND); g.useProgram(P.p); E.setCommon(P.u, st);
+  if(P.u.uOpacity) g.uniform1f(P.u.uOpacity, 1);
+  if(P.u.uText){ E.tex(3, E.textTex || E.blackTex()); g.uniform1i(P.u.uText, 3); g.uniform1f(P.u.uTextAspect, E.textAspect || 8); }
+  if(P.u.uCdTex) E.bindCountdown(P.u, st);
+  if(P.u.uFwTrail) g.uniform1f(P.u.uFwTrail, .55); if(P.u.uCdX) g.uniform1f(P.u.uCdX, .5); if(P.u.uCdTouch) g.uniform1f(P.u.uCdTouch, 1); if(P.u.uNU) g.uniform1i(P.u.uNU, 0);
+  if(P.u.uMedia){ E.tex(2, E.blackTex()); g.uniform1i(P.u.uMedia, 2); g.uniform2f(P.u.uMediaSize, 1, 1); g.uniform1f(P.u.uHasMedia, 0); }
+  E.draw();
+  return true;
+}
 function updateInput(t){
   gl.bindTexture(gl.TEXTURE_2D, inTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   if((source === 'cam' || source === 'file') && video && video.readyState >= 2){
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video); return; }
   if(sc.width !== W || sc.height !== H){ sc.width = W; sc.height = H; }
-  if(source === 'blobs') drawBlobs(t); else if(source === 'text') drawText(t); else drawDJ(t);
+  if(source === 'lp' && drawLightpad(t)){ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, LP.canvas); return; }
+  if(source === 'blobs') drawBlobs(t); else if(source === 'text') drawText(t); else if(source === 'lines') drawLines(t); else drawDJ(t);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc);
 }
 
@@ -210,28 +265,29 @@ const PLUGINS = {
 
   LPArcWall: { title: 'LP Arc Wall', clip: 'blobs', params: [f('Size (circles high)', .35), o('Layout', 0, [['Circles', 0], ['Offset rows', 1], ['Waves', 2], ['Rings', 3]]), o('Arcs per circle', 4, [['3', 3], ['4', 4], ['6', 6]]),
       f('Gap', .3), f('Thickness', .45), f('Threshold', .12), f('Contrast (soft - on/off)', .45), o('Colour', 0, [['From the clip', 0], ['Tint', 1]]), f('Tint hue', .62), f('Saturation', .75), f('White core', .6),
-      f('Wall glow', .6), f('Glow size', .35), f('Wall detail', .5), f('Angle', .5), f('Circle size (apart - overlapping)', .55)],
+      f('Wall glow', .6), f('Glow size', .35), f('Wall detail', .5), f('Angle', .5), f('Circle size (apart - overlapping)', .55), f('Image', 0)],
     init(s){ s.small = null; }, free(s){ s.small && s.small.free(); },
     frame(s, P){ const cells = Math.floor(4 + P[0] * P[0] * 36), asp = W / H, sw = Math.max(8, cells * 6), shh = Math.max(8, cells * 6 / asp);
       if(!s.small || s.small.w !== Math.round(sw) || s.small.h !== Math.round(shh)){ s.small && s.small.free(); s.small = target(sw, shh, 0); }
       pass('LPArcWall_DOWN_FS', s.small, [inTex], { InputTexture: 0, MaxUV: [1, 1], Step: [1 / s.small.w, 1 / s.small.h] });
-      pass('LPArcWall_FS', null, [s.small.t], { Small: 0, Res: [W, H], Cells: cells, Layout: P[1], Arcs: P[2] > 2 ? P[2] : 4, Gap: .02 + P[3] * .45, Thick: .012 + P[4] * P[4] * .12,
+      pass('LPArcWall_FS', null, [s.small.t, inTex], { Small: 0, InputTexture: 1, MaxUV: [1, 1], Image: P[16], Res: [W, H], Cells: cells, Layout: P[1], Arcs: P[2] > 2 ? P[2] : 4, Gap: .02 + P[3] * .45, Thick: .012 + P[4] * P[4] * .12,
         Thresh: P[5], Contrast: P[6], ColMode: P[7], Hue: P[8], Sat: P[9], Core: P[10], Glow: P[11], GlowSize: .05 + P[12] * .45, Wall: P[13], Angle: (P[14] - .5) * Math.PI, R: .3 + P[15] * .5 }); } },
 
-  LPArcTurn: { title: 'LP Arc Turn', clip: 'blobs', params: [f('Arcs high (3-16)', .35), f('Arc length', .45), f('Arc size', .55), f('Thickness', .4), o('Lit edge', 0, [['Outer', 0], ['Inner', 1], ['Both', 2]]),
+  LPArcTurn: { title: 'LP Arc Turn', clip: 'blobs', params: [f('Arcs high (3-48)', .5), f('Arc length', .45), f('Arc size', .55), f('Thickness', .4), o('Lit edge', 0, [['Outer', 0], ['Inner', 1], ['Both', 2]]),
       o('Turn by', 0, [['Clip edges (outlines)', 0], ['Clip brightness', 1], ['Spin', 2], ['Ripple', 3], ['Flip on hit', 4]]), f('Turn speed', .45), f('Light from clip (always - clip)', 1), f('Threshold', .15),
       o('Colour', 1, [['From the clip', 0], ['Tint', 1]]), f('Tint hue', .62), f('Saturation', .8), f('White core', .6), f('Wall glow', .6), f('Wall detail', .5),
-      o('Beat rate', .25, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2]])],
+      o('Beat rate', .25, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2]]),
+      o('Light by', 1, [['Clip brightness', 0], ['Clip edges (outlines only)', 1], ['Always on', 2]]), f('Edge threshold', .25), f('Image', 0)],
     init(s){ s.small = null; s.state = null; s.cur = 0; }, free(s){ s.small && s.small.free(); s.state && s.state.forEach(x => x.free()); },
-    frame(s, P, dt){ const t = trig(P[15] || 1), asp = W / H, rows = Math.floor(3 + P[0] * 13), cols = Math.floor(rows * asp + .5);
+    frame(s, P, dt){ const t = trig(P[15] || 1), asp = W / H, rows = Math.floor(3 + P[0] * P[0] * 45), cols = Math.floor(rows * asp + .5);
       if(!s.small || s.small.w !== cols * 8 || s.small.h !== rows * 8){ s.small && s.small.free(); s.small = target(cols * 8, rows * 8, 0); }
       let fresh = false; if(!s.state || s.state[0].w !== cols || s.state[0].h !== rows){ s.state && s.state.forEach(x => x.free()); s.state = [target(cols, rows, 1), target(cols, rows, 1)]; fresh = true; }
       pass('LPArcTurn_DOWN_FS', s.small, [inTex], { InputTexture: 0, MaxUV: [1, 1], Step: [1 / s.small.w, 1 / s.small.h] });
       const d = Math.min(dt, .1);
       pass('LPArcTurn_STATE_FS', s.state[1 - s.cur], [s.small.t, s.state[s.cur].t], { Small: 0, State: 1, Grid: [cols, rows], Mode: P[5],
-        Ease: fresh ? 1 : 1 - Math.exp(-d * (.6 + P[6] * P[6] * 14)), LightEase: fresh ? 1 : 1 - Math.exp(-d * 12), Beats: (t.beats * (P[15] || 1)) % 4096, Hit: t.hit, Light: P[7], Thresh: P[8] });
+        Ease: fresh ? 1 : 1 - Math.exp(-d * (.6 + P[6] * P[6] * 14)), LightEase: fresh ? 1 : 1 - Math.exp(-d * 12), Beats: (t.beats * (P[15] || 1)) % 4096, Hit: t.hit, Light: P[7], Thresh: P[8], LightBy: P[16], EdgeMin: .01 + P[17] * .3 });
       s.cur = 1 - s.cur;
-      pass('LPArcTurn_FS', null, [s.small.t, s.state[s.cur].t], { Small: 0, State: 1, Res: [W, H], Grid: [cols, rows], Len: .11 + P[1] * .39, Rad: .28 + P[2] * .4, Thick: .02 + P[3] * P[3] * .16,
+      pass('LPArcTurn_FS', null, [s.small.t, s.state[s.cur].t, inTex], { Small: 0, State: 1, InputTexture: 2, MaxUV: [1, 1], Image: P[18], Res: [W, H], Grid: [cols, rows], Len: .11 + P[1] * .39, Rad: .28 + P[2] * .4, Thick: .02 + P[3] * P[3] * .16,
         Edge: P[4], ColMode: P[9], Hue: P[10], Sat: P[11], Core: P[12], Glow: P[13], Wall: P[14] }); } },
 };
 
@@ -272,14 +328,17 @@ async function setSource(s, quiet){
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = st; await video.play(); }
     catch(e){ toast('Kunne ikke åbne kameraet: ' + (e.message || e)); return; }
   }
-  source = s;
+  if(s === 'lp'){ toast('Henter Lightpad…'); if(!(await lpLoad())) return; }
+  source = s; $('#lpopts').hidden = s !== 'lp';
   document.querySelectorAll('#sources button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
-  if(!quiet && s !== 'file') toast({ dj: 'Testklip: DJ på scene', blobs: 'Testklip: lysklatter', text: 'Testklip: tekst og farver', cam: 'Kamera' }[s]);
+  if(!quiet && s !== 'file') toast({ dj: 'Testklip: DJ på scene', blobs: 'Testklip: lysklatter', text: 'Testklip: tekst og farver', lines: 'Testmønster: linjer på beatet', lp: 'Lightpad-visuals', cam: 'Kamera' }[s]);
 }
 $('#sources').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.s === 'file') $('#file').click(); else setSource(b.dataset.s); });
 $('#file').addEventListener('change', e => { const fl = e.target.files[0]; if(!fl) return;
   video = document.createElement('video'); video.playsInline = true; video.muted = true; video.loop = true; video.src = URL.createObjectURL(fl); video.play(); setSource('file'); });
 
+$('#lpfx').addEventListener('change', e => { LP.fx = e.target.value; });
+$('#lppal').addEventListener('change', e => { LP.pal = +e.target.value; });
 // tempo
 const taps = [];
 $('#tap').addEventListener('click', () => { const t = performance.now() / 1000; if(taps.length && t - taps[taps.length - 1] > 2) taps.length = 0; taps.push(t); if(taps.length > 6) taps.shift();
@@ -293,6 +352,35 @@ $('#full').addEventListener('click', () => { const el = $('#stage'); (el.request
 
 function toast(m){ const t = $('#msg'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
 function showErr(e){ console.error(e); $('#msg').textContent = 'Fejl: ' + (e.message || e).slice(0, 300); $('#msg').classList.add('show'); }
+
+// ── scenes: save a set-up in this browser, and share one as a link ──
+const SKEY = 'lightpad.try.scenes';
+const loadScenes = () => { try { return JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch(_){ return []; } };
+const saveScenes = a => { try { localStorage.setItem(SKEY, JSON.stringify(a)); } catch(_){ toast('Kunne ikke gemme i denne browser'); } };
+const snapshot = name => ({ name, plugin: cur, source: ['cam', 'file'].includes(source) ? 'dj' : source, bpm: +tempo.bpm.toFixed(2), vals: vals.map(v => +(+v).toFixed(4)), lpfx: LP.fx, lppal: LP.pal });
+function applyScene(sc){
+  if(!PLUGINS[sc.plugin]) return; pick(sc.plugin);
+  const pl = PLUGINS[sc.plugin]; if(Array.isArray(sc.vals)) vals = pl.params.map((p, i) => sc.vals[i] ?? p.def);
+  if(sc.lpfx) LP.fx = sc.lpfx; if(sc.lppal != null) LP.pal = +sc.lppal;
+  renderParams(); if(sc.source) setSource(sc.source, true).then(() => { if(source === 'lp'){ $('#lpfx').value = LP.fx; $('#lppal').value = LP.pal; } }); if(sc.bpm) setBpm(sc.bpm);
+}
+function renderScenes(){
+  const a = loadScenes();
+  $('#scenes').innerHTML = a.map((sc, i) => `<span class="sc"><button data-load="${i}">${sc.name.replace(/[<>&]/g, '')}</button><button class="x" data-del="${i}" title="Slet">✕</button></span>`).join('')
+    || '<span style="color:var(--dim);font-size:14px">Ingen gemte scener endnu – stil noget fedt op og tryk Gem scene.</span>';
+}
+$('#save').addEventListener('click', () => { const n = (prompt('Navn på scenen:', PLUGINS[cur].title.replace('LP ', '') + ' ' + (loadScenes().length + 1)) || '').trim(); if(!n) return;
+  const a = loadScenes(); a.push(snapshot(n.slice(0, 40))); saveScenes(a); renderScenes(); toast('Gemt: ' + n); });
+$('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const a = loadScenes();
+  if(b.dataset.load){ const sc = a[+b.dataset.load]; if(sc){ applyScene(sc); toast(sc.name); } }
+  if(b.dataset.del){ const sc = a[+b.dataset.del]; if(sc && confirm('Slet "' + sc.name + '"?')){ a.splice(+b.dataset.del, 1); saveScenes(a); renderScenes(); } } });
+$('#share').addEventListener('click', async () => { const sc = snapshot('');
+  const url = location.origin + location.pathname + '#' + sc.plugin + '|' + sc.source + '|' + sc.bpm + '|' + sc.vals.join(',') + '|' + sc.lpfx + '|' + sc.lppal;
+  try { if(navigator.share) await navigator.share({ title: 'Lightpad – ' + PLUGINS[cur].title, url }); else { await navigator.clipboard.writeText(url); toast('Link kopieret'); } }
+  catch(_){ try { await navigator.clipboard.writeText(url); toast('Link kopieret'); } catch(__){ prompt('Kopiér linket:', url); } } });
+function sceneFromHash(){ const h = decodeURIComponent(location.hash.slice(1)); if(!h) return false;
+  const [plugin, src, bpm, v, lpfx, lppal] = h.split('|'); if(!PLUGINS[plugin]) return false;
+  applyScene({ plugin, source: src, bpm: +bpm || 0, vals: v ? v.split(',').map(Number) : null, lpfx, lppal: lppal != null && lppal !== '' ? +lppal : null }); return true; }
 
 // size: 16:9, a bit lower on small phones to keep it smooth
 function fit(){ const small = Math.min(screen.width, screen.height) < 500; const nw = small ? 640 : 960, nh = Math.round(nw * 9 / 16);
@@ -314,6 +402,7 @@ function loop(now){
 cv.width = W; cv.height = H; fit();
 // compile everything once up front so switching is instant (and errors show at once)
 try { Object.keys(SH).filter(k => k !== 'VS').forEach(prog); } catch(e){ showErr(e); }
-pick(PLUGINS[location.hash.slice(1)] ? location.hash.slice(1) : 'LPArcTurn');
+if(!sceneFromHash()) pick('LPArcTurn');
+renderScenes();
 requestAnimationFrame(loop);
 window.lpTry = { pick, setSource, setBpm, get vals(){ return vals; }, PLUGINS };
