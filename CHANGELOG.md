@@ -4,6 +4,7 @@
 - LP Wire Room: **Layout** Back wall + side columns (rummet på bagvæggen, væggene fortsætter på sidesøjlerne), bagvæggens kanter, sidernes længde, **Show the back wall**, **Endless depth**. Grid lines 0 = kun rummets kanter (intet kryds)
 - Rettet: LP Beams fik Resolume til at crashe (to parametre hed "Pattern"). Beat-mønstret hedder nu **Beat pattern** / **Beat pattern length** i alle tre plugins
 - LP Countdown: tæller nu til **nytår** (1. januar 00:00) som standard – før talte den til næste midnat hver dag. Nyt: **Count down to**, **Clock offset hours** og **Check: show the PC's clock**
+- LP Countdown: **Show** – skift mellem nedtælling og klokken, eller vis klokken og skift selv til nedtælling de sidste 10 min / 1 min
 - LP Fire: mindre hvidt – flammerne går til orange/gul, og ny fader **White-hot core** bestemmer hvor hvide de hedeste dele bliver. Klippet og flammerne blandes blødt (screen), så de ikke brænder ud til hvidt
 - LP Wire Room: **Clip amount** – fader klippet op og ned i alle blend-modes, også Clip on the walls
 - Windows-plugins bygges nu med statisk runtime (afhænger ikke af msvcp140.dll)

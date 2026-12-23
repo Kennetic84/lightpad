@@ -14,7 +14,7 @@
 #include <chrono>
 using namespace ffglex;
 
-enum : FFUInt32 { P_SIZE, P_X, P_Y, P_HEAT, P_PAL, P_LINES, P_FW, P_TRAILS, P_OWL, P_OWLSTYLE, P_OFFSET, P_TEST, P_TARGET, P_HOURS, P_COUNT };
+enum : FFUInt32 { P_SIZE, P_X, P_Y, P_HEAT, P_PAL, P_LINES, P_FW, P_TRAILS, P_OWL, P_OWLSTYLE, P_OFFSET, P_TEST, P_TARGET, P_HOURS, P_SHOW, P_COUNT };
 
 static const float PALS[][9] = {   // a few of Lightpad's palettes: low, mid, high
 	{ .10f,.05f,0.f,  .70f,.42f,0.f,  1.f,.94f,.69f },     // Gold
@@ -56,6 +56,9 @@ public:
 		SetOptionParamInfo( P_TARGET, "Count down to", 2, p[ P_TARGET ] );
 		SetParamElementInfo( P_TARGET, 0, "New Year (1 January)", 0.f ); SetParamElementInfo( P_TARGET, 1, "Next midnight", 1.f );
 		SetParamInfof( P_HOURS, "Clock offset hours (-12 - +12)", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_SHOW, "Show", 4, p[ P_SHOW ] );
+		SetParamElementInfo( P_SHOW, 0, "Time left", 0.f ); SetParamElementInfo( P_SHOW, 1, "Clock (time of day)", 1.f );
+		SetParamElementInfo( P_SHOW, 2, "Clock, countdown last 10 min", 2.f ); SetParamElementInfo( P_SHOW, 3, "Clock, countdown last 1 min", 3.f );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
 	{
@@ -101,7 +104,7 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { .4f, .5f, .5f, .5f, 0.f, 2.f, .5f, .55f, 0.f, 0.f, .5f, 0.f, 0.f, .5f };
+	float p[ P_COUNT ] = { .4f, .5f, .5f, .5f, 0.f, 2.f, .5f, .55f, 0.f, 0.f, .5f, 0.f, 0.f, .5f, 0.f };
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock; lp::Beat beat;
 	GLuint tex = 0; std::string cdStr; float cdAspect = 4.f; int cdLines = 1;
 	double time = 0; float tS = 0, fT = 0, f1 = 0, fr = 0, sp = 0;
@@ -164,6 +167,9 @@ private:
 			const double fade = std::max( 0.0, std::min( { 1.0, since < 5 ? 1.0 : u / .4, ( len - u ) / .4 } ) );
 			return { (float)-since, (float)fade, str };
 		}
+		const int show = (int)( p[ P_SHOW ] + .5f );
+		if( show == 1 || ( show == 2 && left > 600.0 ) || ( show == 3 && left > 60.0 ) )   // the time of day instead of time left
+			return { 1e5f, 1.f, pad2( now.tm_hour ) + ":" + pad2( now.tm_min ) + ":" + pad2( now.tm_sec ) };
 		const int n = std::max( 0, (int)std::ceil( left ) );          // more than a day shows as hours, e.g. 193:13:00
 		std::string str = n > 3600 ? std::to_string( n / 3600 ) + ":" + pad2( n % 3600 / 60 ) + ":" + pad2( n % 60 )
 		                : n > 60 ? std::to_string( n / 60 ) + ":" + pad2( n % 60 ) : std::to_string( n );
