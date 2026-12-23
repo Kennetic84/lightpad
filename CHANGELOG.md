@@ -2,6 +2,7 @@
 
 ## 1.10.13 – 23. dec. 2026
 - LP Wire Room: **Layout** Back wall + side columns (rummet på bagvæggen, væggene fortsætter på sidesøjlerne), bagvæggens kanter, sidernes længde, **Show the back wall**, **Endless depth**. Grid lines 0 = kun rummets kanter (intet kryds)
+- Rettet: LP Beams fik Resolume til at crashe (to parametre hed "Pattern"). Beat-mønstret hedder nu **Beat pattern** / **Beat pattern length** i alle tre plugins
 - Windows-plugins bygges nu med statisk runtime (afhænger ikke af msvcp140.dll)
 
 ## 1.10.12 – 23. dec. 2026

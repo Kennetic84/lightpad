@@ -14,6 +14,9 @@ nm -u sdk.o LP*.o | grep -o "__glew[A-Za-z0-9_]*" | sort -u > syms.txt
 g++ -fPIC -c shim.cpp -o shim.o
 g++ -std=c++17 $G "$HERE/host.cpp" -o host "$LIBGL" -ldl
 fail=0
+# two parameters with the same name crash Resolume when it loads the plugin
+for f in "$SRC"/*.cpp; do d=$(grep -o 'Set[A-Za-z]*ParamInfof\?( *P_[A-Z0-9_]*, *"[^"]*"' "$f" | sed 's/.*"\(.*\)"/\1/'; grep -q LP_PATTERN_PARAMS "$f" && printf 'Beat pattern\nBeat pattern length\n'; true)
+  dup=$(echo "$d" | sort | uniq -d); if [ -n "$dup" ]; then echo "FAIL $(basename "$f"): duplicate parameter name: $dup"; fail=1; fi; done
 for f in "$SRC"/*.cpp; do p=$(basename "$f" .cpp)
   g++ -shared -o "$p.so" "$p.o" sdk.o shim.o "$LIBGL"
   out=$(./host "./$p.so" "$p" 2>&1 || true)

@@ -201,9 +201,9 @@ struct Trigger
 };
 // Registers the pattern parameters (call in a plugin's constructor): base = Pattern, base+1 = Steps, base+2.. = Step 1-16
 #define LP_PATTERN_PARAMS( base, vals ) \
-	SetOptionParamInfo( base, "Pattern", lp::PAT_N, vals[ base ] ); \
+	SetOptionParamInfo( base, "Beat pattern", lp::PAT_N, vals[ base ] ); \
 	for( int i_ = 0; i_ < lp::PAT_N; ++i_ ) SetParamElementInfo( base, i_, lp::PAT_NAMES[ i_ ], (float)i_ ); \
-	SetOptionParamInfo( base + 1, "Pattern length", 3, vals[ base + 1 ] ); \
+	SetOptionParamInfo( base + 1, "Beat pattern length", 3, vals[ base + 1 ] ); \
 	for( int i_ = 0; i_ < 3; ++i_ ) SetParamElementInfo( base + 1, i_, lp::PSTEP_NAMES[ i_ ], (float)i_ ); \
 	for( int i_ = 0; i_ < 16; ++i_ ){ static const char* const nm_[ 16 ] = { "Step 1", "Step 2", "Step 3", "Step 4", "Step 5", "Step 6", "Step 7", "Step 8", \
 		"Step 9", "Step 10", "Step 11", "Step 12", "Step 13", "Step 14", "Step 15", "Step 16" }; SetParamInfof( base + 2 + i_, nm_[ i_ ], FF_TYPE_BOOLEAN ); }
