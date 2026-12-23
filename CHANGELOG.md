@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.12 – 23. dec. 2026
+- Resolume-fanen: **Mønster**-menu på hvert spor i sequenceren – 2 og 4, 1 og 3, hvert slag, alle 1'ere, 1'eren hver 2. takt, 3-3-2, off-beat, sidste slag pr. 8, fill i sidste takt, alle, ryd. Følger antal steps (8/16/32) og step-længden
+- Instagram-link på alle sider
+
 ## 1.10.11 – 23. dec. 2026
 - Nyt Resolume-plugin: **LP Countdown** (kilde) – Lightpads nytårs-nedtælling til midnat med fyrværkeri og ugle-fyrværkeri, samme shader som i appen (genereret af ffgl/tools/gen_newyear.mjs), bogstaver i Barlow Condensed (ffgl/tools/make_font.py). Tekst-størrelse og -placering, guld/palette, 1–3 linjer, fyrværkeri, spor, ugle-stil, ur-justering ±60 s og test-kørsler
 

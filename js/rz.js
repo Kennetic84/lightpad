@@ -98,10 +98,25 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
       ${s.effects.length ? s.effects.map(fx => fxCard(s, fx)).join('') : '<p class="note">No effects here.</p>'}</div>`;
   }
   function trkPct(t){ const e = entry(t.id); const p = e && e.p; return p && p.max > p.min ? (t.on - p.min) / (p.max - p.min) : t.on; }
+  // ready-made patterns – p = position in beats (step i ÷ steps per beat), len = the whole loop in beats
+  const PATS = [
+    ['24', '2 og 4', p => p % 2 === 1],
+    ['13', '1 og 3', p => p % 2 === 0],
+    ['beats', 'Hvert slag', p => p % 1 === 0],
+    ['ones', 'Alle 1\'ere', p => p % 4 === 0],
+    ['one8', '1\'eren hver 2. takt', p => p % 8 === 0],
+    ['332', '3-3-2', p => [0, 3, 6].includes(p % 8)],
+    ['off', 'Off-beat (½-slag)', p => p % 1 === .5],
+    ['last', 'Sidste slag pr. 8', p => p % 8 === 7],
+    ['fill', 'Fill: sidste takt', (p, len) => p >= len - 4],
+    ['all', 'Alle steps', () => true],
+    ['none', 'Ryd', () => false],
+  ];
+  const patSel = ti => `<select class="rz-pat" data-pat="${ti}" title="Vælg et færdigt mønster"><option value="">Mønster…</option>${PATS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>`;
   function seqCard(){
     const steps = n => Array.from({ length: R.n }, (_, i) => n[i]);
     const rows = R.tracks.map((t, ti) => `<div class="rz-tr">
-        <div class="rz-tn"><b title="${esc(t.label)}">${esc(t.label.split(' · ').slice(1).join(' · ') || t.label)}</b><small>${esc(t.label.split(' · ')[0])}</small>${t.kind === 'range' ? `<input type="range" class="rz-to" min="0" max="1000" value="${Math.round(trkPct(t) * 1000)}" data-to="${ti}" title="Value on the lit steps">` : ''}</div>
+        <div class="rz-tn"><b title="${esc(t.label)}">${esc(t.label.split(' · ').slice(1).join(' · ') || t.label)}</b><small>${esc(t.label.split(' · ')[0])}</small>${t.kind === 'range' ? `<input type="range" class="rz-to" min="0" max="1000" value="${Math.round(trkPct(t) * 1000)}" data-to="${ti}" title="Value on the lit steps">` : ''}${patSel(ti)}</div>
         <div class="rz-st" style="--n:${R.n}">${steps(t.steps).map((v, i) => `<button class="${v ? 'on' : ''}${i % 4 === 0 ? ' bar' : ''}" data-step="${ti}:${i}"></button>`).join('')}</div>
         <button class="rz-x" data-del="${ti}" title="Remove">✕</button></div>`).join('');
     return `<div class="card rz-seq"><h3>Sequencer
@@ -157,6 +172,11 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
     if(t.dataset.ch){ setVal(t.dataset.ch, t.value); return; }
     if(t.id === 'rzBpm'){ R.bpmSync = t.checked; save(); if(t.checked) send({ op: 'bpm', bpm: tempo.bpm }); return; }
     if(t.id === 'rzN'){ R.n = +t.value; for(const tr of R.tracks) while(tr.steps.length < R.n) tr.steps.push(false); save(); render(); if(R.run) pushSeq(); return; }
+    if(t.dataset.pat !== undefined && t.value){
+      const tr = R.tracks[+t.dataset.pat], pat = PATS.find(x => x[0] === t.value); if(!tr || !pat) return;
+      const len = R.n / R.div; tr.steps = Array.from({ length: Math.max(R.n, tr.steps.length) }, (_, i) => i < R.n && pat[2](Math.round(i / R.div * 1000) / 1000, len));
+      if(t.value === 'off' && R.div < 2) toast('Off-beat kræver ½ eller ¼ slag pr. step');
+      save(); render(); if(R.run) pushSeq(); return; }
     if(t.id === 'rzDiv'){ R.div = +t.value; save(); if(R.run) pushSeq(); return; }
     if(t.id === 'rzHost' || t.id === 'rzPort'){ R.host = $('#rzHost').value.trim() || '127.0.0.1'; R.port = +$('#rzPort').value || 8080; save(); comp = null; get(); render(); }
   });

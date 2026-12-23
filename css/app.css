@@ -401,6 +401,7 @@ body.watchlive .stage::before{content:"LIVE VIEW";position:absolute;left:10px;to
 .rz-p select,.rz-p input[type=color]{width:100%;min-height:32px}
 .rz-tr{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .rz-tn{display:flex;flex-direction:column;min-width:0}.rz-tn b,.rz-tn small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rz-tn small{color:var(--dim)}
+.rz-pat{margin-top:4px;max-width:100%;font-size:13px}
 .rz-st{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
 .rz-st button{height:40px;border-radius:7px;border:1px solid var(--line);background:var(--panel);cursor:pointer;padding:0}
 .rz-st button.bar{border-left:2px solid var(--dim)}
