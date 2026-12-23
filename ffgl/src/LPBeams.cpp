@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_PATTERN, P_LAMPS, P_SWING, P_SPEED, P_WIDTH, P_HAZE, P_PULSE, P_FOLLOW, P_COLOUR, P_FROM, P_IMAGE, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT };
+enum : FFUInt32 { P_PATTERN, P_LAMPS, P_SWING, P_SPEED, P_WIDTH, P_HAZE, P_PULSE, P_FOLLOW, P_COLOUR, P_FROM, P_IMAGE, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_COUNT, P_FFT = P_COUNT };
 
 class LPBeams : public CFFGLPlugin
 {
@@ -33,6 +33,7 @@ public:
 		SetOptionParamInfo( P_TRIG, "Pulse follows", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		LP_PATTERN_PARAMS( P_BPAT, p );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -51,7 +52,7 @@ public:
 		FFGLTexCoords maxUV = GetMaxGLTexCoords( in );
 		const float dt = clock.Tick(); float b; const double beats = beat.Update( bpm, barPhase, dt, b );
 		const float per = p[ P_SPEED ] > 0.f ? p[ P_SPEED ] : 4.f;      // beats per swing cycle
-		ReadFFT(); const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), 1.f, beats, b, fft, dt, p[ P_KSENS ] );   // the pulse: on the beat or on the kick
+		ReadFFT(); const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), 1.f, beats, b, fft, dt, p[ P_KSENS ], (int)( p[ P_BPAT ] + .5f ), (int)( p[ P_BLEN ] + .5f ), lp::PatBits( p + P_S1 ) );   // the pulse: on the beat or on the kick
 		ScopedShaderBinding sb( sh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle );
 		sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );

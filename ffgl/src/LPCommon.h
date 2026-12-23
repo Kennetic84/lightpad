@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <vector>
+#include <climits>
 
 namespace lp
 {
@@ -129,25 +130,84 @@ struct Kick
 
 // What drives a beat effect: Resolume's BPM, the kick in the audio, or the kick with the BPM taking over in breaks.
 // Gives the effect a hit counter, the seconds since the current hit and the usual seconds between hits.
+// Beat patterns: hit only on chosen beats of an 8- or 16-step loop (2 & 4, the ones, 3-3-2 …) or on your own steps.
+// p = position in beats inside the loop, len = the loop's length in beats.
+static const int PAT_N = 10;
+static const char* const PAT_NAMES[ PAT_N ] = { "Every hit", "2 & 4", "1 & 3", "Every beat", "Ones (bar start)",
+	"One every 2 bars", "3-3-2", "Last beat of 8", "Fill: last bar", "Custom (steps)" };
+static const char* const PSTEP_NAMES[ 3 ] = { "8 beats", "16 beats", "16 x half beat" };
+inline bool PatOn( int pat, int i, int sp, int N, unsigned bits )
+{
+	if( pat == 9 ) return ( bits >> i ) & 1u;
+	const double p = (double)i / sp, len = (double)N / sp;
+	const bool whole = std::fmod( p, 1.0 ) == 0.0; const int b = (int)p;
+	switch( pat )
+	{
+	case 1: return whole && b % 2 == 1;
+	case 2: return whole && b % 2 == 0;
+	case 3: return whole;
+	case 4: return whole && b % 4 == 0;
+	case 5: return whole && b % 8 == 0;
+	case 6: return whole && ( b % 8 == 0 || b % 8 == 3 || b % 8 == 6 );
+	case 7: return whole && b % 8 == 7;
+	case 8: return p >= len - 4.0;
+	}
+	return true;
+}
 struct Trigger
 {
 	Kick kick; long long kicks = 0, hitIdx = 0, offset = 0; float since = 10; bool usingKick = false;
 	struct Out { float hit, since, per; };
-	Out Update( int mode, float rate, double beats, float bpm, const std::vector< float >& fft, float dt, float sens )
+	// pat 0 = every hit (Rate decides); else hits only on the pattern's steps. psteps: 0 = 8 beats, 1 = 16 beats, 2 = 16 half beats
+	Out Update( int mode, float rate, double beats, float bpm, const std::vector< float >& fft, float dt, float sens,
+		int pat = 0, int psteps = 0, unsigned bits = 0 )
 	{
 		const bool k = kick.Update( fft, dt, sens );
 		const float spb = 60.f / bpm;
-		const double bh = beats * rate;                                  // the BPM way
-		Out bpmOut{ (float)std::fmod( std::floor( bh ), 100000.0 ), (float)( bh - std::floor( bh ) ) * spb / rate, spb / rate };
+		const int sp = psteps == 2 ? 2 : 1, N = psteps == 0 ? 8 : 16;
 		const bool kickAlive = kick.quiet < spb * 4.f;                   // a kick within the last bar
 		const bool useKick = mode == 1 || ( mode == 2 && kickAlive );
-		if( !useKick ){ usingKick = false; return bpmOut; }
-		const int every = rate < .99f ? std::max( 1, (int)std::lround( 1.f / rate ) ) : 1;   // 1/2 bar = every 2nd kick ...
-		if( k && ( ++kicks % every ) == 0 ){ ++hitIdx; since = 0; } else since += dt;
+		if( !useKick )
+		{
+			usingKick = false;
+			if( pat <= 0 )
+			{
+				const double bh = beats * rate;                          // the BPM way
+				return Out{ (float)std::fmod( std::floor( bh ), 100000.0 ), (float)( bh - std::floor( bh ) ) * spb / rate, spb / rate };
+			}
+			const long long s = (long long)std::floor( beats * sp + 1e-6 );
+			const auto on = [&]( long long st ){ return PatOn( pat, (int)( ( ( st % N ) + N ) % N ), sp, N, bits ); };
+			long long last = LLONG_MIN, next = LLONG_MIN;
+			for( int j = 0; j < N; ++j ) if( on( s - j ) ){ last = s - j; break; }
+			if( last == LLONG_MIN ) return Out{ 0.f, 1000.f, spb };       // nothing ticked: stay dark
+			for( int j = 1; j <= N; ++j ) if( on( last + j ) ){ next = last + j; break; }
+			const float stepT = spb / sp;
+			return Out{ (float)( ( ( last % 100000 ) + 100000 ) % 100000 ), (float)( beats * sp - (double)last ) * stepT,
+				( next == LLONG_MIN ? N : (float)( next - last ) ) * stepT };
+		}
 		usingKick = true;
-		return Out{ (float)( hitIdx % 100000 ), since, kick.interval * every };
+		if( pat <= 0 )
+		{
+			const int every = rate < .99f ? std::max( 1, (int)std::lround( 1.f / rate ) ) : 1;   // 1/2 bar = every 2nd kick ...
+			if( k && ( ++kicks % every ) == 0 ){ ++hitIdx; since = 0; } else since += dt;
+			return Out{ (float)( hitIdx % 100000 ), since, kick.interval * every };
+		}
+		// kicks count through the pattern; after a break the next kick is step 1 again
+		if( kick.quiet > spb * 8.f && !k ) kicks = 0;
+		if( k ){ const int i = (int)( kicks % N ) * sp % N; ++kicks; if( PatOn( pat, i, sp, N, bits ) ){ ++hitIdx; since = 0; } else since += dt; }
+		else since += dt;
+		return Out{ (float)( hitIdx % 100000 ), since, kick.interval };
 	}
 };
+// Registers the pattern parameters (call in a plugin's constructor): base = Pattern, base+1 = Steps, base+2.. = Step 1-16
+#define LP_PATTERN_PARAMS( base, vals ) \
+	SetOptionParamInfo( base, "Pattern", lp::PAT_N, vals[ base ] ); \
+	for( int i_ = 0; i_ < lp::PAT_N; ++i_ ) SetParamElementInfo( base, i_, lp::PAT_NAMES[ i_ ], (float)i_ ); \
+	SetOptionParamInfo( base + 1, "Pattern length", 3, vals[ base + 1 ] ); \
+	for( int i_ = 0; i_ < 3; ++i_ ) SetParamElementInfo( base + 1, i_, lp::PSTEP_NAMES[ i_ ], (float)i_ ); \
+	for( int i_ = 0; i_ < 16; ++i_ ){ static const char* const nm_[ 16 ] = { "Step 1", "Step 2", "Step 3", "Step 4", "Step 5", "Step 6", "Step 7", "Step 8", \
+		"Step 9", "Step 10", "Step 11", "Step 12", "Step 13", "Step 14", "Step 15", "Step 16" }; SetParamInfof( base + 2 + i_, nm_[ i_ ], FF_TYPE_BOOLEAN ); }
+inline unsigned PatBits( const float* v ){ unsigned b = 0; for( int i = 0; i < 16; ++i ) if( v[ i ] > .5f ) b |= 1u << i; return b; }
 static const char* const TRIG_NAMES[ 3 ] = { "BPM", "Kick (audio)", "Kick, BPM in breaks" };
 
 // 0..1 fader -> number of columns 1..20 (20 = one per module column on a 1440-wide, 20-slot wall)
