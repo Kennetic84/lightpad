@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.11 – 23. dec. 2026
+- Nyt Resolume-plugin: **LP Countdown** (kilde) – Lightpads nytårs-nedtælling til midnat med fyrværkeri og ugle-fyrværkeri, samme shader som i appen (genereret af ffgl/tools/gen_newyear.mjs), bogstaver i Barlow Condensed (ffgl/tools/make_font.py). Tekst-størrelse og -placering, guld/palette, 1–3 linjer, fyrværkeri, spor, ugle-stil, ur-justering ±60 s og test-kørsler
+
 ## 1.10.10 – 23. dec. 2026
 - LP Arc Turn: ny **Light by** (klippets lysstyrke / kun kanterne / altid) – på kant-indstillingen lyser kun omridsene, flader forbliver slukkede. Op til 48 buer i højden (flere tusinde). Kantsøgning virker også med små buer. **Edge threshold** og **Image**
 - LP Arc Wall: **Image**-fader (klippet nedenunder)
