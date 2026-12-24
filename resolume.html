@@ -59,14 +59,14 @@
 
   <h2>Sådan installerer du dem – Windows</h2>
   <ol>
-    <li>Pak zip-filen ud. Den indeholder elleve filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code>, <code>LPGlitch.dll</code>, <code>LPMaskShapes.dll</code>, <code>LPWireRoom.dll</code>, <code>LPMotionMask.dll</code>, <code>LPArcWall.dll</code>, <code>LPArcTurn.dll</code> og <code>LPCountdown.dll</code>.</li>
+    <li>Pak zip-filen ud. Den indeholder fjorten filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code>, <code>LPGlitch.dll</code>, <code>LPMaskShapes.dll</code>, <code>LPWallChase.dll</code>, <code>LPFlowField.dll</code>, <code>LPAreaCopy.dll</code>, <code>LPWireRoom.dll</code>, <code>LPMotionMask.dll</code>, <code>LPArcWall.dll</code>, <code>LPArcTurn.dll</code> og <code>LPCountdown.dll</code>.</li>
     <li>Læg dem i <code>Dokumenter\Resolume Arena\Extra Effects</code>. Findes mappen ikke, så lav den (hedder dit program Avenue, er det <code>Resolume Avenue\Extra Effects</code>).</li>
     <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. <b>LP Mask Shapes</b> og <b>LP Countdown</b> er kilder og ligger under <b>Sources</b>.</li>
   </ol>
 
   <h2>Sådan installerer du dem – Mac</h2>
   <ol>
-    <li>Pak zip-filen ud (dobbeltklik). Du får elleve plugins: <code>LPFire.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code>, <code>LPGlitch.bundle</code>, <code>LPMaskShapes.bundle</code>, <code>LPWireRoom.bundle</code>, <code>LPMotionMask.bundle</code>, <code>LPArcWall.bundle</code>, <code>LPArcTurn.bundle</code> og <code>LPCountdown.bundle</code>.</li>
+    <li>Pak zip-filen ud (dobbeltklik). Du får fjorten plugins: <code>LPFire.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code>, <code>LPGlitch.bundle</code>, <code>LPMaskShapes.bundle</code>, <code>LPWallChase.bundle</code>, <code>LPFlowField.bundle</code>, <code>LPAreaCopy.bundle</code>, <code>LPWireRoom.bundle</code>, <code>LPMotionMask.bundle</code>, <code>LPArcWall.bundle</code>, <code>LPArcTurn.bundle</code> og <code>LPCountdown.bundle</code>.</li>
     <li>Læg dem i <code>Dokumenter/Resolume Arena/Extra Effects</code>. Findes mappen ikke, så lav den.</li>
     <li>Fordi de er hentet fra nettet og ikke er godkendt af Apple, skal macOS lige have lov til at åbne dem. Åbn <b>Terminal</b> og indsæt:<br><code>xattr -dr com.apple.quarantine ~/Documents/Resolume\ Arena/Extra\ Effects</code></li>
     <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. <b>LP Mask Shapes</b> og <b>LP Countdown</b> er kilder og ligger under <b>Sources</b>.</li>
@@ -196,6 +196,50 @@
     <tr><td>Invert</td><td>Byt om på hvid og sort.</td></tr>
     <tr><td>Follow / Kick sensitivity</td><td>BPM, kick eller kick med BPM i breaks – som på Strobe.</td></tr>
   </table></div>
+
+  <h2 id="wallchase">LP Wall Chase <small style="color:var(--dim);font-weight:500">(kilde)</small></h2>
+  <p>En chaser lavet til LED-væggen på DYNAMO (1440 × 216: 4 sidesøjler, en bagvæg på 5 søjler, 4 sidesøjler). Væggens søjler, bagvæggen eller de enkelte kabinetter (1,2 × 1,2 m) fader ind og ud på slaget eller kicket. Læg den øverst som maske-lag, eller med Background = Transparent over andre klip – så får hvert kabinet sin egen effekt.</p>
+  <img src="assets/wall-chase.png" alt="LP Wall Chase på 1440 × 216" style="width:100%;border-radius:12px;margin:6px 0 10px">
+  <div class="card"><table>
+    <tr><td>How many on</td><td>Hvor meget af væggen der er tændt ad gangen – fra én brik til det hele.</td></tr>
+    <tr><td>Chase pattern</td><td>Random, Chase left to right, Mirror (udefra og ind), Ping-pong, All together.</td></tr>
+    <tr><td>Rate</td><td>Hvor tit den skifter (2 takter … ¼ slag).</td></tr>
+    <tr><td>Fade (hard - soft)</td><td>Hårdt tænd/sluk eller bløde fades ind og ud.</td></tr>
+    <tr><td>Edge feather</td><td>Bløde kanter på hver søjle eller firkant.</td></tr>
+    <tr><td>Back wall</td><td>Off, One slice (hele bagvæggen som én) eller Five slices (dens 5 søjler hver for sig).</td></tr>
+    <tr><td>Cells</td><td>Columns (hele søjler) eller Squares (hver søjle delt i 3 = ét kabinet, 72 × 72 px).</td></tr>
+    <tr><td>Shape</td><td>Full, Circle, Diamond, Frame, Cross – eller Mix, hvor hver brik får en ny form, når den tænder.</td></tr>
+    <tr><td>Background</td><td>Sort eller gennemsigtig.</td></tr>
+    <tr><td>Follow / Kick sensitivity / Beat pattern</td><td>BPM eller kick, og de samme beat-mønstre som Strobe (2 &amp; 4, 1'ere, egne steps …).</td></tr>
+  </table></div>
+
+  <h2 id="flow">LP Flow Field <small style="color:var(--dim);font-weight:500">(kilde)</small></h2>
+  <p>Undergrunds-/Mutek-looket: op til 65.000 partikler strømmer gennem et felt, der langsomt ændrer sig, og efterlader tynde, glødende spor – mest sort-hvidt. På slaget eller kicket springer de ud, samler sig, hvirvler eller spredes. Virker i alle formater, både væggens 1440 × 216 og 16:9 til en projektor.</p>
+  <img src="assets/flow-field.png" alt="LP Flow Field" style="width:100%;border-radius:12px;margin:6px 0 10px">
+  <div class="card"><table>
+    <tr><td>Particles</td><td>Hvor mange partikler (få og luftige – tæt og massivt).</td></tr>
+    <tr><td>Speed / Field size / Field change</td><td>Hvor hurtigt de flyder, hvor store strømmene er, og hvor hurtigt selve feltet ændrer sig.</td></tr>
+    <tr><td>Curl (smooth - wild)</td><td>Rolige strømme eller stramme hvirvler.</td></tr>
+    <tr><td>Point size / Trails / Brightness</td><td>Prikkernes størrelse, hvor lange sporene er, og lysstyrke.</td></tr>
+    <tr><td>Colour / Saturation</td><td>Saturation 0 = hvid. Skru op for farve.</td></tr>
+    <tr><td>On hit</td><td>Burst out, Gather in, Swirl, Scatter eller Nothing – sker på slaget eller kicket.</td></tr>
+    <tr><td>Hit amount / Hit decay / Rate</td><td>Hvor kraftigt, hvor længe, og hvor tit.</td></tr>
+    <tr><td>Centre X / Y</td><td>Hvor de springer ud fra, samler sig eller hvirvler om.</td></tr>
+    <tr><td>Background / Follow / Kick sensitivity</td><td>Sort eller gennemsigtig; BPM eller kick – som på Strobe.</td></tr>
+  </table></div>
+
+  <h2 id="areacopy">LP Area Copy <small style="color:var(--dim);font-weight:500">(effekt)</small></h2>
+  <p>En lille StageFlow: kopierer ét område af billedet (fx LED-bagvæggen) over i et andet (fx projektorens del af kompositionen), skaleret op, med en fader til at fade mellem områdets eget indhold og kopien. Læg den på kompositionen eller en gruppe. To kopier, A og B, med hver sin fader – spil dem live, eller giv dem en BPM-envelope.</p>
+  <img src="assets/area-copy.png" alt="LP Area Copy: bagvæggen kopieret ned på projektoren" style="width:100%;border-radius:12px;margin:6px 0 10px">
+  <div class="card"><table>
+    <tr><td>A/B: amount</td><td>0 = områdets eget indhold, 1 = kopien.</td></tr>
+    <tr><td>A/B: from X, Y, width, height</td><td>Området der kopieres, 0–1 af billedet målt fra øverste venstre hjørne. Eksempel: komposition 1920 × 1296 med LED-striben (1440 × 216) øverst, centreret: bagvæggen er X 0,406, Y 0, width 0,1875, height 0,1667.</td></tr>
+    <tr><td>A/B: to X, Y, width, height</td><td>Hvor kopien vises. Projektoren under striben: X 0, Y 0,1667, width 1, height 0,8333.</td></tr>
+    <tr><td>A/B: fit</td><td>Stretch, Fit inside (sorte kanter) eller Fill (beskær).</td></tr>
+    <tr><td>Edge feather</td><td>Bløde kanter på kopien.</td></tr>
+    <tr><td>Under the copy</td><td>Fade fra områdets eget indhold, eller fra sort.</td></tr>
+  </table></div>
+  <p class="note">Et plugin kan ikke læse dine slices fra Advanced Output, så områderne sættes én gang her. Gem en preset af effekten, når de passer.</p>
 
   <h2 id="room">LP Wire Room</h2>
   <p>Et rum af gitterlinjer i perspektiv – gulv, loft, vægge og bagvæg – med lys-pulser der løber gennem linjerne på hvert slag eller kick. Læg det på et klip: rummet alene, oven på klippet, klippet på væggene eller klippet kun inde i linjerne.</p>
