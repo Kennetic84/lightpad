@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.15 – 24. dec. 2026
+- Ny kilde **LP Wall Chase**: væggens søjler, bagvæggen (fra / én slice / fem slices) eller de enkelte kabinetter (Squares, 1,2 × 1,2 m) fader ind og ud på slaget eller kicket. How many on, Chase pattern (random, chase, mirror, ping-pong, alle), Fade, Edge feather, Shape (fuld, cirkel, diamant, ramme, kryds, mix), beat-mønstre
+- Prøv plugins: Wall Chase er med
+
 ## 1.10.14 – 24. dec. 2026
 - LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes: ny **Wall layout** – *4 + 5 + 4 modules* rammer LED-væggens 13 modulsøjler præcist (4 med et moduls mellemrum, et halvt mellemrum, 5 tæt i midten, og spejlvendt). Før ramte søjlerne et halvt modul forkert i midten. Standard er *Even columns*, så gamle opsætninger er uændrede
 - Prøv plugins: samme valg i browseren

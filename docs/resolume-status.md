@@ -3,10 +3,12 @@
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **Fast regel:** begge sider (chatten og Claude Code på PC'en) læser denne fil først og opdaterer den + pusher til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
 ## Plugins
-- 11 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
+- 12 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
 - Computeren på stedet kører denne udgave af de fire plugins (bygget lokalt af samme kilde).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
+
+- 1.10.15: ny kilde **LP Wall Chase** (LPWC) lavet i chatten – chaser til væggen: Columns/Squares (ét kabinet), Back wall Off/One/Five slices, Shape inkl. Mix. Testet i testværten på 1440 × 216, ikke i Resolume endnu. Skærmbilleder: `assets/wall-chase.png`.
 
 ## Kompositionen "Odeology nytår 2026"
 Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_12_26v3" må aldrig ændres.
@@ -24,5 +26,6 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 - Ikke flere nytårs- eller nedtællingslooks. Hellere Wire Room, buer, masker, fyrværkeri, ild og blandinger.
 
 ## Mangler
+- LP Wall Chase: prøv den i Resolume på PC'en, og lav et par looks i kompositionen (ny version, v_4), hvor hvert kabinet fader ind og ud med sin egen effekt: Wall Chase (Squares, Background Transparent eller som maske-lag) over fx ild, buer, Wire Room eller Mask Shapes.
 - Looks og væg-layout er set på Arenas udgang, men ikke bedømt på selve LED-væggen.
 - Grenen `vaeg-layout-halve-soejler` (skabeloner og LED-værktøjer til samme væg) er ikke lagt ind i `main`.

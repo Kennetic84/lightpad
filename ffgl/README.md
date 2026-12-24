@@ -20,6 +20,8 @@ together in the middle. 20 even columns fit the sides but land half a module off
 - **Wall layout** (Strobe, Column Glitch, Beams, Mask Shapes; always the last parameter, default *Even columns*): *4 + 5 + 4
   modules* uses the real positions. The GLSL is `lp::GLSL_WALL` in LPCommon.h (`wallX`, `wallAt`, `wallNear`). In a gap
   Strobe stays dark (except in mode All) and Glitch leaves the clip alone. Mask Shapes uses it only when Columns is on.
+- **LP Wall Chase** (source, LPWC) is made for this wall only: its pieces are the 4 + 4 side columns and the back wall
+  (.375–.625, off / one slice / five slices); Squares splits each column in three (one 1.2 m cabinet, 72 x 72 px).
 - **LP Wire Room** on this wall: Layout *Back wall + side columns*, back wall edges .375 and .625.
 - Add new parameters last, right before `P_COUNT`, and keep the old look as the default: saved compositions depend on it.
 
