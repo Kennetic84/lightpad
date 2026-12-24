@@ -8,8 +8,8 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - Computeren på stedet kører nu alle 14 plugins fra `ffgl/dist/lightpad-resolume-plugins.zip` (main c4b08f6, installeret 24. dec. kl. 22.47).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
 
-- 1.10.15: ny kilde **LP Wall Chase** (LPWC) lavet i chatten – chaser til væggen: Columns/Squares (ét kabinet), Back wall Off/One/Five slices, Shape inkl. Mix. Testet i testværten på 1440 × 216, ikke i Resolume endnu. Skærmbilleder: `assets/wall-chase.png`.
-- 1.10.15: ny kilde **LP Flow Field** (LPFF) lavet i chatten – partikler i flow-felt (Mutek-look), burst/gather/swirl/scatter på slaget. Testet i testværten, ikke i Resolume endnu. Ikke med på "Prøv plugins" (kræver float-teksturer og punkter). Skærmbilleder: `assets/flow-field.png`.
+- 1.10.15: ny kilde **LP Wall Chase** (LPWC) lavet i chatten – chaser til væggen: Columns/Squares (ét kabinet), Back wall Off/One/Five slices, Shape inkl. Mix. Testet i testværten på 1440 × 216 og i Resolume. Skærmbilleder: `assets/wall-chase.png`.
+- 1.10.15: ny kilde **LP Flow Field** (LPFF) lavet i chatten – partikler i flow-felt (Mutek-look), burst/gather/swirl/scatter på slaget. Testet i testværten og i Resolume. Ikke med på "Prøv plugins" (kræver float-teksturer og punkter). Skærmbilleder: `assets/flow-field.png`.
 - 1.10.15: ny effekt **LP Area Copy** (LPAC) lavet i chatten – kopierer et område (fx bagvæggen) til et andet (fx projektoren) med fader; to kopier A/B. Testet i testværten på en 1920 × 1296-komposition. Skærmbilleder: `assets/area-copy.png`.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
@@ -19,12 +19,20 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - De gamle looks i v_3 finder stadig deres plugins.
 
 **Driller**
-- PC'en er ikke logget ind på GitHub, så den kan hente, men ikke selv pushe.
+- PC'en er ikke logget ind på GitHub, så den kan hente, men ikke selv pushe. Fast løsning: Claude Code på PC'en committer lokalt og sender ændringen som patch til chatten i skyen, som pusher. PC'en henter bagefter og tjekker, at indholdet er ens.
 - Laget "Nytår" (lag 9) åbner med opacity 0 i v_3. Skru det op, ellers er alle looks usynlige.
 - Loggen har én linje "Incorrect context used for context deactivation". Den var der også før de nye plugins og ser harmløs ud.
 
 **Ikke testet**
-- De tre nye plugins er kun fundet, ikke afspillet i et klip. Looks er ikke set igen med de nye DLL'er.
+- De tre nye plugins er ikke set med øjnene på Arenas udgang eller på LED-væggen. Lydstyring (Kick) er ikke prøvet med musik.
+- LP Area Copy er ikke prøvet i den rigtige opsætning med projektoren.
+- Looks i v_3 er ikke set igen med de nye DLL'er.
+
+**De tre nye plugins, afprøvet samme aften**
+- Alle tre kører i et klip i Arena uden crash og uden nye fejl i loggen. Alle indstillinger er prøvet: Wall Chase 93, Flow Field 93 og Area Copy 71 værdier.
+- LP Flow Field er let: ingen målbar ekstra belastning på PC'ens RTX 2080 med 65.000 partikler og største punkter.
+- I testværten ser billederne rigtige ud (Columns, Squares med Mix, partikler med og uden farve, kopi af bagvæggen til hele fladen). Tid pr. billede i 1080p med standardværdier: 0,30 / 0,24 / 0,08 ms.
+- Styring via Arenas API: send hele effektlisten ved PUT, for Transform og den første effekt kan have samme id. Tøm feltet før en ny kilde lægges i, ellers svarer Arena ikke (gælder også de gamle plugins).
 
 **Backup:** `backup-2026-12-24` på PC'ens skrivebord (hele Extra Effects før udskiftningen + v_3).
 
@@ -44,8 +52,8 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 - Ikke flere nytårs- eller nedtællingslooks. Hellere Wire Room, buer, masker, fyrværkeri, ild og blandinger.
 
 ## Mangler
-- LP Flow Field: prøv den i Resolume – især hvor tung den er med Particles helt oppe (65.000 punkter).
+- LP Flow Field: lav looks med den i v_4 (belastningen er testet og er lav).
 - LP Area Copy: sæt områderne op i kompositionen med projektoren (fx 1920 × 1296 med LED-striben øverst) og gem en preset. Til nytår er Layer Router-klip i en projektor-gruppe den sikre løsning; Area Copy er en bonus.
-- LP Wall Chase: prøv den i Resolume på PC'en, og lav et par looks i kompositionen (ny version, v_4), hvor hvert kabinet fader ind og ud med sin egen effekt: Wall Chase (Squares, Background Transparent eller som maske-lag) over fx ild, buer, Wire Room eller Mask Shapes.
+- LP Wall Chase: lav et par looks i kompositionen (ny version, v_4), hvor hvert kabinet fader ind og ud med sin egen effekt: Wall Chase (Squares, Background Transparent eller som maske-lag) over fx ild, buer, Wire Room eller Mask Shapes.
 - Looks og væg-layout er set på Arenas udgang, men ikke bedømt på selve LED-væggen.
 - Grenen `vaeg-layout-halve-soejler` (skabeloner og LED-værktøjer til samme væg) er ikke lagt ind i `main`.
