@@ -1,6 +1,6 @@
 # Resolume – status 24. dec. 2026
 
-Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. Læs også `ffgl/README.md` og `CHANGELOG.md`.
+Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **Fast regel:** begge sider (chatten og Claude Code på PC'en) læser denne fil først og opdaterer den + pusher til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
 ## Plugins
 - 11 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
