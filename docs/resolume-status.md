@@ -5,12 +5,28 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 ## Plugins
 - 14 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
-- Computeren på stedet kører denne udgave af de fire plugins (bygget lokalt af samme kilde).
+- Computeren på stedet kører nu alle 14 plugins fra `ffgl/dist/lightpad-resolume-plugins.zip` (main c4b08f6, installeret 24. dec. kl. 22.47).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
 
 - 1.10.15: ny kilde **LP Wall Chase** (LPWC) lavet i chatten – chaser til væggen: Columns/Squares (ét kabinet), Back wall Off/One/Five slices, Shape inkl. Mix. Testet i testværten på 1440 × 216, ikke i Resolume endnu. Skærmbilleder: `assets/wall-chase.png`.
 - 1.10.15: ny kilde **LP Flow Field** (LPFF) lavet i chatten – partikler i flow-felt (Mutek-look), burst/gather/swirl/scatter på slaget. Testet i testværten, ikke i Resolume endnu. Ikke med på "Prøv plugins" (kræver float-teksturer og punkter). Skærmbilleder: `assets/flow-field.png`.
 - 1.10.15: ny effekt **LP Area Copy** (LPAC) lavet i chatten – kopierer et område (fx bagvæggen) til et andet (fx projektoren) med fader; to kopier A/B. Testet i testværten på en 1920 × 1296-komposition. Skærmbilleder: `assets/area-copy.png`.
+
+## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
+**Virker**
+- Arena starter med v_3 uden at crashe, og alle 14 plugins bliver indlæst.
+- LP Wall Chase og LP Flow Field ligger under kilder, LP Area Copy under effekter.
+- De gamle looks i v_3 finder stadig deres plugins.
+
+**Driller**
+- PC'en er ikke logget ind på GitHub, så den kan hente, men ikke selv pushe.
+- Laget "Nytår" (lag 9) åbner med opacity 0 i v_3. Skru det op, ellers er alle looks usynlige.
+- Loggen har én linje "Incorrect context used for context deactivation". Den var der også før de nye plugins og ser harmløs ud.
+
+**Ikke testet**
+- De tre nye plugins er kun fundet, ikke afspillet i et klip. Looks er ikke set igen med de nye DLL'er.
+
+**Backup:** `backup-2026-12-24` på PC'ens skrivebord (hele Extra Effects før udskiftningen + v_3).
 
 ## Kompositionen "Odeology nytår 2026"
 Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_12_26v3" må aldrig ændres.
