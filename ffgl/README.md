@@ -22,6 +22,8 @@ together in the middle. 20 even columns fit the sides but land half a module off
   Strobe stays dark (except in mode All) and Glitch leaves the clip alone. Mask Shapes uses it only when Columns is on.
 - **LP Wall Chase** (source, LPWC) is made for this wall only: its pieces are the 4 + 4 side columns and the back wall
   (.375–.625, off / one slice / five slices); Squares splits each column in three (one 1.2 m cabinet, 72 x 72 px).
+- **LP Flow Field** (source, LPFF): 256 x 256 particles in an RGBA32F state texture, moved by the curl of 3D value noise,
+  drawn as GL_POINTS (gl_VertexID + texelFetch, an empty VAO) into an RGBA16F trail buffer that fades each frame.
 - **LP Wire Room** on this wall: Layout *Back wall + side columns*, back wall edges .375 and .625.
 - Add new parameters last, right before `P_COUNT`, and keep the old look as the default: saved compositions depend on it.
 

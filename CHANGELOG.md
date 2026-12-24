@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.10.15 – 24. dec. 2026
+- Ny kilde **LP Flow Field**: op til 65.000 partikler i et flow-felt med glødende spor (TouchDesigner/Mutek-look). På slaget: burst, gather, swirl eller scatter. Particles, Speed, Field size/change, Curl, Point size, Trails, farve
 - Ny kilde **LP Wall Chase**: væggens søjler, bagvæggen (fra / én slice / fem slices) eller de enkelte kabinetter (Squares, 1,2 × 1,2 m) fader ind og ud på slaget eller kicket. How many on, Chase pattern (random, chase, mirror, ping-pong, alle), Fade, Edge feather, Shape (fuld, cirkel, diamant, ramme, kryds, mix), beat-mønstre
 - Prøv plugins: Wall Chase er med
 
