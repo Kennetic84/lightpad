@@ -43,7 +43,8 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 |---|---|
 | Odeology nytår 2026 / v_1 | Kopi af originalen + decket "Nytår" med 12 looks |
 | v_2 | 34 looks (22 nye) |
-| **v_3 (nyeste)** | 67 kolonner: 33 nye looks (35–44 Wire Room, 45–52 buer, 53–58 masker, 59–63 fyrværkeri, 64–67 ild), og alle looks tilpasset væggen |
+| v_3 | 33 nye looks (Wire Room, buer, masker, fyrværkeri, ild), alle tilpasset væggen. Kenneth har selv flyttet og slettet nogle klip, så kolonnenavnene 57–67 passer ikke længere med klippene, og 65–67 er tomme |
+| **v_4 (nyeste)** | Kolonne 1–67 som i v_3 + 24 nye looks med de nye plugins: 68–76 Kabinet, 77–81 Søjler, 82–89 Flow, 90–91 Spejl |
 
 ## Faste ønsker
 - LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.
@@ -52,8 +53,7 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 - Ikke flere nytårs- eller nedtællingslooks. Hellere Wire Room, buer, masker, fyrværkeri, ild og blandinger.
 
 ## Mangler
-- LP Flow Field: lav looks med den i v_4 (belastningen er testet og er lav).
+- v_4: alle 24 nye looks er afspillet i Arena uden fejl, og billederne er set i testværten. De mangler at blive set på LED-væggen og med musik.
 - LP Area Copy: sæt områderne op i kompositionen med projektoren (fx 1920 × 1296 med LED-striben øverst) og gem en preset. Til nytår er Layer Router-klip i en projektor-gruppe den sikre løsning; Area Copy er en bonus.
-- LP Wall Chase: lav et par looks i kompositionen (ny version, v_4), hvor hvert kabinet fader ind og ud med sin egen effekt: Wall Chase (Squares, Background Transparent eller som maske-lag) over fx ild, buer, Wire Room eller Mask Shapes.
 - Looks og væg-layout er set på Arenas udgang, men ikke bedømt på selve LED-væggen.
 - Grenen `vaeg-layout-halve-soejler` (skabeloner og LED-værktøjer til samme væg) er ikke lagt ind i `main`.
