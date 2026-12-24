@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_MODE, P_RATE, P_COLS, P_FLASH, P_DECAY, P_DARK, P_COLOUR, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_COUNT, P_FFT = P_COUNT };
+enum : FFUInt32 { P_MODE, P_RATE, P_COLS, P_FLASH, P_DECAY, P_DARK, P_COLOUR, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_WALL, P_COUNT, P_FFT = P_COUNT };
 
 class LPStrobe : public CFFGLPlugin
 {
@@ -31,6 +31,7 @@ public:
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		LP_PATTERN_PARAMS( P_BPAT, p );
+		LP_WALL_PARAM( P_WALL, p );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -54,7 +55,7 @@ public:
 		lp::TexUnits tu; tu.Bind( 0, in.Handle );
 		sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
 		sh.Set( "Hit", t.hit ); sh.Set( "HitFrac", t.since / t.per ); sh.Set( "SecPerHit", t.per );
-		sh.Set( "Mode", p[ P_MODE ] ); sh.Set( "N", (float)lp::Columns( p[ P_COLS ] ) );
+		sh.Set( "Mode", p[ P_MODE ] ); sh.Set( "N", p[ P_WALL ] > .5f ? (float)lp::WALL_N : (float)lp::Columns( p[ P_COLS ] ) ); sh.Set( "Wall", p[ P_WALL ] );
 		sh.Set( "Flash", p[ P_FLASH ] ); sh.Set( "Decay", p[ P_DECAY ] ); sh.Set( "Dark", p[ P_DARK ] ); sh.Set( "Colour", p[ P_COLOUR ] );
 		quad.Draw();
 		return FF_SUCCESS;
@@ -77,7 +78,7 @@ const std::string LPStrobe::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform vec2 MaxUV;
 uniform float Hit, HitFrac, SecPerHit, Mode, N, Flash, Decay, Dark, Colour;
 in vec2 uv; out vec4 fragColor;
-)" ) + lp::GLSL_COMMON + R"(
+)" ) + lp::GLSL_COMMON + lp::GLSL_WALL + R"(
 // how many hits ago this column was last lit (0 = by the current hit), or -1 if it isn't lit in this pattern
 float litAgo(float c){
   if(Mode < .5) return 0.;                                                       // All
@@ -89,8 +90,8 @@ float litAgo(float c){
 }
 void main(){
   vec4 cin = texture(InputTexture, uv * MaxUV); vec3 col = unpremul(cin);
-  float c = min(floor(uv.x * N), N - 1.);
-  float ago = litAgo(c);
+  float c = Wall > .5 ? wallAt(uv.x) : min(floor(uv.x * N), N - 1.);
+  float ago = c < 0. && Mode > .5 ? -1. : litAgo(c);
   float sec = (max(ago, 0.) + HitFrac) * SecPerHit;
   float env = ago < 0. ? 0. : exp(-sec * mix(26., 3., Decay));
   vec3 fc = Colour < .5 ? vec3(1.) : Colour < 1.5 ? min(col * 2.2 + .15, vec3(1.)) : Colour < 2.5 ? vec3(1., .75, .3) : Colour < 3.5 ? vec3(1., .1, .05) : vec3(.15, .35, 1.);

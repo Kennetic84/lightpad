@@ -166,6 +166,7 @@ let rngSeed = 12345; const rnd = () => { rngSeed ^= rngSeed << 13; rngSeed ^= rn
 // ── the plugins: parameters as in Resolume, and what each does per frame ──
 const f = (name, def) => ({ name, def, kind: 'f' });
 const o = (name, def, opts) => ({ name, def, kind: 'o', opts });
+const WALL = [['Even columns', 0], ['4 + 5 + 4 modules', 1]];
 const b = (name, def) => ({ name, def, kind: 'b' });
 const RATE6 = [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['1/8 beat', 8]];
 
@@ -202,27 +203,27 @@ const PLUGINS = {
       pass('LPFireworks_OUT_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Aspect: W / H, Time: s.t % 1000, Trails: P[4], Gravity: P[5], Image: P[8], N: s.shells.length, B: bv, C: cvv, Lx: lv }); } },
 
   LPStrobe: { title: 'LP Strobe', clip: 'text', params: [o('Mode', 0, [['All', 0], ['Chase', 1], ['Bounce', 2], ['Random', 3], ['Centre out', 4], ['Fill up', 5]]), o('Rate', 1, RATE6),
-      f('Columns (1-20)', 1), f('Flash', .9), f('Decay (short - long)', .35), f('Dark between', .7), o('Colour', 0, [['White', 0], ['Clip', 1], ['Gold', 2], ['Red', 3], ['Blue', 4]])],
+      f('Columns (1-20)', 1), f('Flash', .9), f('Decay (short - long)', .35), f('Dark between', .7), o('Colour', 0, [['White', 0], ['Clip', 1], ['Gold', 2], ['Red', 3], ['Blue', 4]]), o('Wall layout', 0, WALL)],
     frame(s, P){ const t = trig(P[1]);
-      pass('LPStrobe_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Hit: t.hit % 100000, HitFrac: t.since / t.per, SecPerHit: t.per, Mode: P[0], N: columns(P[2]), Flash: P[3], Decay: P[4], Dark: P[5], Colour: P[6] }); } },
+      pass('LPStrobe_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Hit: t.hit % 100000, HitFrac: t.since / t.per, SecPerHit: t.per, Mode: P[0], N: P[7] ? 13 : columns(P[2]), Wall: P[7], Flash: P[3], Decay: P[4], Dark: P[5], Colour: P[6] }); } },
 
   LPBeams: { title: 'LP Beams', clip: 'text', params: [o('Pattern', 1, [['Parallel', 0], ['Fan', 1], ['Wave', 2], ['Cross', 3], ['Scatter', 4], ['Still', 5]]), f('Lamps (1-20)', 1), f('Swing', .5),
       o('Speed', 4, [['4 bars', 16], ['2 bars', 8], ['1 bar', 4], ['1/2 bar', 2], ['1 beat', 1]]), f('Beam width', .35), f('Haze', .6), f('Pulse on beat', .3), f('Follow clip brightness', .5),
-      f('Colour (clip - white)', .2), o('Lamps at', 0, [['Top', 0], ['Bottom', 1]]), f('Image', 0)],
+      f('Colour (clip - white)', .2), o('Lamps at', 0, [['Top', 0], ['Bottom', 1]]), f('Image', 0), o('Wall layout', 0, WALL)],
     frame(s, P){ const t = trig(1), per = P[3] || 4;
       pass('LPBeams_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Aspect: W / H, Cycle: (t.beats / per) % 1000, BeatFrac: Math.min(1, t.since / t.per), Time: (performance.now() / 1000) % 1000,
-        Pattern: P[0], N: columns(P[1]), Swing: P[2], Width: P[4], Haze: P[5], Pulse: P[6], Follow: P[7], Colour: P[8], FromBottom: P[9], Image: P[10] }); } },
+        Pattern: P[0], N: P[11] ? 13 : columns(P[1]), Wall: P[11], Swing: P[2], Width: P[4], Haze: P[5], Pulse: P[6], Follow: P[7], Colour: P[8], FromBottom: P[9], Image: P[10] }); } },
 
-  LPGlitch: { title: 'LP Column Glitch', clip: 'text', params: [o('Rate', 1, RATE6), f('Columns (1-20)', 1), f('Amount', .5), f('Decay (snap back - hold)', .3), f('Slip', .6), f('RGB split', .4), f('Freeze', .3), f('Smear', .3), f('Invert / drop out', .2)],
+  LPGlitch: { title: 'LP Column Glitch', clip: 'text', params: [o('Rate', 1, RATE6), f('Columns (1-20)', 1), f('Amount', .5), f('Decay (snap back - hold)', .3), f('Slip', .6), f('RGB split', .4), f('Freeze', .3), f('Smear', .3), f('Invert / drop out', .2), o('Wall layout', 0, WALL)],
     init(s){ s.held = target(W, H, 0); s.last = -1; }, free(s){ s.held.free(); },
     frame(s, P){ const t = trig(P[0]);
       if(t.hit !== s.last){ s.last = t.hit; pass('LPGlitch_COPY_FS', s.held, [inTex], { InputTexture: 0, MaxUV: [1, 1] }); }
-      pass('LPGlitch_FS', null, [inTex, s.held.t], { InputTexture: 0, Held: 1, MaxUV: [1, 1], Hit: t.hit % 100000, Sec: t.since, N: columns(P[1]), Amount: P[2], Decay: P[3], Slip: P[4], Split: P[5], Freeze: P[6], Smear: P[7], Drop: P[8] }); } },
+      pass('LPGlitch_FS', null, [inTex, s.held.t], { InputTexture: 0, Held: 1, MaxUV: [1, 1], Hit: t.hit % 100000, Sec: t.since, N: P[9] ? 13 : columns(P[1]), Wall: P[9], Amount: P[2], Decay: P[3], Slip: P[4], Split: P[5], Freeze: P[6], Smear: P[7], Drop: P[8] }); } },
 
   LPMaskShapes: { title: 'LP Mask Shapes', source: true, params: [f('Shape', .5), o('Auto shape', 0, [['Off', 0], ['Next every hit', 1], ['Random every hit', 2], ['Next every bar', 3]]),
       o('Rate', 1, [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['2 bars', .125]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
       o('Direction', 0, [['Out', 0], ['In', 1], ['Out & back', 2], ['Alternate', 3]]), o('Style', 0, [['Line', 0], ['Fill (wipe)', 1], ['Bands', 2]]), f('Ease (even - punchy)', .5), f('Fade out', .3),
-      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0)],
+      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL)],
     init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[2]), per = Math.max(.02, t.per);
       if(t.hit !== s.last){ s.last = t.hit; s.n++; const au = Math.round(P[1]);
@@ -232,7 +233,7 @@ const PLUGINS = {
       const A = new Float32Array(24), S = new Float32Array(24), K = new Float32Array(24); let n = 0;
       for(const r of s.rings){ const a = (s.now - r.t0) / (per * travel); if(a < 0) continue; A[n] = a; S[n] = r.shape < 0 ? base : (Math.floor(base + .5) + r.shape) % 8; K[n] = r.odd; n++; }
       pass('LPMaskShapes_FS', null, [], { A, S, K, NR: n, Aspect: W / H, Thick: .002 + P[4] * P[4] * .35, Feather: P[5] * P[5] * .35 + .0015, Angle: P[6] * Math.PI, Dir: P[7], Style: P[8], Ease: P[9], Fade: P[10],
-        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15] }); } },
+        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16] }); } },
 
   LPWireRoom: { title: 'LP Wire Room', clip: 'dj', params: [f('Room depth', .45), f('Grid lines', .35), f('Depth spacing', .3), f('Line thickness', .2), f('Glow', .25), f('Depth fade', .5), f('Travel (back - stop - in)', .5), b('Travel on the beat', 0),
       f('Pulse amount', .8), o('Pulse mode', 0, [['Light up lines', 0], ['Reveal (only pulses)', 1], ['Flash cells', 2]]), o('Pulse rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]),

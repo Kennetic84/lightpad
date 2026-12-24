@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_PATTERN, P_LAMPS, P_SWING, P_SPEED, P_WIDTH, P_HAZE, P_PULSE, P_FOLLOW, P_COLOUR, P_FROM, P_IMAGE, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_COUNT, P_FFT = P_COUNT };
+enum : FFUInt32 { P_PATTERN, P_LAMPS, P_SWING, P_SPEED, P_WIDTH, P_HAZE, P_PULSE, P_FOLLOW, P_COLOUR, P_FROM, P_IMAGE, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_WALL, P_COUNT, P_FFT = P_COUNT };
 
 class LPBeams : public CFFGLPlugin
 {
@@ -34,6 +34,7 @@ public:
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		LP_PATTERN_PARAMS( P_BPAT, p );
+		LP_WALL_PARAM( P_WALL, p );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -59,7 +60,7 @@ public:
 		sh.Set( "Aspect", in.Height ? (float)in.Width / in.Height : 1.f );
 		sh.Set( "Cycle", (float)std::fmod( beats / per, 1000.0 ) ); sh.Set( "BeatFrac", std::min( 1.f, t.since / t.per ) );
 		sh.Set( "Time", (float)std::fmod( clock.t, 1000.0 ) );
-		sh.Set( "Pattern", p[ P_PATTERN ] ); sh.Set( "N", (float)lp::Columns( p[ P_LAMPS ] ) );
+		sh.Set( "Pattern", p[ P_PATTERN ] ); sh.Set( "N", p[ P_WALL ] > .5f ? (float)lp::WALL_N : (float)lp::Columns( p[ P_LAMPS ] ) ); sh.Set( "Wall", p[ P_WALL ] );
 		sh.Set( "Swing", p[ P_SWING ] ); sh.Set( "Width", p[ P_WIDTH ] ); sh.Set( "Haze", p[ P_HAZE ] ); sh.Set( "Pulse", p[ P_PULSE ] );
 		sh.Set( "Follow", p[ P_FOLLOW ] ); sh.Set( "Colour", p[ P_COLOUR ] ); sh.Set( "FromBottom", p[ P_FROM ] ); sh.Set( "Image", p[ P_IMAGE ] );
 		quad.Draw();
@@ -83,10 +84,11 @@ const std::string LPBeams::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform vec2 MaxUV;
 uniform float Aspect, Cycle, BeatFrac, Time, Pattern, N, Swing, Width, Haze, Pulse, Follow, Colour, FromBottom, Image;
 in vec2 uv; out vec4 fragColor;
-)" ) + lp::GLSL_COMMON + R"(
+)" ) + lp::GLSL_COMMON + lp::GLSL_WALL + R"(
+float lampX(float i){ return Wall > .5 ? wallX(i) : (i + .5) / N; }
 // where lamp i points: an angle from straight down (radians)
 float aim(float i){
-  float s = sin(Cycle * 6.2832), c = cos(Cycle * 6.2832), x = (i + .5) / N - .5, amp = Swing * 1.1;
+  float s = sin(Cycle * 6.2832), c = cos(Cycle * 6.2832), x = lampX(i) - .5, amp = Swing * 1.1;
   if(Pattern < .5) return s * amp;                                      // Parallel: all together
   if(Pattern < 1.5) return x * 2. * amp * (.35 + .65 * (.5 + .5 * s));  // Fan: open and close
   if(Pattern < 2.5) return sin(Cycle * 6.2832 + i * .7) * amp;          // Wave: rolls along the wall
@@ -94,7 +96,7 @@ float aim(float i){
   if(Pattern < 4.5) return sin(Cycle * 6.2832 * (.7 + h11(i * 3.1)) + h11(i) * 6.28) * amp;   // Scatter
   return 0.; }                                                          // Still
 vec3 lampColour(float i, out float lv){
-  vec2 q = vec2((i + .5) / N, 0.); vec3 s = vec3(0.);
+  vec2 q = vec2(lampX(i), 0.); vec3 s = vec3(0.);
   for(int k = 0; k < 4; k++){ q.y = .15 + .23 * float(k); s += unpremul(texture(InputTexture, q * MaxUV)); }
   s *= .25; lv = max(s.r, max(s.g, s.b));
   vec3 c = lv > .02 ? s / lv : vec3(1.);
@@ -106,7 +108,7 @@ void main(){
   float env = mix(1., .25 + .75 * exp(-BeatFrac * 6.), Pulse);
   vec3 o = vec3(0.);
   for(int k = 0; k < 20; k++){ float i = float(k); if(i >= N) break;
-    vec2 L = vec2((i + .5) / N * Aspect, -.02);
+    vec2 L = vec2(lampX(i) * Aspect, -.02);
     float a = aim(i); vec2 dir = vec2(sin(a), cos(a)), d = p - L;
     float along = dot(d, dir); if(along <= 0.) continue;
     float across = abs(d.x * dir.y - d.y * dir.x);

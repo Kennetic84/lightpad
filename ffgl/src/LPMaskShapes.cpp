@@ -12,7 +12,7 @@ using namespace ffglex;
 
 enum : FFUInt32 {
 	P_SHAPE, P_AUTO, P_RATE, P_TRAVEL, P_THICK, P_FEATHER, P_ANGLE, P_DIR, P_STYLE, P_EASE, P_FADE, P_COLS, P_CX, P_CY,
-	P_BG, P_INVERT, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
+	P_BG, P_INVERT, P_TRIG, P_KSENS, P_WALL, P_COUNT, P_FFT = P_COUNT
 };
 static const int NSHAPES = 8, MAXR = 24;
 
@@ -51,6 +51,7 @@ public:
 		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		LP_WALL_PARAM( P_WALL, p );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -101,7 +102,7 @@ public:
 		sh.Set( "Feather", p[ P_FEATHER ] * p[ P_FEATHER ] * .35f + .0015f );
 		sh.Set( "Angle", p[ P_ANGLE ] * 3.14159265f );
 		sh.Set( "Dir", p[ P_DIR ] ); sh.Set( "Style", p[ P_STYLE ] ); sh.Set( "Ease", p[ P_EASE ] ); sh.Set( "Fade", p[ P_FADE ] );
-		sh.Set( "Cols", p[ P_COLS ] < .03f ? 0.f : (float)lp::Columns( p[ P_COLS ] ) );
+		sh.Set( "Cols", p[ P_COLS ] < .03f ? 0.f : (float)lp::Columns( p[ P_COLS ] ) ); sh.Set( "Wall", p[ P_WALL ] );
 		sh.Set( "Centre", p[ P_CX ], p[ P_CY ] );
 		sh.Set( "Bg", p[ P_BG ] ); sh.Set( "Invert", p[ P_INVERT ] );
 		quad.Draw();
@@ -123,6 +124,7 @@ const std::string LPMaskShapes::FS = std::string( R"(#version 410 core
 uniform float A[24], S[24], K[24]; uniform int NR;
 uniform float Aspect, Thick, Feather, Angle, Dir, Style, Ease, Fade, Cols, Bg, Invert; uniform vec2 Centre;
 in vec2 uv; out vec4 fragColor;
+)" ) + lp::GLSL_WALL + R"(
 // "distance from the centre" for each shape – its rings are the shape
 float metric(vec2 q, float s){
   vec2 a = abs(q);
@@ -142,7 +144,7 @@ float dist(vec2 u, float s){ float i = floor(s), f = s - i; float d0 = metric(to
 float reach(float s){ return max(max(dist(vec2(0.), s), dist(vec2(1., 0.), s)), max(dist(vec2(0., 1.), s), dist(vec2(1.), s))); }
 void main(){
   vec2 u = uv;
-  if(Cols > 1.5) u.x = (floor(u.x * Cols) + .5) / Cols;
+  if(Cols > 1.5 && Wall > .5) u.x = wallX(wallNear(u.x)); else if(Cols > 1.5) u.x = (floor(u.x * Cols) + .5) / Cols;
   float lineV = 0., bands = 0., fill = 0.;
   for(int i = 0; i < NR; i++){
     float a = clamp(A[i], 0., 1.), s = S[i];
@@ -162,7 +164,7 @@ void main(){
   v = clamp(v, 0., 1.);
   fragColor = Bg > .5 ? vec4(vec3(v), v) : vec4(vec3(v), 1.);
 }
-)" );
+)";
 
 static CFFGLPluginInfo PluginInfo( PluginFactory< LPMaskShapes >, "LPMS", "LP Mask Shapes", 2, 1, 1, 0, FF_SOURCE,
 	"Beat-launched lines, crosses, squares, circles and more from the centre – a mask layer", "Lightpad by Ignition House" );

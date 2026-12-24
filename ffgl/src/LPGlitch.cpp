@@ -5,7 +5,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_RATE, P_COLS, P_AMOUNT, P_DECAY, P_SLIP, P_SPLIT, P_FREEZE, P_SMEAR, P_DROP, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_COUNT, P_FFT = P_COUNT };
+enum : FFUInt32 { P_RATE, P_COLS, P_AMOUNT, P_DECAY, P_SLIP, P_SPLIT, P_FREEZE, P_SMEAR, P_DROP, P_TRIG, P_KSENS, P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_WALL, P_COUNT, P_FFT = P_COUNT };
 
 class LPGlitch : public CFFGLPlugin
 {
@@ -29,6 +29,7 @@ public:
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		LP_PATTERN_PARAMS( P_BPAT, p );
+		LP_WALL_PARAM( P_WALL, p );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );          // Resolume fills this with the audio spectrum
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -65,7 +66,7 @@ public:
 		lp::TexUnits tu; tu.Bind( 0, in.Handle ); tu.Bind( 1, held.Tex() );
 		sh.Set( "InputTexture", 0 ); sh.Set( "Held", 1 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
 		sh.Set( "Hit", t.hit ); sh.Set( "Sec", t.since );
-		sh.Set( "N", (float)lp::Columns( p[ P_COLS ] ) ); sh.Set( "Amount", p[ P_AMOUNT ] ); sh.Set( "Decay", p[ P_DECAY ] );
+		sh.Set( "N", p[ P_WALL ] > .5f ? (float)lp::WALL_N : (float)lp::Columns( p[ P_COLS ] ) ); sh.Set( "Wall", p[ P_WALL ] ); sh.Set( "Amount", p[ P_AMOUNT ] ); sh.Set( "Decay", p[ P_DECAY ] );
 		sh.Set( "Slip", p[ P_SLIP ] ); sh.Set( "Split", p[ P_SPLIT ] ); sh.Set( "Freeze", p[ P_FREEZE ] ); sh.Set( "Smear", p[ P_SMEAR ] ); sh.Set( "Drop", p[ P_DROP ] );
 		quad.Draw();
 		return FF_SUCCESS;
@@ -93,12 +94,12 @@ const std::string LPGlitch::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform sampler2D Held; uniform vec2 MaxUV;
 uniform float Hit, Sec, N, Amount, Decay, Slip, Split, Freeze, Smear, Drop;
 in vec2 uv; out vec4 fragColor;
-)" ) + lp::GLSL_COMMON + R"(
+)" ) + lp::GLSL_COMMON + lp::GLSL_WALL + R"(
 vec4 src(vec2 q, bool frozen){ q = vec2(q.x, fract(q.y)); return frozen ? texture(Held, q) : texture(InputTexture, q * MaxUV); }
 void main(){
-  float c = min(floor(uv.x * N), N - 1.), r = h11(Hit * 17.31 + c * 3.17);
+  float c = Wall > .5 ? wallAt(uv.x) : min(floor(uv.x * N), N - 1.), r = h11(Hit * 17.31 + c * 3.17);
   float env = exp(-Sec * mix(14., .4, Decay));                           // the tear on the hit, pulling back together
-  bool on = r < Amount;                                                   // this column glitches on this hit
+  bool on = c >= 0. && r < Amount;                                                   // this column glitches on this hit
   vec2 q = uv; vec4 o;
   if(!on || env < .01){ o = texture(InputTexture, uv * MaxUV); }
   else {
@@ -112,7 +113,7 @@ void main(){
     o = vec4(src(q + vec2(sp, 0.), frozen).r, base.g, src(q - vec2(sp, 0.), frozen).b, base.a);
     if(h1 < Drop * .5) o.rgb = o.a - o.rgb;                                // invert (premultiplied)
     else if(h1 > 1. - Drop * .35) o.rgb *= 1. - a;                         // drop out to black
-    float edge = smoothstep(.0, .02, abs(fract(uv.x * N) - .5) - .47);     // a hard bright seam along the torn column edges
+    float edge = smoothstep(.0, .02, abs(Wall > .5 ? (uv.x - wallX(c)) * 20. : fract(uv.x * N) - .5) - .47);     // a hard bright seam along the torn column edges
     o.rgb += vec3(edge) * a * .5 * o.a; }
   fragColor = vec4(min(o.rgb, vec3(o.a)), o.a);
 }

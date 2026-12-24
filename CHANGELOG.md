@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.14 – 24. dec. 2026
+- LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes: ny **Wall layout** – *4 + 5 + 4 modules* rammer LED-væggens 13 modulsøjler præcist (4 med et moduls mellemrum, et halvt mellemrum, 5 tæt i midten, og spejlvendt). Før ramte søjlerne et halvt modul forkert i midten. Standard er *Even columns*, så gamle opsætninger er uændrede
+- Prøv plugins: samme valg i browseren
+- Bagvæggen i LP Wire Room passer på væggens 5 midtermoduler med kanterne 0,375 og 0,625
+
 ## 1.10.13 – 23. dec. 2026
 - LP Wire Room: **Layout** Back wall + side columns (rummet på bagvæggen, væggene fortsætter på sidesøjlerne), bagvæggens kanter, sidernes længde, **Show the back wall**, **Endless depth**. Grid lines 0 = kun rummets kanter (intet kryds)
 - Rettet: LP Beams fik Resolume til at crashe (to parametre hed "Pattern"). Beat-mønstret hedder nu **Beat pattern** / **Beat pattern length** i alle tre plugins

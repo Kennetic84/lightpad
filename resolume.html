@@ -135,7 +135,8 @@
   <div class="card"><table>
     <tr><td>Mode</td><td><b>All</b> hele billedet · <b>Chase</b> én søjle ad gangen med hale · <b>Bounce</b> frem og tilbage · <b>Random</b> tilfældige søjler · <b>Centre out</b> fra midten og ud · <b>Fill up</b> fylder fra venstre.</td></tr>
     <tr><td>Rate</td><td>Hvor tit: 1 takt, ½ takt, 1 slag, ½, ¼, ⅛ slag.</td></tr>
-    <tr><td>Columns</td><td>1–20 søjler (20 = én pr. modulsøjle).</td></tr>
+    <tr><td>Columns</td><td>1–20 lige brede søjler.</td></tr>
+    <tr><td>Wall layout</td><td><b>Even columns</b> = lige brede søjler. <b>4 + 5 + 4 modules</b> = væggen med 13 modulsøjler: 4 i hver side med et moduls mellemrum, et halvt moduls mellemrum, og 5 tæt sammen i midten (mellemrummene forbliver slukkede; Columns bruges ikke).</td></tr>
     <tr><td>Flash</td><td>Hvor hårdt der slås.</td></tr>
     <tr><td>Decay</td><td>Kort skarpt blitz … langt fald.</td></tr>
     <tr><td>Dark between</td><td>Hvor mørkt klippet er mellem slagene (0 = klippet som det er).</td></tr>
@@ -146,7 +147,8 @@
   <p>Klippet bliver til lysstråler gennem røg, som movingheads i et mørkt rum. Hver søjle er en lampe, der tager sin farve (og evt. styrke) fra klippet i den søjle, og lamperne svinger på beatet.</p>
   <div class="card"><table>
     <tr><td>Pattern</td><td><b>Parallel</b> alle sammen · <b>Fan</b> vifter ud og ind · <b>Wave</b> en bølge hen over væggen · <b>Cross</b> hveranden modsat · <b>Scatter</b> hver sin vej · <b>Still</b> lige ned.</td></tr>
-    <tr><td>Lamps</td><td>1–20 lamper (20 = én pr. modulsøjle).</td></tr>
+    <tr><td>Lamps</td><td>1–20 lamper med lige stor afstand.</td></tr>
+    <tr><td>Wall layout</td><td><b>Even columns</b> = lige brede søjler. <b>4 + 5 + 4 modules</b> = væggen med 13 modulsøjler: 4 i hver side med et moduls mellemrum, et halvt moduls mellemrum, og 5 tæt sammen i midten – én lampe pr. modulsøjle.</td></tr>
     <tr><td>Swing</td><td>Hvor langt de svinger.</td></tr>
     <tr><td>Speed</td><td>Én sving-runde på 4 takter, 2 takter, 1 takt, ½ takt eller 1 slag.</td></tr>
     <tr><td>Beam width</td><td>Smal laser … bred spot.</td></tr>
@@ -163,6 +165,7 @@
   <div class="card"><table>
     <tr><td>Rate</td><td>Hvor tit det slår til.</td></tr>
     <tr><td>Columns</td><td>1–20 søjler.</td></tr>
+    <tr><td>Wall layout</td><td><b>Even columns</b> = lige brede søjler. <b>4 + 5 + 4 modules</b> = væggen med 13 modulsøjler: 4 i hver side med et moduls mellemrum, et halvt moduls mellemrum, og 5 tæt sammen i midten.</td></tr>
     <tr><td>Amount</td><td>Hvor mange søjler der går i stykker pr. slag.</td></tr>
     <tr><td>Decay</td><td>Venstre: springer straks tilbage. Højre: bliver i stykker til næste slag.</td></tr>
     <tr><td>Slip</td><td>Søjlen glider op/ned og i blokke.</td></tr>
@@ -187,6 +190,7 @@
     <tr><td>Ease</td><td>Venstre: jævn fart. Højre: skyder hurtigt ud og bremser.</td></tr>
     <tr><td>Fade out</td><td>Formerne fader ud på vej ud.</td></tr>
     <tr><td>Columns</td><td>Helt til venstre: fra. Ellers 2–20 søjler – formen hopper fra søjle til søjle på væggen.</td></tr>
+    <tr><td>Wall layout</td><td><b>Even columns</b> = lige brede søjler. <b>4 + 5 + 4 modules</b> = væggen med 13 modulsøjler: 4 i hver side med et moduls mellemrum, et halvt moduls mellemrum, og 5 tæt sammen i midten (kræver at Columns er slået til).</td></tr>
     <tr><td>Centre X / Y</td><td>Hvor formerne starter fra.</td></tr>
     <tr><td>Background</td><td>Sort eller gennemsigtig.</td></tr>
     <tr><td>Invert</td><td>Byt om på hvid og sort.</td></tr>
@@ -211,7 +215,7 @@
     <tr><td>Centre X / Y</td><td>Flyt forsvindingspunktet.</td></tr>
     <tr><td>Blend</td><td>Room only, Add over clip, Clip on the walls, Clip in the lines.</td></tr>
     <tr><td>Layout</td><td><b>Back wall + side columns</b>: rummet ligger på bagvæggen, og sidesøjlerne viser rummets vægge hele vejen ud mod publikum – linjer og pulser løber igennem det hele.</td></tr>
-    <tr><td>Back wall: left / right edge</td><td>Hvor bagvæggen sidder i kompositionen (0–1). Ryk til kanterne passer med dine søjler.</td></tr>
+    <tr><td>Back wall: left / right edge</td><td>Hvor bagvæggen sidder i kompositionen (0–1). Ryk til kanterne passer med dine søjler. På 4 + 5 + 4-væggen: 0,375 og 0,625.</td></tr>
     <tr><td>Side columns: length</td><td>Hvor langt rummet strækker sig ud langs siderne.</td></tr>
     <tr><td>Clip amount</td><td>Hvor meget af klippet der ses – på væggene, i linjerne eller under rummet. Skru ned for at fade klippet ud.</td></tr>
     <tr><td>Show the back wall / Endless depth</td><td>Sluk bagvæggen, eller lad rummet fortsætte uendeligt ind til forsvindingspunktet.</td></tr>

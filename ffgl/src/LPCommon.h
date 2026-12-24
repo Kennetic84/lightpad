@@ -211,6 +211,18 @@ inline unsigned PatBits( const float* v ){ unsigned b = 0; for( int i = 0; i < 1
 static const char* const TRIG_NAMES[ 3 ] = { "BPM", "Kick (audio)", "Kick, BPM in breaks" };
 
 // 0..1 fader -> number of columns 1..20 (20 = one per module column on a 1440-wide, 20-slot wall)
+// Wall layout: even columns, or a wall of 13 module columns on a 20-column wide picture (1440 px, 72 px a module):
+// 4 a side with a module's gap between them, half a module's gap, and 5 close together in the middle.
+#define LP_WALL_PARAM( idx, vals ) \
+	SetOptionParamInfo( idx, "Wall layout", 2, vals[ idx ] ); \
+	SetParamElementInfo( idx, 0, "Even columns", 0.f ); SetParamElementInfo( idx, 1, "4 + 5 + 4 modules", 1.f )
+static const int WALL_N = 13;
+static const char GLSL_WALL[] = R"(
+uniform float Wall;
+float wallX(float i){ return i < 3.5 ? .025 + .1 * i : i < 8.5 ? .4 + .05 * (i - 4.) : .675 + .1 * (i - 9.); }   // a module's centre
+float wallNear(float x){ float b = 0., d = 9.; for(int k = 0; k < 13; k++){ float e = abs(x - wallX(float(k))); if(e < d){ d = e; b = float(k); } } return b; }
+float wallAt(float x){ float c = wallNear(x); return abs(x - wallX(c)) <= .025 ? c : -1.; }                      // -1 = a gap
+)";
 inline int Columns( float v ){ int n = 1 + (int)std::floor( v * 19.f + .5f ); return n < 1 ? 1 : n > 20 ? 20 : n; }
 
 struct Rng

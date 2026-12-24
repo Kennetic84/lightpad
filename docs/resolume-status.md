@@ -1,0 +1,28 @@
+# Resolume – status 24. dec. 2026
+
+Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. Læs også `ffgl/README.md` og `CHANGELOG.md`.
+
+## Plugins
+- 11 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
+- Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
+- Computeren på stedet kører denne udgave af de fire plugins (bygget lokalt af samme kilde).
+- Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
+
+## Kompositionen "Odeology nytår 2026"
+Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_12_26v3" må aldrig ændres.
+
+| Fil | Indhold |
+|---|---|
+| Odeology nytår 2026 / v_1 | Kopi af originalen + decket "Nytår" med 12 looks |
+| v_2 | 34 looks (22 nye) |
+| **v_3 (nyeste)** | 67 kolonner: 33 nye looks (35–44 Wire Room, 45–52 buer, 53–58 masker, 59–63 fyrværkeri, 64–67 ild), og alle looks tilpasset væggen |
+
+## Faste ønsker
+- LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.
+- Strobe, Glitch, Beams og kolonnemasker bruger **4 + 5 + 4 modules**.
+- Gem hver god opdatering som en ny version. Overskriv aldrig en ældre.
+- Ikke flere nytårs- eller nedtællingslooks. Hellere Wire Room, buer, masker, fyrværkeri, ild og blandinger.
+
+## Mangler
+- Looks og væg-layout er set på Arenas udgang, men ikke bedømt på selve LED-væggen.
+- Grenen `vaeg-layout-halve-soejler` (skabeloner og LED-værktøjer til samme væg) er ikke lagt ind i `main`.

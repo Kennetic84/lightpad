@@ -11,6 +11,18 @@ Copy `dist/LPFire.dll` and `dist/LPFireworks.dll` to `Documents\Resolume Arena\E
 ## Build
 The plugins are built automatically by GitHub Actions (`.github/workflows/ffgl.yml`) with the Resolume FFGL SDK whenever `ffgl/src` changes; the DLLs land in `ffgl/dist`.
 
+## The LED wall (4 + 5 + 4 modules)
+
+The composition is 1440 x 216. The wall has 13 module columns, each 72 px wide, at x = 0, 144, 288, 432 | 540, 612, 684,
+756, 828 | 936, 1080, 1224, 1368: four a side with one module's gap between them, half a module's gap, and five close
+together in the middle. 20 even columns fit the sides but land half a module off in the middle.
+
+- **Wall layout** (Strobe, Column Glitch, Beams, Mask Shapes; always the last parameter, default *Even columns*): *4 + 5 + 4
+  modules* uses the real positions. The GLSL is `lp::GLSL_WALL` in LPCommon.h (`wallX`, `wallAt`, `wallNear`). In a gap
+  Strobe stays dark (except in mode All) and Glitch leaves the clip alone. Mask Shapes uses it only when Columns is on.
+- **LP Wire Room** on this wall: Layout *Back wall + side columns*, back wall edges .375 and .625.
+- Add new parameters last, right before `P_COUNT`, and keep the old look as the default: saved compositions depend on it.
+
 ## Kick detection (Strobe, Beams, Column Glitch)
 
 Each beat plugin registers an FFT buffer parameter ("Audio", 512 bins, `FF_USAGE_FFT`) that Resolume fills with the
