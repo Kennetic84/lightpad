@@ -44,7 +44,8 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 | Odeology nytår 2026 / v_1 | Kopi af originalen + decket "Nytår" med 12 looks |
 | v_2 | 34 looks (22 nye) |
 | v_3 | 33 nye looks (Wire Room, buer, masker, fyrværkeri, ild), alle tilpasset væggen. Kenneth har selv flyttet og slettet nogle klip, så kolonnenavnene 57–67 passer ikke længere med klippene, og 65–67 er tomme |
-| **v_4 (nyeste)** | Kolonne 1–67 som i v_3 + 24 nye looks med de nye plugins: 68–76 Kabinet, 77–81 Søjler, 82–89 Flow, 90–91 Spejl |
+| v_4 | Kolonne 1–67 som i v_3 + 24 nye looks med de nye plugins: 68–76 Kabinet, 77–81 Søjler, 82–89 Flow, 90–91 Spejl |
+| **v_5 (nyeste)** | Som v_4, men navnene på kolonne 57–63 passer nu til klippene. 65–67 er tomme og uden navn |
 
 ## Faste ønsker
 - LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.
