@@ -265,6 +265,17 @@ const PLUGINS = {
       s.segs.forEach((g, i) => { s.lvl[i] += (s.tgt[i] - s.lvl[i]) * k; Lv[i] = s.lvl[i]; Sh[i] = sm < 5 ? sm : s.shp[i]; Rect.set([g.x0, g.y0, g.x1, g.y1], i * 4); });
       pass('LPWallChase_FS', null, [], { Rect, Lv, Sh, N: n, Feather: P[4] * P[4] * .5, Bg: P[8] }); } },
 
+  LPAreaCopy: { title: 'LP Area Copy', clip: 'dj', params: [
+      f('A: amount', 1), f('A: from X', .375), f('A: from Y', 0), f('A: from width', .25), f('A: from height', 1), f('A: to X', 0), f('A: to Y', 0), f('A: to width', 1), f('A: to height', 1),
+      o('A: fit', 0, [['Stretch', 0], ['Fit inside', 1], ['Fill (crop)', 2]]),
+      f('B: amount', 0), f('B: from X', 0), f('B: from Y', 0), f('B: from width', .5), f('B: from height', 1), f('B: to X', .5), f('B: to Y', 0), f('B: to width', .5), f('B: to height', 1),
+      o('B: fit', 0, [['Stretch', 0], ['Fit inside', 1], ['Fill (crop)', 2]]), f('Edge feather', .1),
+      o('Under the copy', 0, [["Fade from the area's own content", 0], ['Black', 1]])],
+    init(){}, frame(s, P){ const m = v => Math.max(v, .002);
+      pass('LPAreaCopy_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H],
+        Src: [P[1], P[2], m(P[3]), m(P[4]), P[11], P[12], m(P[13]), m(P[14])], Dst: [P[5], P[6], m(P[7]), m(P[8]), P[15], P[16], m(P[17]), m(P[18])],
+        Amt: [P[0], P[10]], Fit: [P[9], P[19]], Feather: P[20] * P[20] * .2, Behind: P[21] }); } },
+
   LPWireRoom: { title: 'LP Wire Room', clip: 'dj', params: [f('Room depth', .45), f('Grid lines', .35), f('Depth spacing', .3), f('Line thickness', .2), f('Glow', .25), f('Depth fade', .5), f('Travel (back - stop - in)', .5), b('Travel on the beat', 0),
       f('Pulse amount', .8), o('Pulse mode', 0, [['Light up lines', 0], ['Reveal (only pulses)', 1], ['Flash cells', 2]]), o('Pulse rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]),
       f('Pulse travel (1-8 hits)', .3), o('Pulse direction', 0, [['Into the room', 0], ['Out of the room', 1], ['Alternate', 2]]), f('Pulse width', .25), b('Beam reveal', 0), f('Beam position', .5), f('Beam width', .25),
@@ -326,7 +337,7 @@ const PLUGINS = {
 };
 
 // ── UI ──
-const ORDER = ['LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn'];
+const ORDER = ['LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy'];
 let cur = null, state = {}, vals = [], bypass = false;
 function pick(id){
   if(cur && PLUGINS[cur].free) PLUGINS[cur].free(state);
