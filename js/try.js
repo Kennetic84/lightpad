@@ -446,8 +446,8 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 cv.width = W; cv.height = H; fit();
-// compile everything once up front so switching is instant (and errors show at once)
-try { Object.keys(SH).filter(k => k !== 'VS').forEach(prog); } catch(e){ showErr(e); }
+// compile everything once up front so switching is instant (and errors show at once); LP Flow Field isn't on this page, it has its own vertex shader
+try { Object.keys(SH).filter(k => k !== 'VS' && !k.startsWith('LPFlowField')).forEach(prog); } catch(e){ showErr(e); }
 if(!sceneFromHash()) pick('LPArcTurn');
 renderScenes();
 requestAnimationFrame(loop);
