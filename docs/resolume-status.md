@@ -1,4 +1,4 @@
-# Resolume – status 24. dec. 2026
+# Resolume – status 25. dec. 2026
 
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **Fast regel:** begge sider (chatten og Claude Code på PC'en) læser denne fil først og opdaterer den + pusher til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
@@ -33,6 +33,13 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - LP Flow Field er let: ingen målbar ekstra belastning på PC'ens RTX 2080 med 65.000 partikler og største punkter.
 - I testværten ser billederne rigtige ud (Columns, Squares med Mix, partikler med og uden farve, kopi af bagvæggen til hele fladen). Tid pr. billede i 1080p med standardværdier: 0,30 / 0,24 / 0,08 ms.
 - Styring via Arenas API: send hele effektlisten ved PUT, for Transform og den første effekt kan have samme id. Tøm feltet før en ny kilde lægges i, ellers svarer Arena ikke (gælder også de gamle plugins).
+
+**Nattest 24.–25. dec. (v_5, 6 timer, 88 looks på skift, 20 sekunder hver)**
+- 1.076 afspilninger uden crash, uden manglende svar og uden nye linjer i loggen.
+- Hukommelse: 4.559 MB ved start, 4.740 MB efter første runde og 4.767 MB til sidst. Efter den første halve time voksede den kun ca. 4 MB i timen.
+- RTX 2080: højst 46 grader. Den arbejdede typisk 32 % ved lav hastighed (825 af 2.100 MHz).
+- Tungest, men stadig lette: kolonne 89 Flow: Søjlestrobe, 60 Fyrværkeri: I buerne, 25 Peak: Blå gasild. Forskellen mellem looksene er lille.
+- Ikke målt: billeder pr. sekund. Testen kørte uden musik, med slukket væg og ét look ad gangen.
 
 **Backup:** `backup-2026-12-24` på PC'ens skrivebord (hele Extra Effects før udskiftningen + v_3).
 
