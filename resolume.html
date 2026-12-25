@@ -107,9 +107,9 @@
   <h2 id="fire">LP Fire</h2>
   <p>Det der bevæger sig, lyser eller har en kant i klippet, går i brand. Flammerne stiger op, bølger og brænder ud i tunger.</p>
   <div class="card"><table>
-    <tr><td>Source</td><td>Venstre: det der lyser og kanterne brænder. Højre: kun det der bevæger sig.</td></tr>
-    <tr><td>Sensitivity</td><td>Hvor let det fænger.</td></tr>
-    <tr><td>Amount</td><td>Hvor meget ild.</td></tr>
+    <tr><td>Shape - Movement</td><td>Venstre: det der lyser og kanterne brænder. Højre: kun det der bevæger sig.</td></tr>
+    <tr><td>Ignite easily</td><td>Hvor let det fænger.</td></tr>
+    <tr><td>Fire strength</td><td>Hvor meget ild.</td></tr>
     <tr><td>Flame height</td><td>Hvor højt flammerne når, før de køler af.</td></tr>
     <tr><td>Turbulence</td><td>Hvor meget flammerne bølger fra side til side.</td></tr>
     <tr><td>Colour</td><td>Fra almindelig ild over i gas-farver (grøn, blå, lilla).</td></tr>
@@ -119,8 +119,8 @@
   <h2 id="fireworks">LP Fireworks</h2>
   <p>Fyrværkeri skydes af der hvor klippet bevæger sig (eller lyser), i klippets egne farver eller guld – med gnister, tyngdekraft og trails som i Lightpads New Year-effekt.</p>
   <div class="card"><table>
-    <tr><td>Source</td><td>Venstre: lyse steder. Højre: bevægelse.</td></tr>
-    <tr><td>Sensitivity</td><td>Hvor lidt der skal til for at affyre.</td></tr>
+    <tr><td>Shape - Movement</td><td>Venstre: lyse steder. Højre: bevægelse.</td></tr>
+    <tr><td>Ignite easily</td><td>Hvor lidt der skal til for at affyre.</td></tr>
     <tr><td>Amount</td><td>Hvor mange skud.</td></tr>
     <tr><td>Size</td><td>Hvor store skuddene bliver.</td></tr>
     <tr><td>Trails</td><td>Hvor lange striber gnisterne trækker – i top lange, hængende pilegrene.</td></tr>
@@ -206,7 +206,7 @@
     <tr><td>How many on</td><td>Hvor meget af væggen der er tændt ad gangen – fra én brik til det hele.</td></tr>
     <tr><td>Chase pattern</td><td>Random, Chase left to right, Mirror (udefra og ind), Ping-pong, All together.</td></tr>
     <tr><td>Rate</td><td>Hvor tit den skifter (2 takter … ¼ slag).</td></tr>
-    <tr><td>Fade (hard - soft)</td><td>Hårdt tænd/sluk eller bløde fades ind og ud.</td></tr>
+    <tr><td>Fade (hard - soft)</td><td>Hårdt tænd/sluk eller bløde fades ind og ud. I toppen glider brikkerne lige blødt ind og ud over hele slaget.</td></tr>
     <tr><td>Edge feather</td><td>Del af faden: en brik, der er helt tændt, har ingen kant. Når den går ud, slukker siderne først og ind mod midten, og brikker, der rører hinanden, går blødt over i hinanden. 0 = hele brikken fader ens.</td></tr>
     <tr><td>Back wall</td><td>Off, One slice (hele bagvæggen som én) eller Five slices (dens 5 søjler hver for sig).</td></tr>
     <tr><td>Cells</td><td>Columns (hele søjler) eller Squares (hver søjle delt i 3 = ét kabinet, 72 × 72 px).</td></tr>
@@ -262,11 +262,12 @@
     <tr><td>Room depth</td><td>Hvor dybt rummet er – lille bagvæg langt væk, eller stor tæt på.</td></tr>
     <tr><td>Grid lines / Depth spacing</td><td>Hvor mange linjer på tværs (0 = kun rummets kanter, intet kryds), og hvor tæt linjerne ligger i dybden.</td></tr>
     <tr><td>Line thickness / Glow</td><td>Tykkelse (0 = linjerne er helt væk) og neon-glød.</td></tr>
-    <tr><td>Depth fade</td><td>Linjerne bliver mørkere langt inde.</td></tr>
+    <tr><td>Depth fade</td><td>Linjerne bliver mørkere langt inde. Linjerne ind i rummet bliver også tyndere og forsvinder samme sted som dybdelinjerne, så midten er sort.</td></tr>
     <tr><td>Travel</td><td>Midten = stille. Højre: rummet kører ind mod dig. Venstre: væk. <b>Travel on the beat</b> låser farten til BPM.</td></tr>
     <tr><td>Pulse amount / mode</td><td>Pulser der løber gennem rummet. <i>Light up lines</i> gør linjerne lysere, <i>Reveal</i> viser kun det pulsen rammer, <i>Flash cells</i> blinker felterne.</td></tr>
     <tr><td>Pulse rate / travel / direction / width</td><td>Hvor tit, hvor mange slag den er om at nå igennem, ind i rummet eller ud mod dig (eller skiftevis), og hvor bred.</td></tr>
     <tr><td>Beam reveal / position / width</td><td>Viser kun et bånd i dybden. Læg en envelope på <i>Beam position</i> i Resolume, så fejer den gennem rummet.</td></tr>
+    <tr><td>Beam count</td><td>One eller Two: to bånd på samme tid, et halvt rum fra hinanden.</td></tr>
     <tr><td>Checkerboard</td><td>Skakternet i felterne mellem linjerne (farve A og B).</td></tr>
     <tr><td>Colour A / B / Saturation</td><td>Farverne. Saturation helt ned = hvidt.</td></tr>
     <tr><td>Swap colours on hit</td><td>Byt farve A og B på hvert slag.</td></tr>

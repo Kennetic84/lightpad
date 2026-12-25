@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.22 – 25. dec. 2026
+- LP Wire Room: linjerne ind i rummet bliver tyndere og mørkere med dybden og forsvinder samme sted som dybdelinjerne (**Depth fade** styrer det). Ny **Beam count**: One eller Two
+- LP Mask Shapes: **Bands** hopper ikke længere mellem lys og mørk, når en form kommer eller går
+- LP Wall Chase: øverste halvdel af **Fade** er blødere og ens ind og ud
+- LP Fire og LP Fireworks: klarere navne – **Shape - Movement**, **Ignite easily** og (Fire) **Fire strength**. Gemte klip beholder deres værdier
+
 ## 1.10.21 – 25. dec. 2026
 - LP Wall Chase: **Edge feather** er nu en del af faden. En tændt brik er helt fyldt ud, så væggen ikke får et mørkt gitter. Når den går ud, slukker siderne først, og naboer går blødt over i hinanden
 

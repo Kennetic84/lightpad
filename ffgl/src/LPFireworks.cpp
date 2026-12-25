@@ -26,6 +26,7 @@ public:
 		SetParamInfof( P_COLOUR, "Colour (clip - gold)", FF_TYPE_STANDARD );
 		SetParamInfof( P_LAUNCH, "Rockets", FF_TYPE_STANDARD );
 		SetParamInfof( P_IMAGE, "Image", FF_TYPE_STANDARD );
+		SetParamDisplayName( P_SOURCE, "Shape - Movement", true ); SetParamDisplayName( P_SENS, "Ignite easily", true );   // shown names only
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override;
 	FFResult ProcessOpenGL( ProcessOpenGLStruct* pGL ) override;

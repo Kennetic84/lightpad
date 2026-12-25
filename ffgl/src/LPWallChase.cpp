@@ -73,15 +73,20 @@ public:
 		Build();
 		const int n = (int)segs.size();
 		if( (long long)t.hit != lastHit ){ lastHit = (long long)t.hit; ++step; Pick( n ); }
-		// fade towards the target: Fade 0 = instant, 1 = takes about a whole hit
+		// fade towards the target: Fade 0 = instant. Towards the top it becomes an even ramp with a slow start and a slow end,
+		// the same in and out, that takes the whole hit (never longer, or the pieces would stop reaching fully on and off)
 		const float f = p[ P_FADE ], tau = .004f + f * f * per * .9f;
 		const float k = 1.f - std::exp( -dt / tau );
+		float g = std::min( 1.f, std::max( 0.f, f * 2.f - 1.f ) ); g = g * g * ( 3.f - 2.f * g );
+		const float stepUp = dt / ( per * ( .6f + .37f * g ) );
 		float R[ MAXSEG * 4 ] = {}, L[ MAXSEG ] = {}, S[ MAXSEG ] = {};
 		const int sm = (int)( p[ P_SHAPE ] + .5f );
 		for( int i = 0; i < n; ++i )
 		{
 			lvl[ i ] += ( tgt[ i ] - lvl[ i ] ) * k;
-			L[ i ] = lvl[ i ]; S[ i ] = sm < 5 ? (float)sm : shp[ i ];
+			ramp[ i ] = tgt[ i ] > ramp[ i ] ? std::min( tgt[ i ], ramp[ i ] + stepUp ) : std::max( tgt[ i ], ramp[ i ] - stepUp );
+			const float soft = ramp[ i ] * ramp[ i ] * ( 3.f - 2.f * ramp[ i ] );
+			L[ i ] = lvl[ i ] + ( soft - lvl[ i ] ) * g; S[ i ] = sm < 5 ? (float)sm : shp[ i ];
 			R[ i * 4 ] = segs[ i ].x0; R[ i * 4 + 1 ] = segs[ i ].y0; R[ i * 4 + 2 ] = segs[ i ].x1; R[ i * 4 + 3 ] = segs[ i ].y1;
 		}
 		glViewport( currentViewport.x, currentViewport.y, currentViewport.width, currentViewport.height );
@@ -102,7 +107,7 @@ public:
 private:
 	struct Seg { float x0, y0, x1, y1, cx; };
 	float p[ P_COUNT ] = { .3f, 0.f, 1.f, .4f, .15f, 2.f, 0.f, 0.f, 0.f, 0.f, .5f,  0.f, 0.f };
-	std::vector< Seg > segs; float lvl[ MAXSEG ] = {}, tgt[ MAXSEG ] = {}, shp[ MAXSEG ] = {}; int built = -1;
+	std::vector< Seg > segs; float lvl[ MAXSEG ] = {}, ramp[ MAXSEG ] = {}, tgt[ MAXSEG ] = {}, shp[ MAXSEG ] = {}; int built = -1;
 	int nb[ MAXSEG * 4 ] = {};   // each piece's neighbour left, right, below, above: its number, -1 = open edge, -2 = the wall's top/bottom on a whole column
 	long long lastHit = -1, step = 0;
 	std::vector< float > fft;
@@ -123,7 +128,7 @@ private:
 		if( back == 1 ) col( .375f, .625f );
 		else if( back == 2 ) for( int i = 0; i < 5; ++i ) col( .375f + .05f * i, .425f + .05f * i );
 		for( int i = 0; i < 4; ++i ) col( .65f + .1f * i, .7f + .1f * i );
-		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; tgt[ i ] = 0.f; }
+		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; ramp[ i ] = 0.f; tgt[ i ] = 0.f; }
 		auto same = []( float a, float b ){ return std::fabs( a - b ) < 1e-4f; };
 		for( int i = 0; i < (int)segs.size(); ++i )
 		{

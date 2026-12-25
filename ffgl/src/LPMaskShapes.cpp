@@ -80,12 +80,13 @@ public:
 			else if( au == 2 ) autoOff = std::floor( rng() * NSHAPES );
 			else if( au == 3 ){ const long long bar = (long long)std::floor( beats / 4.0 ); if( bar != lastBar ){ lastBar = bar; autoOff += 1.f; } }
 			rings.push_back( { now - t.since, au ? autoOff : -1.f, (float)( launched & 1 ) } );
+			if( Inward( rings.back() ) ) flips ^= 1;             // it starts by covering the whole picture
 			while( (int)rings.size() > MAXR ) rings.pop_front();
 		}
 		const float travel = 1.f + p[ P_TRAVEL ] * 7.f;               // hits it takes a shape to reach the edge
 		float A[ MAXR ] = {}, S[ MAXR ] = {}, K[ MAXR ] = {}; int n = 0;
 		const float base = p[ P_SHAPE ] * ( NSHAPES - 1 );
-		while( !rings.empty() && ( now - rings.front().t0 ) / ( per * travel ) > 1.f ) rings.pop_front();
+		while( !rings.empty() && ( now - rings.front().t0 ) / ( per * travel ) > 1.f ){ if( Outward( rings.front() ) ) flips ^= 1; rings.pop_front(); }   // it ended covering the whole picture
 		for( const Ring& r : rings )
 		{
 			const float a = (float)( ( now - r.t0 ) / ( per * travel ) ); if( a < 0.f ) continue;
@@ -96,7 +97,7 @@ public:
 		glUniform1fv( sh.FindUniform( "A" ), MAXR, A );
 		glUniform1fv( sh.FindUniform( "S" ), MAXR, S );
 		glUniform1fv( sh.FindUniform( "K" ), MAXR, K );
-		sh.Set( "NR", n );
+		sh.Set( "NR", n ); sh.Set( "Flip", (float)flips );
 		sh.Set( "Aspect", currentViewport.height > 0 ? (float)currentViewport.width / currentViewport.height : 1.f );
 		sh.Set( "Thick", .002f + p[ P_THICK ] * p[ P_THICK ] * .35f );
 		sh.Set( "Feather", p[ P_FEATHER ] * p[ P_FEATHER ] * .35f + .0015f );
@@ -111,6 +112,10 @@ public:
 
 private:
 	struct Ring { double t0; float shape, odd; };
+	int flips = 0;
+	int Dir() const { return (int)( p[ P_DIR ] + .5f ); }
+	bool Inward( const Ring& r ) const { return Dir() == 1 || ( Dir() == 3 && r.odd < .5f ); }
+	bool Outward( const Ring& r ) const { return Dir() == 0 || ( Dir() == 3 && r.odd > .5f ); }
 	float p[ P_COUNT ] = { .5f, 0.f, 1.f, .3f, .2f, .15f, 0.f, 0.f, 0.f, .5f, .3f, 0.f, .5f, .5f, 0.f, 0.f, 0.f, .5f };
 	std::deque< Ring > rings; double now = 0; float per = .5f, autoOff = 0; long long lastHit = -1, launched = 0, lastBar = -1;
 	std::vector< float > fft;
@@ -122,7 +127,7 @@ private:
 
 const std::string LPMaskShapes::FS = std::string( R"(#version 410 core
 uniform float A[24], S[24], K[24]; uniform int NR;
-uniform float Aspect, Thick, Feather, Angle, Dir, Style, Ease, Fade, Cols, Bg, Invert; uniform vec2 Centre;
+uniform float Flip, Aspect, Thick, Feather, Angle, Dir, Style, Ease, Fade, Cols, Bg, Invert; uniform vec2 Centre;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_WALL + R"(
 // "distance from the centre" for each shape – its rings are the shape
@@ -145,7 +150,7 @@ float reach(float s){ return max(max(dist(vec2(0.), s), dist(vec2(1., 0.), s)), 
 void main(){
   vec2 u = uv;
   if(Cols > 1.5 && Wall > .5) u.x = wallX(wallNear(u.x)); else if(Cols > 1.5) u.x = (floor(u.x * Cols) + .5) / Cols;
-  float lineV = 0., bands = 0., fill = 0.;
+  float lineV = 0., bands = Flip, fill = 0.;   // Flip: shapes that already cover everything, so the bands do not swap light and dark when one comes or goes
   for(int i = 0; i < NR; i++){
     float a = clamp(A[i], 0., 1.), s = S[i];
     float x = Dir > 1.5 && Dir < 2.5 ? 1. - abs(1. - 2. * a) : a;       // out & back: there and back in one trip

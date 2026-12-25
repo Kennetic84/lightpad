@@ -17,7 +17,7 @@ enum : FFUInt32 {
 	P_BEAM, P_BEAMPOS, P_BEAMW,
 	P_CHECK, P_HUEA, P_HUEB, P_SAT, P_SWAP,
 	P_CX, P_CY, P_BLEND,
-	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_CLIPAMT, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
+	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_CLIPAMT, P_TRIG, P_KSENS, P_BEAMN, P_COUNT, P_FFT = P_COUNT
 };
 static const int MAXP = 16;
 
@@ -70,6 +70,8 @@ public:
 		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_BEAMN, "Beam count", 2, p[ P_BEAMN ] );
+		SetParamElementInfo( P_BEAMN, 0, "One", 0.f ); SetParamElementInfo( P_BEAMN, 1, "Two", 1.f );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -121,7 +123,7 @@ public:
 		sh.Set( "LineAmt", std::min( 1.f, std::max( 0.f, th / .2f ) ) );
 		sh.Set( "Glow", p[ P_GLOW ] ); sh.Set( "Fog", p[ P_FOG ] ); sh.Set( "Scroll", scroll );
 		sh.Set( "Pulse", p[ P_PULSE ] ); sh.Set( "PMode", p[ P_PMODE ] ); sh.Set( "PDir", p[ P_PDIR ] ); sh.Set( "PWidth", .03f + p[ P_PWIDTH ] * .5f );
-		sh.Set( "Beam", p[ P_BEAM ] ); sh.Set( "BeamPos", p[ P_BEAMPOS ] ); sh.Set( "BeamW", .02f + p[ P_BEAMW ] * .6f );
+		sh.Set( "Beam", p[ P_BEAM ] ); sh.Set( "Beam2", p[ P_BEAMN ] ); sh.Set( "BeamPos", p[ P_BEAMPOS ] ); sh.Set( "BeamW", .02f + p[ P_BEAMW ] * .6f );
 		sh.Set( "Check", p[ P_CHECK ] );
 		const bool sw = p[ P_SWAP ] > .5f && ( lastHit & 1 );
 		sh.Set( "HueA", sw ? p[ P_HUEB ] : p[ P_HUEA ] ); sh.Set( "HueB", sw ? p[ P_HUEA ] : p[ P_HUEB ] ); sh.Set( "Sat", p[ P_SAT ] );
@@ -136,7 +138,7 @@ public:
 private:
 	struct Pulse { double t0; float odd; };
 	float p[ P_COUNT ] = { .45f, .35f, .3f, .2f, .25f, .5f, .5f, 0.f,  .8f, 0.f, .25f, .3f, 0.f, .25f,  0.f, .5f, .25f,
-		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f, 1.f,  0.f, .5f };
+		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f, 1.f,  0.f, .5f,  0.f };
 	std::deque< Pulse > pulses; double now = 0; float scroll = 0; long long lastHit = -1, launched = 0;
 	std::vector< float > fft;
 	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
@@ -149,13 +151,14 @@ const std::string LPWireRoom::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform vec2 MaxUV, Res, Centre;
 uniform float PA[16], PK[16]; uniform int NP;
 uniform vec2 BackLR; uniform float Layout, SideLen, BackOn, Inf, ClipAmt;
-uniform float Depth, Grid, Spacing, Thick, LineAmt, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
+uniform float Depth, Grid, Spacing, Thick, LineAmt, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, Beam2, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
 vec3 hue(float h, float s){ vec3 c = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return mix(vec3(1.), c, s); }
 // anti-aliased line on a coordinate: lines at whole numbers, about Thick pixels wide
-float gridLine(float u){ float w = fwidth(u); float d = abs(fract(u + .5) - .5) / max(w, 1e-5); float l = 1. - smoothstep(Thick * .5, Thick * .5 + 1., d);
+float lineOf(float u, float T){ float w = fwidth(u); float d = abs(fract(u + .5) - .5) / max(w, 1e-5); float l = 1. - smoothstep(T * .5, T * .5 + 1., d);
   return l * (1. - smoothstep(.25, .6, w)); }                     // fade lines out where they get denser than the pixels
+float gridLine(float u){ return lineOf(u, Thick); }
 float glowLine(float u){ float w = fwidth(u); float d = abs(fract(u + .5) - .5) / max(w, 1e-5); return exp(-d / (3. + Thick * 3.)) * (1. - smoothstep(.15, .5, w)); }
 void main(){
   float asp0 = Res.x / max(Res.y, 1.);
@@ -191,8 +194,14 @@ void main(){
   float aW = (q.y / (s * W.y) * .5 + .5) * Grid, aF = (q.x / (s * W.x) * .5 + .5) * Grid, aS = uv.y * Grid;
   float lBack = max(gridLine(g.x), gridLine(g.y)), gBack = max(glowLine(g.x), glowLine(g.y));
   float lDepth = gridLine(uDepth), gDepth = glowLine(uDepth);
-  float lW = gridLine(aW), lF = gridLine(aF), gW = glowLine(aW), gF = glowLine(aF), lS = gridLine(aS), gS = glowLine(aS);
+  float thin = Thick * mix(1., min(.25 + s, 1.), smoothstep(0., .5, Fog));
+  float lW = lineOf(aW, thin), lF = lineOf(aF, thin), gW = glowLine(aW), gF = glowLine(aF), lS = gridLine(aS), gS = glowLine(aS);
   bool wall = r.x > r.y;
+  // the lines that run into the room follow the depth lines: with Depth fade they get thinner and darker on the way in,
+  // and are gone where the depth lines get too dense to see
+  float inw = 1. - smoothstep(.12, .5, fwidth(uDepth));
+  float far = mix(1., inw * smoothstep(.0, .55, s), smoothstep(0., .5, Fog));
+  lW *= far; lF *= far; gW *= far * far; gF *= far * far;
   float showBack = BackOn > .5 && Inf < .5 ? 1. : 0.;
   float line = region != 0 ? max(lDepth, lS) : onBack ? lBack * showBack : max(lDepth, wall ? lW : lF);
   float glow = region != 0 ? max(gDepth, gS) : onBack ? gBack * showBack : max(gDepth, wall ? gW : gF);
@@ -212,7 +221,10 @@ void main(){
   }
   float vis = 1.;
   if(PMode > .5 && PMode < 1.5) vis = pl;                          // reveal: only what a pulse lights
-  if(Beam > .5){ float d = (zn - BeamPos) / BeamW; vis *= exp(-d * d * 2.); }
+  if(Beam > .5){ float d = (zn - BeamPos) / BeamW, on = exp(-d * d * 2.);
+    // two: the other one runs half a room behind, and starts and ends outside the room so it never pops in
+    if(Beam2 > .5){ float e = (zn - mix(-BeamW * 1.6, 1. + BeamW * 1.6, fract(BeamPos + .5))) / BeamW; on = max(on, exp(-e * e * 2.)); }
+    vis *= on; }
   float fog = mix(1., exp(-zn * 2.6), Fog);
   vec3 cA = hue(HueA, Sat), cB = hue(HueB, Sat);
   float boost = 1. + Pulse * pl * 2.5 * (PMode < .5 ? 1. : .4);

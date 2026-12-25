@@ -171,7 +171,7 @@ const b = (name, def) => ({ name, def, kind: 'b' });
 const RATE6 = [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['1/8 beat', 8]];
 
 const PLUGINS = {
-  LPFire: { title: 'LP Fire', clip: 'dj', params: [f('Source (shapes - motion)', .5), f('Sensitivity', .5), f('Amount', .7), f('Flame height', .5), f('Turbulence', .5), f('Colour (fire - gas)', 0), f('Image', .8), f('White-hot core', .25)],
+  LPFire: { title: 'LP Fire', clip: 'dj', params: [f('Shape - Movement', .5), f('Ignite easily', .5), f('Fire strength', .7), f('Flame height', .5), f('Turbulence', .5), f('Colour (fire - gas)', 0), f('Image', .8), f('White-hot core', .25)],
     init(s){ const hw = W / 2, hh = H / 2; s.heat = [target(hw, hh, 1), target(hw, hh, 1)]; s.prev = target(hw, hh, 1); s.cur = 0; s.t = 0; },
     free(s){ s.heat.forEach(x => x.free()); s.prev.free(); },
     frame(s, P, dt){ s.t += dt; const h = s.heat;
@@ -181,7 +181,7 @@ const PLUGINS = {
       s.cur = 1 - s.cur;
       pass('LPFire_OUT_FS', null, [inTex, h[s.cur].t], { InputTexture: 0, HeatTex: 1, MaxUV: [1, 1], Colour: P[5], Image: P[6], White: P[7] }); } },
 
-  LPFireworks: { title: 'LP Fireworks', clip: 'dj', params: [f('Source (shapes - motion)', .85), f('Sensitivity', .5), f('Amount', .5), f('Size', .5), f('Trails', .5), f('Gravity', .5), f('Colour (clip - gold)', .3), f('Rockets', 0), f('Image', .8)],
+  LPFireworks: { title: 'LP Fireworks', clip: 'dj', params: [f('Shape - Movement', .85), f('Ignite easily', .5), f('Amount', .5), f('Size', .5), f('Trails', .5), f('Gravity', .5), f('Colour (clip - gold)', .3), f('Rockets', 0), f('Image', .8)],
     init(s){ const a = W / H; s.lw = 192; s.lh = Math.max(4, Math.floor(192 / a)); s.gw = 48; s.gh = Math.max(2, Math.floor(48 / a + .5));
       s.luma = [target(s.lw, s.lh, 1), target(s.lw, s.lh, 1)]; s.scan = target(s.gw, s.gh, 0); s.cur = 0; s.t = 0;
       s.cool = new Float32Array(s.gw * s.gh); s.px = new Uint8Array(s.gw * s.gh * 4); s.shells = []; },
@@ -225,15 +225,15 @@ const PLUGINS = {
       o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
       o('Direction', 0, [['Out', 0], ['In', 1], ['Out & back', 2], ['Alternate', 3]]), o('Style', 0, [['Line', 0], ['Fill (wipe)', 1], ['Bands', 2]]), f('Ease (even - punchy)', .5), f('Fade out', .3),
       f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL)],
-    init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; },
+    init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; s.flip = 0; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[2]), per = Math.max(.02, t.per);
       if(t.hit !== s.last){ s.last = t.hit; s.n++; const au = Math.round(P[1]);
         if(au === 1) s.auto += 1; else if(au === 2) s.auto = Math.floor(rnd() * 8); else if(au === 3){ const bar = Math.floor(t.beats / 4); if(bar !== s.lastBar){ s.lastBar = bar; s.auto += 1; } }
-        s.rings.push({ t0: s.now - t.since, shape: au ? s.auto : -1, odd: s.n & 1 }); if(s.rings.length > 24) s.rings.shift(); }
-      const travel = 1 + P[3] * 7, base = P[0] * 7; s.rings = s.rings.filter(r => (s.now - r.t0) / (per * travel) <= 1);
+        s.rings.push({ t0: s.now - t.since, shape: au ? s.auto : -1, odd: s.n & 1 }); if(P[7] === 1 || (P[7] === 3 && !(s.n & 1))) s.flip ^= 1; if(s.rings.length > 24) s.rings.shift(); }
+      const travel = 1 + P[3] * 7, base = P[0] * 7; s.rings = s.rings.filter(r => { const on = (s.now - r.t0) / (per * travel) <= 1; if(!on && (P[7] === 0 || (P[7] === 3 && r.odd))) s.flip ^= 1; return on; });
       const A = new Float32Array(24), S = new Float32Array(24), K = new Float32Array(24); let n = 0;
       for(const r of s.rings){ const a = (s.now - r.t0) / (per * travel); if(a < 0) continue; A[n] = a; S[n] = r.shape < 0 ? base : (Math.floor(base + .5) + r.shape) % 8; K[n] = r.odd; n++; }
-      pass('LPMaskShapes_FS', null, [], { A, S, K, NR: n, Aspect: W / H, Thick: .002 + P[4] * P[4] * .35, Feather: P[5] * P[5] * .35 + .0015, Angle: P[6] * Math.PI, Dir: P[7], Style: P[8], Ease: P[9], Fade: P[10],
+      pass('LPMaskShapes_FS', null, [], { A, S, K, NR: n, Flip: s.flip, Aspect: W / H, Thick: .002 + P[4] * P[4] * .35, Feather: P[5] * P[5] * .35 + .0015, Angle: P[6] * Math.PI, Dir: P[7], Style: P[8], Ease: P[9], Fade: P[10],
         Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16] }); } },
 
   LPWallChase: { title: 'LP Wall Chase', source: true, params: [f('How many on', .3),
@@ -249,7 +249,7 @@ const PLUGINS = {
         for(let i = 0; i < 4; i++) col(.1 * i, .1 * i + .05);
         if(back === 1) col(.375, .625); else if(back === 2) for(let i = 0; i < 5; i++) col(.375 + .05 * i, .425 + .05 * i);
         for(let i = 0; i < 4; i++) col(.65 + .1 * i, .7 + .1 * i);
-        s.lvl = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.shp = s.segs.map(() => 0);
+        s.lvl = s.segs.map(() => 0); s.ramp = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.shp = s.segs.map(() => 0);
         const near = (a, b) => Math.abs(a - b) < 1e-4, at = t => s.segs.findIndex(t);   // neighbours: left, right, below, above (-1 = open edge, -2 = no edge)
         s.nb = s.segs.map(g => [at(o => near(o.y0, g.y0) && near(o.x1, g.x0)), at(o => near(o.y0, g.y0) && near(o.x0, g.x1)), ...(sq ? [at(o => near(o.x0, g.x0) && near(o.y1, g.y0)), at(o => near(o.x0, g.x0) && near(o.y0, g.y1))] : [-2, -2])]); }
       const n = s.segs.length;
@@ -263,9 +263,10 @@ const PLUGINS = {
         else if(mode === 2){ const half = Math.ceil(nc / 2), st = s.step % half; for(let c = 0; c < Math.ceil(onCols / 2); c++){ const a = (st + c) % half; light(a); light(nc - 1 - a); } }
         else if(mode === 3){ const span = Math.max(1, 2 * (nc - 1)), st = s.step % span, c0 = st < nc ? st : span - st; for(let c = 0; c < onCols; c++) light(Math.min(nc - 1, c0 + c)); }
         else for(let i = 0; i < n; i++) s.tgt[i] = (s.step & 1) || on >= n ? 1 : (i % Math.max(1, Math.floor(n / on)) === 0 ? 1 : 0); }
-      const tau = .004 + P[3] * P[3] * per * .9, k = 1 - Math.exp(-dt / tau), sm = Math.round(P[7]);
+      const tau = .004 + P[3] * P[3] * per * .9, k = 1 - Math.exp(-dt / tau), g0 = Math.min(1, Math.max(0, P[3] * 2 - 1)), soft = g0 * g0 * (3 - 2 * g0), up = dt / (per * (.6 + .37 * soft)), sm = Math.round(P[7]);
       const Rect = new Float32Array(48 * 4), Lv = new Float32Array(48), Sh = new Float32Array(48), Nb = new Float32Array(48 * 4);
-      s.segs.forEach((g, i) => { s.lvl[i] += (s.tgt[i] - s.lvl[i]) * k; Lv[i] = s.lvl[i]; Sh[i] = sm < 5 ? sm : s.shp[i]; Rect.set([g.x0, g.y0, g.x1, g.y1], i * 4); });
+      s.segs.forEach((g, i) => { s.lvl[i] += (s.tgt[i] - s.lvl[i]) * k; const q = s.ramp[i] = s.tgt[i] > s.ramp[i] ? Math.min(s.tgt[i], s.ramp[i] + up) : Math.max(s.tgt[i], s.ramp[i] - up);
+        Lv[i] = s.lvl[i] + (q * q * (3 - 2 * q) - s.lvl[i]) * soft; Sh[i] = sm < 5 ? sm : s.shp[i]; Rect.set([g.x0, g.y0, g.x1, g.y1], i * 4); });
       s.nb.forEach((e, i) => Nb.set(e, i * 4));
       pass('LPWallChase_FS', null, [], { Rect, Nb, Lv, Sh, N: n, Feather: P[4], Bg: P[8] }); } },
 
@@ -286,7 +287,7 @@ const PLUGINS = {
       f('Checkerboard', 0), f('Colour A', .38), f('Colour B', .8), f('Saturation', .8), b('Swap colours on hit', 0), f('Centre X', .5), f('Centre Y', .5),
       o('Blend', 0, [['Room only', 0], ['Add over clip', 1], ['Clip on the walls', 2], ['Clip in the lines', 3]]),
       o('Layout', 0, [['Whole screen', 0], ['Back wall + side columns', 1]]), f('Back wall: left edge', .35), f('Back wall: right edge', .65), f('Side columns: length', .35),
-      b('Show the back wall', 1), b('Endless depth', 0), f('Clip amount', 1)],
+      b('Show the back wall', 1), b('Endless depth', 0), f('Clip amount', 1), o('Beam count', 0, [['One', 0], ['Two', 1]])],
     init(s){ s.pulses = []; s.now = 0; s.last = -1; s.n = 0; s.scroll = 0; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[10]), per = Math.max(.02, t.per);
       if(t.hit !== s.last){ s.last = t.hit; s.n++; s.pulses.push({ t0: s.now - t.since, odd: s.n & 1 }); if(s.pulses.length > 16) s.pulses.shift(); }
@@ -299,7 +300,7 @@ const PLUGINS = {
       pass('LPWireRoom_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], PA: A, PK: K, NP: n, Res: [W, H], Depth: .4 + P[0] * P[0] * 9, Grid: Math.floor(1 + P[1] * 23 + .001), Spacing: .08 + P[2] * .9,
         Thick: .35 + P[3] * 4.5 + Math.max(0, (P[3] - .8) / .2) ** 2 * 9, LineAmt: Math.min(1, P[3] / .2), Glow: P[4], Fog: P[5], Scroll: s.scroll, Pulse: P[8], PMode: P[9], PDir: P[12], PWidth: .03 + P[13] * .5, Beam: P[14], BeamPos: P[15], BeamW: .02 + P[16] * .6,
         Check: P[17], HueA: sw ? P[19] : P[18], HueB: sw ? P[18] : P[19], Sat: P[20], Centre: [P[22], P[23]], Blend: P[24],
-        Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30], ClipAmt: P[31] }); } },
+        Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30], ClipAmt: P[31], Beam2: P[32] }); } },
 
   LPMotionMask: { title: 'LP Motion Mask', clip: 'dj', params: [f('Sensitivity', .55), f('Noise filter', .35), f('Grow', .35), f('Trail', .3), f('Softness', .35), f('Ignore light changes', .5),
       o('Show', 0, [['Moving parts', 0], ['Mask (set-up)', 1], ['Still parts', 2]]), o('Background', 0, [['Black', 0], ['Transparent', 1]])],

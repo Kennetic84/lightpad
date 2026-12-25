@@ -20,6 +20,8 @@ public:
 		SetParamInfof( P_COLOUR, "Colour (fire - gas)", FF_TYPE_STANDARD );
 		SetParamInfof( P_IMAGE, "Image", FF_TYPE_STANDARD );
 		SetParamInfof( P_WHITE, "White-hot core", FF_TYPE_STANDARD );
+		// what burns, how easily it catches, how strong the fire is – only the shown name changes (Resolume asks for it when the event is raised), so saved clips keep their values
+		SetParamDisplayName( P_SOURCE, "Shape - Movement", true ); SetParamDisplayName( P_SENS, "Ignite easily", true ); SetParamDisplayName( P_AMOUNT, "Fire strength", true );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override;
 	FFResult ProcessOpenGL( ProcessOpenGLStruct* pGL ) override;
