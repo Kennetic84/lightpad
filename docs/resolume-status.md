@@ -1,6 +1,6 @@
 # Resolume – status 25. dec. 2026
 
-Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **Fast regel:** begge sider (chatten og Claude Code på PC'en) læser denne fil først og opdaterer den + pusher til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
+Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **25. dec. 2026:** PC'en er logget ind på GitHub og pusher nu selv til main. Alt arbejde foregår i tråden på PC'en. **Fast regel:** læs denne fil først, og opdater den + push til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
 ## Plugins
 - 15 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
@@ -25,7 +25,6 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - De gamle looks i v_3 finder stadig deres plugins.
 
 **Driller**
-- PC'en er ikke logget ind på GitHub, så den kan hente, men ikke selv pushe. Fast løsning: Claude Code på PC'en committer lokalt og sender ændringen som patch til chatten i skyen, som pusher. PC'en henter bagefter og tjekker, at indholdet er ens.
 - Laget "Nytår" (lag 9) åbner med opacity 0 i v_3. Skru det op, ellers er alle looks usynlige.
 - Loggen har én linje "Incorrect context used for context deactivation". Den var der også før de nye plugins og ser harmløs ud.
 
