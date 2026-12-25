@@ -249,7 +249,9 @@ const PLUGINS = {
         for(let i = 0; i < 4; i++) col(.1 * i, .1 * i + .05);
         if(back === 1) col(.375, .625); else if(back === 2) for(let i = 0; i < 5; i++) col(.375 + .05 * i, .425 + .05 * i);
         for(let i = 0; i < 4; i++) col(.65 + .1 * i, .7 + .1 * i);
-        s.lvl = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.shp = s.segs.map(() => 0); }
+        s.lvl = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.shp = s.segs.map(() => 0);
+        const near = (a, b) => Math.abs(a - b) < 1e-4, at = t => s.segs.findIndex(t);   // neighbours: left, right, below, above (-1 = open edge, -2 = no edge)
+        s.nb = s.segs.map(g => [at(o => near(o.y0, g.y0) && near(o.x1, g.x0)), at(o => near(o.y0, g.y0) && near(o.x0, g.x1)), ...(sq ? [at(o => near(o.x0, g.x0) && near(o.y1, g.y0)), at(o => near(o.x0, g.x0) && near(o.y0, g.y1))] : [-2, -2])]); }
       const n = s.segs.length;
       if(t.hit !== s.last){ s.last = t.hit; s.step++;
         const on = Math.max(1, Math.min(n, Math.round(P[0] * n))), mode = Math.round(P[1]);
@@ -262,9 +264,10 @@ const PLUGINS = {
         else if(mode === 3){ const span = Math.max(1, 2 * (nc - 1)), st = s.step % span, c0 = st < nc ? st : span - st; for(let c = 0; c < onCols; c++) light(Math.min(nc - 1, c0 + c)); }
         else for(let i = 0; i < n; i++) s.tgt[i] = (s.step & 1) || on >= n ? 1 : (i % Math.max(1, Math.floor(n / on)) === 0 ? 1 : 0); }
       const tau = .004 + P[3] * P[3] * per * .9, k = 1 - Math.exp(-dt / tau), sm = Math.round(P[7]);
-      const Rect = new Float32Array(48 * 4), Lv = new Float32Array(48), Sh = new Float32Array(48);
+      const Rect = new Float32Array(48 * 4), Lv = new Float32Array(48), Sh = new Float32Array(48), Nb = new Float32Array(48 * 4);
       s.segs.forEach((g, i) => { s.lvl[i] += (s.tgt[i] - s.lvl[i]) * k; Lv[i] = s.lvl[i]; Sh[i] = sm < 5 ? sm : s.shp[i]; Rect.set([g.x0, g.y0, g.x1, g.y1], i * 4); });
-      pass('LPWallChase_FS', null, [], { Rect, Lv, Sh, N: n, Feather: P[4] * P[4] * .5, Bg: P[8] }); } },
+      s.nb.forEach((e, i) => Nb.set(e, i * 4));
+      pass('LPWallChase_FS', null, [], { Rect, Nb, Lv, Sh, N: n, Feather: P[4], Bg: P[8] }); } },
 
   LPAreaCopy: { title: 'LP Area Copy', clip: 'dj', params: [
       f('A: amount', 1), f('A: from X', .375), f('A: from Y', 0), f('A: from width', .25), f('A: from height', 1), f('A: to X', 0), f('A: to Y', 0), f('A: to width', 1), f('A: to height', 1),

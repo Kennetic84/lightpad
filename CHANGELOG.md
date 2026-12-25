@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.21 – 25. dec. 2026
+- LP Wall Chase: **Edge feather** er nu en del af faden. En tændt brik er helt fyldt ud, så væggen ikke får et mørkt gitter. Når den går ud, slukker siderne først, og naboer går blødt over i hinanden
+
 ## 1.10.20 – 25. dec. 2026
 - LP Mask Shapes, Wall Chase, Flow Field og Kick Rider: **Rate** går nu fra langsom til hurtig, så **2 bars** ligger først. Gemte klip beholder deres hastighed
 

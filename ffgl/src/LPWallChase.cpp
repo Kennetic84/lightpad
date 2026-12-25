@@ -2,7 +2,9 @@
 // columns, 72 px a module). The wall's pieces light up and fade out on the beat or the kick, like a chaser:
 //  • How many on: how much of the wall is lit at a time (one piece – all of them)
 //  • Chase pattern: random, chase left to right, mirror chase (outside in), ping-pong, or all together
-//  • Fade (hard – soft): how slowly pieces fade in and out; Edge feather softens each piece's edges
+//  • Fade (hard – soft): how slowly pieces fade in and out
+//  • Edge feather: part of the fade – a piece that is fully on has no feather, one on its way out goes dark from the
+//    edges in, and lit and dark pieces that touch (the back wall, squares) blend into each other
 //  • Back wall: left out, one big slice, or its five columns
 //  • Cells: whole columns, or squares (each column split in three: one 1.2 x 1.2 m cabinet, 72 x 72 px)
 //  • Shape: each cell lights as a full block, circle, diamond, frame, cross – or a mix that changes every hit
@@ -11,6 +13,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cmath>
 using namespace ffglex;
 
 enum : FFUInt32 {
@@ -86,8 +89,11 @@ public:
 		glUniform4fv( sh.FindUniform( "Rect" ), MAXSEG, R );
 		glUniform1fv( sh.FindUniform( "Lv" ), MAXSEG, L );
 		glUniform1fv( sh.FindUniform( "Sh" ), MAXSEG, S );
+		float E[ MAXSEG * 4 ] = {};
+		for( int i = 0; i < n * 4; ++i ) E[ i ] = (float)nb[ i ];
+		glUniform4fv( sh.FindUniform( "Nb" ), MAXSEG, E );
 		sh.Set( "N", n );
-		sh.Set( "Feather", p[ P_FEATHER ] * p[ P_FEATHER ] * .5f );
+		sh.Set( "Feather", p[ P_FEATHER ] );
 		sh.Set( "Bg", p[ P_BG ] );
 		quad.Draw();
 		return FF_SUCCESS;
@@ -97,6 +103,7 @@ private:
 	struct Seg { float x0, y0, x1, y1, cx; };
 	float p[ P_COUNT ] = { .3f, 0.f, 1.f, .4f, .15f, 2.f, 0.f, 0.f, 0.f, 0.f, .5f,  0.f, 0.f };
 	std::vector< Seg > segs; float lvl[ MAXSEG ] = {}, tgt[ MAXSEG ] = {}, shp[ MAXSEG ] = {}; int built = -1;
+	int nb[ MAXSEG * 4 ] = {};   // each piece's neighbour left, right, below, above: its number, -1 = open edge, -2 = the wall's top/bottom on a whole column
 	long long lastHit = -1, step = 0;
 	std::vector< float > fft;
 	lp::Trigger trig; lp::Rng rng;
@@ -117,6 +124,18 @@ private:
 		else if( back == 2 ) for( int i = 0; i < 5; ++i ) col( .375f + .05f * i, .425f + .05f * i );
 		for( int i = 0; i < 4; ++i ) col( .65f + .1f * i, .7f + .1f * i );
 		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; tgt[ i ] = 0.f; }
+		auto same = []( float a, float b ){ return std::fabs( a - b ) < 1e-4f; };
+		for( int i = 0; i < (int)segs.size(); ++i )
+		{
+			int* e = nb + i * 4; const Seg& s = segs[ i ];
+			e[ 0 ] = e[ 1 ] = -1; e[ 2 ] = e[ 3 ] = sq ? -1 : -2;
+			for( int j = 0; j < (int)segs.size(); ++j )
+			{
+				const Seg& o = segs[ j ];
+				if( same( o.y0, s.y0 ) ){ if( same( o.x1, s.x0 ) ) e[ 0 ] = j; if( same( o.x0, s.x1 ) ) e[ 1 ] = j; }
+				if( same( o.x0, s.x0 ) ){ if( same( o.y1, s.y0 ) ) e[ 2 ] = j; if( same( o.y0, s.y1 ) ) e[ 3 ] = j; }
+			}
+		}
 	}
 	// a new hit: choose which pieces are on
 	void Pick( int n )
@@ -152,28 +171,38 @@ private:
 };
 
 const std::string LPWallChase::FS = std::string( R"(#version 410 core
-uniform vec4 Rect[48]; uniform float Lv[48], Sh[48]; uniform int N;
+uniform vec4 Rect[48], Nb[48]; uniform float Lv[48], Sh[48]; uniform int N;
 uniform float Feather, Bg;
 in vec2 uv; out vec4 fragColor;
+// how bright a piece at level l is here; drop = 0 in its middle .. 1 at its edge, so the edges go out first and come in last
+float at(vec4 n, int k, int me){ return n[k] > -.5 ? Lv[int(n[k] + .5)] : Lv[me]; }   // the neighbour's level, or our own where there is none
+float lit(float l, float drop){ return clamp(l * (1. + Feather) - Feather * drop, 0., 1.); }
 void main(){
   float v = 0.;
   for(int i = 0; i < N; i++){
     vec4 r = Rect[i];
-    vec2 c = (r.xy + r.zw) * .5, h = (r.zw - r.xy) * .5;
-    // feather scales with the piece's narrow side, so a column and a square soften the same way
-    float m = min(h.x * 1440., h.y * 216.), f = Feather * m;
-    vec2 d = (h - abs(uv - c)) * vec2(1440., 216.);          // pixels inside the edge
-    float e = clamp(min(d.x, d.y) / max(f, .5), 0., 1.);
+    vec2 size = (r.zw - r.xy) * vec2(1440., 216.), pp = (uv - r.xy) * vec2(1440., 216.);
+    if(pp.x < 0. || pp.y < 0. || pp.x >= size.x || pp.y >= size.y) continue;
+    float m = min(size.x, size.y) * .5, s = Sh[i], L = Lv[i], g = 1., a;
     // the shape, drawn in each square (a column holds three of them); q = -1..1 across the square
-    float sq = m * 2.;
-    vec2 pp = (uv - r.xy) * vec2(1440., 216.);
-    vec2 q = (mod(pp, sq) - m) / m;
-    float s = Sh[i], g = 1., fw = max(Feather * 1.2, 1.5 / m);
-    if(s > .5 && s < 1.5) g = 1. - smoothstep(.9 - fw, .9, length(q));
-    else if(s < 2.5 && s > 1.5) g = 1. - smoothstep(1. - fw, 1., abs(q.x) + abs(q.y));
-    else if(s < 3.5 && s > 2.5){ float b = max(abs(q.x), abs(q.y)); g = smoothstep(.62 - fw, .62, b); }
-    else if(s > 3.5){ float b = min(abs(q.x), abs(q.y)); g = 1. - smoothstep(.22, .22 + fw, b); }
-    v = max(v, e * e * (3. - 2. * e) * g * Lv[i]);
+    vec2 q = (mod(pp, m * 2.) - m) / m;
+    float fw = 1.5 / m;
+    if(s < .5){
+      // full block: open edges drop away, edges against another piece blend with it
+      vec4 e = 1. - smoothstep(0., 1., vec4(pp.x, size.x - pp.x, pp.y, size.y - pp.y) / m);
+      float keep = 1.;
+      for(int k = 0; k < 4; k++) if(Nb[i][k] > -1.5 && Nb[i][k] < -.5) keep *= 1. - e[k];
+      // half way to the neighbour at the shared edge, from both sides; in a corner all four pieces meet
+      int kx = pp.x < size.x * .5 ? 0 : 1, ky = pp.y < size.y * .5 ? 2 : 3, up = Nb[i][ky] > -.5 ? int(Nb[i][ky] + .5) : i;
+      vec2 t = .5 * min(Feather * 2., 1.) * vec2(e[kx], e[ky]);
+      float d = 1. - keep;
+      a = mix(mix(lit(L, d), lit(at(Nb[i], kx, i), d), t.x), mix(lit(Lv[up], d), lit(at(Nb[up], kx, up), d), t.x), t.y);
+    }
+    else if(s < 1.5){ float d = length(q); g = 1. - smoothstep(.9 - fw, .9, d); a = lit(L, min(d / .9, 1.)); }
+    else if(s < 2.5){ float d = abs(q.x) + abs(q.y); g = 1. - smoothstep(1. - fw, 1., d); a = lit(L, min(d, 1.)); }
+    else if(s < 3.5){ g = smoothstep(.62 - fw, .62, max(abs(q.x), abs(q.y))); a = L; }
+    else { g = 1. - smoothstep(.22, .22 + fw, min(abs(q.x), abs(q.y))); a = L; }
+    v = max(v, mix(a, a * a * (3. - 2. * a), Feather) * g);
   }
   fragColor = Bg > .5 ? vec4(vec3(v), v) : vec4(vec3(v), 1.);
 }
