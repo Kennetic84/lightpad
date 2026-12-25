@@ -115,7 +115,10 @@ public:
 		sh.Set( "Depth", .4f + p[ P_DEPTH ] * p[ P_DEPTH ] * 9.f );
 		sh.Set( "Grid", std::floor( 1.f + p[ P_GRID ] * 23.f + .001f ) );   // 0 = just the room's edges, no cross in the middle
 		sh.Set( "Spacing", .08f + p[ P_SPACING ] * .9f );
-		sh.Set( "Thick", .35f + p[ P_THICK ] * 4.5f );
+		// 0 = no lines at all, up to .2 they fade in, .2 - .8 looks as it always did, the top fifth gets much thicker
+		const float th = p[ P_THICK ], fat = std::max( 0.f, ( th - .8f ) / .2f );
+		sh.Set( "Thick", .35f + th * 4.5f + fat * fat * 9.f );
+		sh.Set( "LineAmt", std::min( 1.f, std::max( 0.f, th / .2f ) ) );
 		sh.Set( "Glow", p[ P_GLOW ] ); sh.Set( "Fog", p[ P_FOG ] ); sh.Set( "Scroll", scroll );
 		sh.Set( "Pulse", p[ P_PULSE ] ); sh.Set( "PMode", p[ P_PMODE ] ); sh.Set( "PDir", p[ P_PDIR ] ); sh.Set( "PWidth", .03f + p[ P_PWIDTH ] * .5f );
 		sh.Set( "Beam", p[ P_BEAM ] ); sh.Set( "BeamPos", p[ P_BEAMPOS ] ); sh.Set( "BeamW", .02f + p[ P_BEAMW ] * .6f );
@@ -146,7 +149,7 @@ const std::string LPWireRoom::FS = std::string( R"(#version 410 core
 uniform sampler2D InputTexture; uniform vec2 MaxUV, Res, Centre;
 uniform float PA[16], PK[16]; uniform int NP;
 uniform vec2 BackLR; uniform float Layout, SideLen, BackOn, Inf, ClipAmt;
-uniform float Depth, Grid, Spacing, Thick, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
+uniform float Depth, Grid, Spacing, Thick, LineAmt, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
 vec3 hue(float h, float s){ vec3 c = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return mix(vec3(1.), c, s); }
@@ -193,6 +196,7 @@ void main(){
   float showBack = BackOn > .5 && Inf < .5 ? 1. : 0.;
   float line = region != 0 ? max(lDepth, lS) : onBack ? lBack * showBack : max(lDepth, wall ? lW : lF);
   float glow = region != 0 ? max(gDepth, gS) : onBack ? gBack * showBack : max(gDepth, wall ? gW : gF);
+  line *= LineAmt; glow *= LineAmt;                                 // thickness 0: lines and their glow are gone
   // checkerboard cells
   float cell = onBack && region == 0 ? showBack * mod(floor((bw.x * .5 + .5) * Grid) + floor((bw.y * .5 + .5) * Grid), 2.) : mod(floor(uDepth) + floor(uAcross), 2.);
   // pulses: bands of light that run through the depth of the room

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.16 – 25. dec. 2026
+- Ny kilde **LP Kick Rider** (Tron-/arcade-look): lysende linjer kører ligeud og knækker 90 grader på hvert slag eller kick. Camera (Arcade = hele væggen er banen, From above, Tilted, Chase), 1-3 linjer, Speed, Trail length, Wall height, Line thickness, Glow, Grid, Zoom, farver, Turn on, Rate, Follow
+- LP Wire Room: **Line thickness** går nu fra helt usynlig (0) til meget tykkere (1). Mellem 0,2 og 0,8 er den som før
+
 ## 1.10.15 – 24. dec. 2026
 - Ny effekt **LP Area Copy** (lille StageFlow): kopierer et område, fx bagvæggen, over i et andet, fx projektoren, skaleret – med fader, to kopier (A og B), Stretch/Fit/Fill og bløde kanter. Også på Prøv plugins
 - Ny kilde **LP Flow Field**: op til 65.000 partikler i et flow-felt med glødende spor (TouchDesigner/Mutek-look). På slaget: burst, gather, swirl eller scatter. Particles, Speed, Field size/change, Curl, Point size, Trails, farve
