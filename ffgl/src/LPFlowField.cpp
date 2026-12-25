@@ -13,7 +13,7 @@ using namespace ffglex;
 
 enum : FFUInt32 {
 	P_AMOUNT, P_SPEED, P_SCALE, P_EVOLVE, P_CURL, P_SIZE, P_TRAILS, P_BRIGHT, P_COLOUR, P_SAT,
-	P_HIT, P_HITAMT, P_DECAY, P_RATE, P_CX, P_CY, P_BG, P_TRIG, P_KSENS, P_COUNT, P_FFT = P_COUNT
+	P_HIT, P_HITAMT, P_DECAY, P_RATE, P_CX, P_CY, P_BG, P_TRIG, P_KSENS, P_MOTION, P_COUNT, P_FFT = P_COUNT
 };
 static const int SIDE = 256;
 
@@ -49,6 +49,8 @@ public:
 		SetOptionParamInfo( P_TRIG, "Follow", 3, p[ P_TRIG ] );
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_MOTION, "Motion", 2, p[ P_MOTION ] );
+		SetParamElementInfo( P_MOTION, 0, "Flowing", 0.f ); SetParamElementInfo( P_MOTION, 1, "Steps on hit", 1.f );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -90,7 +92,8 @@ public:
 			lp::TexUnits tu; tu.Bind( 0, state[ cur ].Tex() );
 			simSh.Set( "State", 0 ); simSh.Set( "Reset", fresh ? 1.f : 0.f );
 			simSh.Set( "Time", (float)std::fmod( t, 1000.0 ) ); simSh.Set( "Dt", dt );
-			simSh.Set( "Speed", .02f + p[ P_SPEED ] * p[ P_SPEED ] * .6f );
+			// flowing, or a jerk on each hit and almost still in between
+			simSh.Set( "Speed", ( .02f + p[ P_SPEED ] * p[ P_SPEED ] * .6f ) * ( p[ P_MOTION ] > .5f ? .03f + 3.f * std::exp( -tr.since / .12f ) : 1.f ) );
 			simSh.Set( "Scale", .6f + p[ P_SCALE ] * p[ P_SCALE ] * 9.f );
 			simSh.Set( "Evolve", p[ P_EVOLVE ] * p[ P_EVOLVE ] * .6f );
 			simSh.Set( "Curl", .5f + p[ P_CURL ] * 3.5f );
@@ -133,7 +136,7 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { .55f, .35f, .35f, .3f, .35f, .1f, .55f, .5f, 0.f, 0.f,  0.f, .5f, .3f, 1.f, .5f, .5f, 0.f, 0.f, .5f };
+	float p[ P_COUNT ] = { .55f, .35f, .35f, .3f, .35f, .1f, .55f, .5f, 0.f, 0.f,  0.f, .5f, .3f, 1.f, .5f, .5f, 0.f, 0.f, .5f, 0.f };
 	lp::Target state[ 2 ], trail[ 2 ]; int cur = 0, tc = 0; bool fresh = true; GLuint vao = 0;
 	double t = 0; long long lastHit = -1, hits = 0;
 	std::vector< float > fft;

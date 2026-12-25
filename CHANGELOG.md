@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.17 – 25. dec. 2026
+- LP Arc Turn: fire nye valg i **Turn by**. *Follow lines (angle)*: buen lægger sig i samme vinkel som linjen under den – lodret på en lodret linje, skråt på en skrå. *Follow movement*: buen peger den vej, billedet bevæger sig. *Spin where picture*: buen drejer kun rundt, hvor der er lys i billedet (Threshold). *Spin on edges*: kun på kanterne (Edge threshold). Hvor der ikke er noget, bliver buen stående
+- LP Arc Turn og LP Flow Field: ny **Motion** – *Flowing* (flydende som før) eller *Steps on hit* (hakker i takt)
+
 ## 1.10.16 – 25. dec. 2026
 - Ny kilde **LP Kick Rider** (Tron-/arcade-look): lysende linjer kører ligeud og knækker 90 grader på hvert slag eller kick. Camera (Arcade = hele væggen er banen, From above, Tilted, Chase), 1-3 linjer, Speed, Trail length, Wall height, Line thickness, Glow, Grid, Zoom, farver, Turn on, Rate, Follow
 - LP Wire Room: **Line thickness** går nu fra helt usynlig (0) til meget tykkere (1). Mellem 0,2 og 0,8 er den som før

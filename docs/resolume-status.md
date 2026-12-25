@@ -13,6 +13,7 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.10.15: ny effekt **LP Area Copy** (LPAC) lavet i chatten – kopierer et område (fx bagvæggen) til et andet (fx projektoren) med fader; to kopier A/B. Testet i testværten på en 1920 × 1296-komposition. Skærmbilleder: `assets/area-copy.png`.
 - 1.10.16 (25. dec., lavet i chatten): ny kilde **LP Kick Rider** (LPKR) – Tron-/arcade-linjer, der knækker 90 grader på slaget eller kicket. Camera "Arcade" bruger hele væggen som bane. Testet i testværten på 1440 × 216, ikke i Resolume endnu. Skærmbilleder: `assets/kick-rider.png`.
 - 1.10.16: LP Wire Room **Line thickness**: 0 = linjer og glød helt væk, 0,2-0,8 som før, 1 = ca. tre gange så tykt. Gamle looks under 0,2 bliver svagere, og over 0,8 tykkere. Testet i testværten, ikke i Resolume endnu.
+- 1.10.17 (25. dec., lavet i chatten): LP Arc Turn har fire nye **Turn by**: Follow lines (angle), Follow movement, Spin where picture, Spin on edges. LP Arc Turn og LP Flow Field har fået **Motion** (Flowing / Steps on hit), tilføjet sidst. Testet i testværten med linjer og en cirkel i bevægelse, ikke i Resolume endnu.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
 **Virker**
@@ -55,7 +56,7 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 | v_3 | 33 nye looks (Wire Room, buer, masker, fyrværkeri, ild), alle tilpasset væggen. Kenneth har selv flyttet og slettet nogle klip, så kolonnenavnene 57–67 passer ikke længere med klippene, og 65–67 er tomme |
 | v_4 | Kolonne 1–67 som i v_3 + 24 nye looks med de nye plugins: 68–76 Kabinet, 77–81 Søjler, 82–89 Flow, 90–91 Spejl |
 | **v_5 (nyeste)** | Som v_4, men navnene på kolonne 57–63 passer nu til klippene. 65–67 er tomme og uden navn |
-| **v_6** | v_5 som gemt 25. dec. kl. 18.43 + 16 nye LP Flow Field-looks i **lag 8**, kolonne 1-9 og 13-19 (10-12 er nedtælling/ur og er ikke rørt). Filen er skrevet direkte af chatten og er ikke åbnet i Resolume endnu. Starter man en hel kolonne, kommer Flow-klippet oven i det gamle look |
+| **v_6** | v_5 som gemt 25. dec. kl. 18.43 + 16 nye LP Flow Field-looks i **lag 8**, kolonne 1-9 og 13-19 (10-12 er nedtælling/ur og er ikke rørt). Filen er skrevet direkte af chatten og åbner fint i Arena, men de nye klip er ikke afspillet endnu. Starter man en hel kolonne, kommer Flow-klippet oven i det gamle look |
 
 ## Faste ønsker
 - LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.
@@ -64,7 +65,7 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 - Ikke flere nytårs- eller nedtællingslooks. Hellere Wire Room, buer, masker, fyrværkeri, ild og blandinger.
 
 ## Mangler
-- Åbn v_6 i Resolume, og tjek at alle 16 klip i lag 8 spiller. Installer DLL'erne fra 1.10.16 (Resolume skal være lukket), og prøv LP Kick Rider og Line thickness.
+- Tjek at alle 16 nye klip i lag 8 i v_6 spiller. Installer DLL'erne fra 1.10.17 (Resolume skal være lukket), og prøv LP Kick Rider, Line thickness, Arc Turns nye Turn by og Motion.
 - v_4: alle 24 nye looks er afspillet i Arena uden fejl, og billederne er set i testværten. De mangler at blive set på LED-væggen og med musik.
 - LP Area Copy: sæt områderne op i kompositionen med projektoren (fx 1920 × 1296 med LED-striben øverst) og gem en preset. Til nytår er Layer Router-klip i en projektor-gruppe den sikre løsning; Area Copy er en bonus.
 - Looks og væg-layout er set på Arenas udgang, men ikke bedømt på selve LED-væggen.
