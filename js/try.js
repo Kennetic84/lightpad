@@ -294,7 +294,7 @@ const PLUGINS = {
       s.scroll = P[7] > .5 ? (t.beats * spd) % 1000 : (s.scroll + dt * spd * 1.5) % 1000;
       const sw = P[21] > .5 && (s.last & 1);
       pass('LPWireRoom_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], PA: A, PK: K, NP: n, Res: [W, H], Depth: .4 + P[0] * P[0] * 9, Grid: Math.floor(1 + P[1] * 23 + .001), Spacing: .08 + P[2] * .9,
-        Thick: .35 + P[3] * 4.5, Glow: P[4], Fog: P[5], Scroll: s.scroll, Pulse: P[8], PMode: P[9], PDir: P[12], PWidth: .03 + P[13] * .5, Beam: P[14], BeamPos: P[15], BeamW: .02 + P[16] * .6,
+        Thick: .35 + P[3] * 4.5 + Math.max(0, (P[3] - .8) / .2) ** 2 * 9, LineAmt: Math.min(1, P[3] / .2), Glow: P[4], Fog: P[5], Scroll: s.scroll, Pulse: P[8], PMode: P[9], PDir: P[12], PWidth: .03 + P[13] * .5, Beam: P[14], BeamPos: P[15], BeamW: .02 + P[16] * .6,
         Check: P[17], HueA: sw ? P[19] : P[18], HueB: sw ? P[18] : P[19], Sat: P[20], Centre: [P[22], P[23]], Blend: P[24],
         Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30], ClipAmt: P[31] }); } },
 
