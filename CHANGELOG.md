@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.20 – 25. dec. 2026
+- LP Mask Shapes, Wall Chase, Flow Field og Kick Rider: **Rate** går nu fra langsom til hurtig, så **2 bars** ligger først. Gemte klip beholder deres hastighed
+
 ## 1.10.19 – 25. dec. 2026
 - LP Flow Field: **Smooth hits** ligger nu lige før **Hit amount**. **Motion** er fjernet, for den kunne kun ses, når slagene var skruet næsten helt ned
 

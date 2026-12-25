@@ -222,7 +222,7 @@ const PLUGINS = {
       pass('LPGlitch_FS', null, [inTex, s.held.t], { InputTexture: 0, Held: 1, MaxUV: [1, 1], Hit: t.hit % 100000, Sec: t.since, N: P[9] ? 13 : columns(P[1]), Wall: P[9], Amount: P[2], Decay: P[3], Slip: P[4], Split: P[5], Freeze: P[6], Smear: P[7], Drop: P[8], Edge: P[10] }); } },
 
   LPMaskShapes: { title: 'LP Mask Shapes', source: true, params: [f('Shape', .5), o('Auto shape', 0, [['Off', 0], ['Next every hit', 1], ['Random every hit', 2], ['Next every bar', 3]]),
-      o('Rate', 1, [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['2 bars', .125]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
+      o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
       o('Direction', 0, [['Out', 0], ['In', 1], ['Out & back', 2], ['Alternate', 3]]), o('Style', 0, [['Line', 0], ['Fill (wipe)', 1], ['Bands', 2]]), f('Ease (even - punchy)', .5), f('Fade out', .3),
       f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL)],
     init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; },
@@ -238,7 +238,7 @@ const PLUGINS = {
 
   LPWallChase: { title: 'LP Wall Chase', source: true, params: [f('How many on', .3),
       o('Chase pattern', 0, [['Random', 0], ['Chase left to right', 1], ['Mirror (outside in)', 2], ['Ping-pong', 3], ['All together', 4]]),
-      o('Rate', 1, [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['2 bars', .125]]), f('Fade (hard - soft)', .4), f('Edge feather', .15),
+      o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Fade (hard - soft)', .4), f('Edge feather', .15),
       o('Back wall', 2, [['Off', 0], ['One slice', 1], ['Five slices', 2]]), o('Cells', 0, [['Columns', 0], ['Squares (3 per column)', 1]]),
       o('Shape', 0, [['Full', 0], ['Circle', 1], ['Diamond', 2], ['Frame', 3], ['Cross', 4], ['Mix (changes every hit)', 5]]), o('Background', 0, [['Black', 0], ['Transparent', 1]])],
     init(s){ s.key = -1; s.segs = []; s.lvl = []; s.tgt = []; s.shp = []; s.last = -1; s.step = 0; },

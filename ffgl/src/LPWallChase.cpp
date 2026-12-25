@@ -30,8 +30,8 @@ public:
 		const char* ch[] = { "Random", "Chase left to right", "Mirror (outside in)", "Ping-pong", "All together" };
 		for( int i = 0; i < 5; ++i ) SetParamElementInfo( P_CHASE, i, ch[ i ], (float)i );
 		SetOptionParamInfo( P_RATE, "Rate", 6, p[ P_RATE ] );
-		const char* rates[] = { "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat", "2 bars" };
-		const float rv[] = { .25f, .5f, 1.f, 2.f, 4.f, .125f };
+		const char* rates[] = { "2 bars", "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat" };
+		const float rv[] = { .125f, .25f, .5f, 1.f, 2.f, 4.f };
 		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_RATE, i, rates[ i ], rv[ i ] );
 		SetParamInfof( P_FADE, "Fade (hard - soft)", FF_TYPE_STANDARD );
 		SetParamInfof( P_FEATHER, "Edge feather", FF_TYPE_STANDARD );

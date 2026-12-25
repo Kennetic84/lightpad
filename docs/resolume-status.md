@@ -17,6 +17,8 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.10.18 (25. dec., lavet på PC'en): LP Column Glitch **Edge line** (den lyse stribe, 0 = væk, 0,5 = som før), LP Strobe **Frequency (Hz)** (0-20, 0 = følger beatet), LP Flow Field **Smooth hits** (0 = ryk på slaget som før, 1 = jævn strøm; Motion skal stå på Flowing). Testet i testværten og i Resolume med v_8: faderne virker, og alle gemte værdier er uændrede.
 - LP Strobe har fået skærmnavne (SetParamDisplayName): Column count, Strength og Flash length for Columns, Flash og Decay. De rigtige navne er uændrede. Det er ikke bekræftet, at Resolume viser skærmnavnene.
 - 1.10.19 (25. dec., lavet på PC'en): LP Flow Field: **Smooth hits** ligger nu lige før Hit amount, og **Motion** er fjernet efter Kenneths ønske (ingen klip brugte Steps on hit). Installeret kl. 20.32 og tjekket i Resolume med v_8: alle 34 Flow-klip har de gemte værdier. LP Arc Turn beholder Motion, for den virker ved Turn by Spin, Ripple, Spin where picture og Spin on edges, og looket "Buer: Hakker på kanterne" bruger den.
+- 1.10.20 (25. dec., lavet på PC'en): **Rate** går fra langsom til hurtig (2 bars først) i LP Mask Shapes, Wall Chase, Flow Field og Kick Rider. Resolume gemmer selve hastigheden, ikke pladsen, så rækkefølgen kan ændres uden at røre gemte klip. Installeret kl. 21.20 og tjekket i Resolume med v_8: alle klip har den gemte hastighed.
+- Mac-zippen er stadig 1.10.17: GitHub havde ingen ledig Mac-maskine til 1.10.18 og 1.10.19.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)

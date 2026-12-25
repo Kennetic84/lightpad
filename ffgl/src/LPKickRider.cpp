@@ -42,8 +42,8 @@ public:
 		const char* ev[] = { "Every hit", "Every 2nd hit", "Every 4th hit", "Every 8th hit" }; const float evv[] = { 1.f, 2.f, 4.f, 8.f };
 		for( int i = 0; i < 4; ++i ) SetParamElementInfo( P_EVERY, i, ev[ i ], evv[ i ] );
 		SetOptionParamInfo( P_RATE, "Rate", 6, p[ P_RATE ] );
-		const char* rates[] = { "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat", "2 bars" };
-		const float rv[] = { .25f, .5f, 1.f, 2.f, 4.f, .125f };
+		const char* rates[] = { "2 bars", "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat" };
+		const float rv[] = { .125f, .25f, .5f, 1.f, 2.f, 4.f };
 		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_RATE, i, rates[ i ], rv[ i ] );
 		SetParamInfof( P_FLASH, "Flash on hit", FF_TYPE_STANDARD );
 		SetOptionParamInfo( P_BG, "Background", 2, p[ P_BG ] );
