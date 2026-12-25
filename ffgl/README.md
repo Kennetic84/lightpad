@@ -17,7 +17,7 @@ The composition is 1440 x 216. The wall has 13 module columns, each 72 px wide, 
 756, 828 | 936, 1080, 1224, 1368: four a side with one module's gap between them, half a module's gap, and five close
 together in the middle. 20 even columns fit the sides but land half a module off in the middle.
 
-- **Wall layout** (Strobe, Column Glitch, Beams, Mask Shapes; always the last parameter, default *Even columns*): *4 + 5 + 4
+- **Wall layout** (Strobe, Column Glitch, Beams, Mask Shapes; default *Even columns*): *4 + 5 + 4
   modules* uses the real positions. The GLSL is `lp::GLSL_WALL` in LPCommon.h (`wallX`, `wallAt`, `wallNear`). In a gap
   Strobe stays dark (except in mode All) and Glitch leaves the clip alone. Mask Shapes uses it only when Columns is on.
 - **LP Wall Chase** (source, LPWC) is made for this wall only: its pieces are the 4 + 4 side columns and the back wall
@@ -27,6 +27,7 @@ together in the middle. 20 even columns fit the sides but land half a module off
 - **LP Flow Field** (source, LPFF): 256 x 256 particles in an RGBA32F state texture, moved by the curl of 3D value noise,
   drawn as GL_POINTS (gl_VertexID + texelFetch, an empty VAO) into an RGBA16F trail buffer that fades each frame.
 - **LP Wire Room** on this wall: Layout *Back wall + side columns*, back wall edges .375 and .625.
+- Parameter names: at most 16 characters, Resolume cuts off the rest.
 - Add new parameters last, right before `P_COUNT`, and keep the old look as the default: saved compositions depend on it.
 
 ## Kick detection (Strobe, Beams, Column Glitch)

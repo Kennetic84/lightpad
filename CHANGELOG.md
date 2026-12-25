@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.18 – 25. dec. 2026
+- LP Flow Field: ny **Smooth hits** – fader fra ryk på hvert slag (0, som før) til en jævn strøm
+- LP Column Glitch: ny **Edge line** – skru den lyse stribe langs søjlernes kanter ned eller op (0 = væk, midten = som før)
+- LP Strobe: ny **Frequency** – 0,1–20 blink pr. sekund uafhængigt af beatet (0 = følger beatet som før). Tydeligere navne på skærmen: **Column count**, **Strength** (før Flash) og **Flash length** (før Decay); gemte opsætninger er uændrede
+
 ## 1.10.17 – 25. dec. 2026
 - LP Arc Turn: fire nye valg i **Turn by**. *Follow lines (angle)*: buen lægger sig i samme vinkel som linjen under den – lodret på en lodret linje, skråt på en skrå. *Follow movement*: buen peger den vej, billedet bevæger sig. *Spin where picture*: buen drejer kun rundt, hvor der er lys i billedet (Threshold). *Spin on edges*: kun på kanterne (Edge threshold). Hvor der ikke er noget, bliver buen stående
 - LP Arc Turn og LP Flow Field: ny **Motion** – *Flowing* (flydende som før) eller *Steps on hit* (hakker i takt)

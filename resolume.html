@@ -135,10 +135,11 @@
   <div class="card"><table>
     <tr><td>Mode</td><td><b>All</b> hele billedet · <b>Chase</b> én søjle ad gangen med hale · <b>Bounce</b> frem og tilbage · <b>Random</b> tilfældige søjler · <b>Centre out</b> fra midten og ud · <b>Fill up</b> fylder fra venstre.</td></tr>
     <tr><td>Rate</td><td>Hvor tit: 1 takt, ½ takt, 1 slag, ½, ¼, ⅛ slag.</td></tr>
-    <tr><td>Columns</td><td>1–20 lige brede søjler.</td></tr>
+    <tr><td>Frequency</td><td>Blink pr. sekund, op til 20 Hz. Helt nede (0): stroben følger beatet via Rate, Follow og Beat pattern.</td></tr>
+    <tr><td>Column count</td><td>Hvor mange lige brede søjler billedet deles i (1–20). Mærkes kun, når Mode ikke er All.</td></tr>
     <tr><td>Wall layout</td><td><b>Even columns</b> = lige brede søjler. <b>4 + 5 + 4 modules</b> = væggen med 13 modulsøjler: 4 i hver side med et moduls mellemrum, et halvt moduls mellemrum, og 5 tæt sammen i midten (mellemrummene forbliver slukkede; Columns bruges ikke).</td></tr>
-    <tr><td>Flash</td><td>Hvor hårdt der slås.</td></tr>
-    <tr><td>Decay</td><td>Kort skarpt blitz … langt fald.</td></tr>
+    <tr><td>Strength</td><td>Hvor kraftigt der blitzes.</td></tr>
+    <tr><td>Flash length</td><td>Hvor længe hvert blink hænger: kort skarpt blitz … langt fald.</td></tr>
     <tr><td>Dark between</td><td>Hvor mørkt klippet er mellem slagene (0 = klippet som det er).</td></tr>
     <tr><td>Colour</td><td>White, Clip (klippet selv lyser op), Gold, Red, Blue.</td></tr>
   </table></div>
@@ -173,6 +174,7 @@
     <tr><td>Freeze</td><td>Søjlen fryser på billedet fra sidste slag.</td></tr>
     <tr><td>Smear</td><td>Én linje trækkes ned gennem hele søjlen.</td></tr>
     <tr><td>Invert / drop out</td><td>Søjler bliver negative eller sorte.</td></tr>
+    <tr><td>Edge line</td><td>Den lyse stribe langs søjlernes kanter. 0 = ingen, midten = som før, helt oppe = dobbelt.</td></tr>
   </table></div>
 
   <h2 id="mask">LP Mask Shapes <small style="color:var(--dim);font-weight:500">(kilde)</small></h2>
@@ -236,6 +238,7 @@
     <tr><td>On hit</td><td>Burst out, Gather in, Swirl, Scatter eller Nothing – sker på slaget eller kicket.</td></tr>
     <tr><td>Hit amount / Hit decay / Rate</td><td>Hvor kraftigt, hvor længe, og hvor tit.</td></tr>
     <tr><td>Motion</td><td>Flowing er flydende, Steps on hit rykker partiklerne på slaget og holder dem næsten stille imellem.</td></tr>
+    <tr><td>Smooth hits</td><td>Helt nede: et ryk på hvert slag. Helt oppe: samme bevægelse som en jævn strøm uden ryk.</td></tr>
     <tr><td>Centre X / Y</td><td>Hvor de springer ud fra, samler sig eller hvirvler om.</td></tr>
     <tr><td>Background / Follow / Kick sensitivity</td><td>Sort eller gennemsigtig; BPM eller kick – som på Strobe.</td></tr>
   </table></div>

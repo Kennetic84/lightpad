@@ -13,7 +13,7 @@ using namespace ffglex;
 
 enum : FFUInt32 {
 	P_AMOUNT, P_SPEED, P_SCALE, P_EVOLVE, P_CURL, P_SIZE, P_TRAILS, P_BRIGHT, P_COLOUR, P_SAT,
-	P_HIT, P_HITAMT, P_DECAY, P_RATE, P_CX, P_CY, P_BG, P_TRIG, P_KSENS, P_MOTION, P_COUNT, P_FFT = P_COUNT
+	P_HIT, P_HITAMT, P_DECAY, P_RATE, P_CX, P_CY, P_BG, P_TRIG, P_KSENS, P_MOTION, P_FLOW, P_COUNT, P_FFT = P_COUNT
 };
 static const int SIDE = 256;
 
@@ -51,6 +51,7 @@ public:
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		SetOptionParamInfo( P_MOTION, "Motion", 2, p[ P_MOTION ] );
 		SetParamElementInfo( P_MOTION, 0, "Flowing", 0.f ); SetParamElementInfo( P_MOTION, 1, "Steps on hit", 1.f );
+		SetParamInfof( P_FLOW, "Smooth hits", FF_TYPE_STANDARD );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -78,7 +79,11 @@ public:
 		const float rate = p[ P_RATE ] > 0.f ? p[ P_RATE ] : 1.f;
 		ReadFFT(); const lp::Trigger::Out tr = trig.Update( (int)( p[ P_TRIG ] + .5f ), rate, beats, b, fft, dt, p[ P_KSENS ] );
 		const float decay = .05f + p[ P_DECAY ] * p[ P_DECAY ] * 1.5f;
-		const float hit = std::exp( -tr.since / decay );
+		// Smooth hits: from a jolt on every hit (0) to the same push spread evenly over the time between hits (1)
+		const float flow = p[ P_FLOW ], per = std::max( tr.per, .02f ), late = std::max( 0.f, tr.since - per * 2.f );
+		const float even = decay / per * ( 1.f - std::exp( -per / decay ) ) * std::exp( -late );   // dies away when the kicks stop
+		const float jolt = std::exp( -tr.since / decay );
+		const float hit = p[ P_HIT ] > 2.5f ? jolt * ( 1.f - flow ) : jolt + ( even - jolt ) * flow;   // scatter has no push to spread: it just calms down
 		if( (long long)tr.hit != lastHit ){ lastHit = (long long)tr.hit; ++hits; }
 		const GLsizei W = currentViewport.width, H = currentViewport.height;
 		if( state[ 0 ].Ensure( SIDE, SIDE, GL_RGBA32F ) | state[ 1 ].Ensure( SIDE, SIDE, GL_RGBA32F ) ) fresh = true;

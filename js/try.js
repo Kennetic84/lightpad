@@ -203,9 +203,10 @@ const PLUGINS = {
       pass('LPFireworks_OUT_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Aspect: W / H, Time: s.t % 1000, Trails: P[4], Gravity: P[5], Image: P[8], N: s.shells.length, B: bv, C: cvv, Lx: lv }); } },
 
   LPStrobe: { title: 'LP Strobe', clip: 'text', params: [o('Mode', 0, [['All', 0], ['Chase', 1], ['Bounce', 2], ['Random', 3], ['Centre out', 4], ['Fill up', 5]]), o('Rate', 1, RATE6),
-      f('Columns (1-20)', 1), f('Flash', .9), f('Decay (short - long)', .35), f('Dark between', .7), o('Colour', 0, [['White', 0], ['Clip', 1], ['Gold', 2], ['Red', 3], ['Blue', 4]]), o('Wall layout', 0, WALL)],
-    frame(s, P){ const t = trig(P[1]);
-      pass('LPStrobe_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Hit: t.hit % 100000, HitFrac: t.since / t.per, SecPerHit: t.per, Mode: P[0], N: P[7] ? 13 : columns(P[2]), Wall: P[7], Flash: P[3], Decay: P[4], Dark: P[5], Colour: P[6] }); } },
+      f('Columns (1-20)', 1), f('Flash', .9), f('Decay (short - long)', .35), f('Dark between', .7), o('Colour', 0, [['White', 0], ['Clip', 1], ['Gold', 2], ['Red', 3], ['Blue', 4]]), o('Wall layout', 0, WALL), f('Frequency (0 = beat, 1 = 20 Hz)', 0)],
+    frame(s, P, dt){ let t = trig(P[1]); const hz = P[8] * 20, free = hz >= .1;
+      if(free){ s.ph = (s.ph || 0) + dt * hz; s.since = (s.since || 0) + dt; if(s.ph >= 1){ const n = Math.floor(s.ph); s.ph -= n; s.hits = (s.hits || 0) + n; s.since = 0; } t = { hit: s.hits || 0, since: s.since, per: 1 / hz }; }
+      pass('LPStrobe_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Hit: t.hit % 100000, HitFrac: t.since / t.per, SecPerHit: t.per, Mode: P[0], N: P[7] ? 13 : columns(P[2]), Wall: P[7], Flash: P[3], Decay: P[4], Dark: P[5], Colour: P[6], Free: free ? 1 : 0 }); } },
 
   LPBeams: { title: 'LP Beams', clip: 'text', params: [o('Pattern', 1, [['Parallel', 0], ['Fan', 1], ['Wave', 2], ['Cross', 3], ['Scatter', 4], ['Still', 5]]), f('Lamps (1-20)', 1), f('Swing', .5),
       o('Speed', 4, [['4 bars', 16], ['2 bars', 8], ['1 bar', 4], ['1/2 bar', 2], ['1 beat', 1]]), f('Beam width', .35), f('Haze', .6), f('Pulse on beat', .3), f('Follow clip brightness', .5),
@@ -214,11 +215,11 @@ const PLUGINS = {
       pass('LPBeams_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Aspect: W / H, Cycle: (t.beats / per) % 1000, BeatFrac: Math.min(1, t.since / t.per), Time: (performance.now() / 1000) % 1000,
         Pattern: P[0], N: P[11] ? 13 : columns(P[1]), Wall: P[11], Swing: P[2], Width: P[4], Haze: P[5], Pulse: P[6], Follow: P[7], Colour: P[8], FromBottom: P[9], Image: P[10] }); } },
 
-  LPGlitch: { title: 'LP Column Glitch', clip: 'text', params: [o('Rate', 1, RATE6), f('Columns (1-20)', 1), f('Amount', .5), f('Decay (snap back - hold)', .3), f('Slip', .6), f('RGB split', .4), f('Freeze', .3), f('Smear', .3), f('Invert / drop out', .2), o('Wall layout', 0, WALL)],
+  LPGlitch: { title: 'LP Column Glitch', clip: 'text', params: [o('Rate', 1, RATE6), f('Columns (1-20)', 1), f('Amount', .5), f('Decay (snap back - hold)', .3), f('Slip', .6), f('RGB split', .4), f('Freeze', .3), f('Smear', .3), f('Invert / drop out', .2), o('Wall layout', 0, WALL), f('Edge line', .5)],
     init(s){ s.held = target(W, H, 0); s.last = -1; }, free(s){ s.held.free(); },
     frame(s, P){ const t = trig(P[0]);
       if(t.hit !== s.last){ s.last = t.hit; pass('LPGlitch_COPY_FS', s.held, [inTex], { InputTexture: 0, MaxUV: [1, 1] }); }
-      pass('LPGlitch_FS', null, [inTex, s.held.t], { InputTexture: 0, Held: 1, MaxUV: [1, 1], Hit: t.hit % 100000, Sec: t.since, N: P[9] ? 13 : columns(P[1]), Wall: P[9], Amount: P[2], Decay: P[3], Slip: P[4], Split: P[5], Freeze: P[6], Smear: P[7], Drop: P[8] }); } },
+      pass('LPGlitch_FS', null, [inTex, s.held.t], { InputTexture: 0, Held: 1, MaxUV: [1, 1], Hit: t.hit % 100000, Sec: t.since, N: P[9] ? 13 : columns(P[1]), Wall: P[9], Amount: P[2], Decay: P[3], Slip: P[4], Split: P[5], Freeze: P[6], Smear: P[7], Drop: P[8], Edge: P[10] }); } },
 
   LPMaskShapes: { title: 'LP Mask Shapes', source: true, params: [f('Shape', .5), o('Auto shape', 0, [['Off', 0], ['Next every hit', 1], ['Random every hit', 2], ['Next every bar', 3]]),
       o('Rate', 1, [['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4], ['2 bars', .125]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),

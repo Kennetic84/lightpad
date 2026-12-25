@@ -5,7 +5,7 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 ## Plugins
 - 15 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
-- Computeren på stedet har nu alle 15 plugins fra 1.10.17 (main 130ecfb, installeret 25. dec. kl. 19.33 med Resolume lukket). De gamle ligger i `Resolume Arena/Backup LP-plugins 24-12`.
+- Computeren på stedet har nu alle 15 plugins fra 1.10.17 (main 130ecfb, installeret 25. dec. kl. 19.33 med Resolume lukket). De gamle ligger i `Resolume Arena/Backup LP-plugins 24-12`. Kl. 20.02 blev LP Strobe, LP Column Glitch og LP Flow Field skiftet til 1.10.18 (bygget på PC'en af samme kilde).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
 
 - 1.10.15: ny kilde **LP Wall Chase** (LPWC) lavet i chatten – chaser til væggen: Columns/Squares (ét kabinet), Back wall Off/One/Five slices, Shape inkl. Mix. Testet i testværten på 1440 × 216 og i Resolume. Skærmbilleder: `assets/wall-chase.png`.
@@ -14,6 +14,9 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.10.16 (25. dec., lavet i chatten): ny kilde **LP Kick Rider** (LPKR) – Tron-/arcade-linjer, der knækker 90 grader på slaget eller kicket. Camera "Arcade" bruger hele væggen som bane. Testet i testværten på 1440 × 216, ikke i Resolume endnu. Skærmbilleder: `assets/kick-rider.png`.
 - 1.10.16: LP Wire Room **Line thickness**: 0 = linjer og glød helt væk, 0,2-0,8 som før, 1 = ca. tre gange så tykt. Gamle looks under 0,2 bliver svagere, og over 0,8 tykkere. Testet i testværten, ikke i Resolume endnu.
 - 1.10.17 (25. dec., lavet i chatten): LP Arc Turn har fire nye **Turn by**: Follow lines (angle), Follow movement, Spin where picture, Spin on edges. LP Arc Turn og LP Flow Field har fået **Motion** (Flowing / Steps on hit), tilføjet sidst. Testet i testværten med linjer og en cirkel i bevægelse, ikke i Resolume endnu.
+- 1.10.18 (25. dec., lavet på PC'en): LP Column Glitch **Edge line** (den lyse stribe, 0 = væk, 0,5 = som før), LP Strobe **Frequency (Hz)** (0-20, 0 = følger beatet), LP Flow Field **Smooth hits** (0 = ryk på slaget som før, 1 = jævn strøm; Motion skal stå på Flowing). Testet i testværten og i Resolume med v_8: faderne virker, og alle gemte værdier er uændrede.
+- LP Strobe har fået skærmnavne (SetParamDisplayName): Column count, Strength og Flash length for Columns, Flash og Decay. De rigtige navne er uændrede. Det er ikke bekræftet, at Resolume viser skærmnavnene.
+- Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
 **Virker**
@@ -58,7 +61,7 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 | **v_5** | Som v_4, men navnene på kolonne 57–63 passer nu til klippene. 65–67 er tomme og uden navn |
 | **v_6** | v_5 som gemt 25. dec. kl. 18.43 + 16 nye LP Flow Field-looks i **lag 8**, kolonne 1-9 og 13-19 (10-12 er nedtælling/ur og er ikke rørt). Filen er skrevet direkte af chatten og åbner fint i Arena, og Kenneth har spillet alle 16 klip. Starter man en hel kolonne, kommer Flow-klippet oven i det gamle look |
 | **v_7** | Kenneths v_6 som gemt 25. dec. kl. 19.26 + 10 nye looks i **lag 8**, kolonne 20-23 og 25-30: seks LP Kick Rider og fire med LP Arc Turns nye Turn by. Skrevet direkte af chatten, ikke åbnet i Resolume endnu |
-| **v_8 (nyeste)** | v_7 + Kenneths ændringer i v_5 fra 25. dec. kl. 19.13: looksene i kolonne 1-4 ligger i lag 1, Wire Room i lag 2 og Hvid storm som maske i lag 4. Lag 1-3 står på Add og lag 4 på Mask (før Difference og Darken). Det gælder alle decks, så "Odeology 19/04" og "Patterns" ser også anderledes ud. Skrevet af chatten, ikke åbnet i Resolume endnu |
+| **v_8 (nyeste)** | v_7 + Kenneths ændringer i v_5 fra 25. dec. kl. 19.13: looksene i kolonne 1-4 ligger i lag 1, Wire Room i lag 2 og Hvid storm som maske i lag 4. Lag 1-3 står på Add og lag 4 på Mask (før Difference og Darken). Det gælder alle decks, så "Odeology 19/04" og "Patterns" ser også anderledes ud. Skrevet af chatten. Åbnet i Resolume og gemt igen af Kenneth 25. dec. kl. 20.00 |
 
 ## Faste ønsker
 - LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.
