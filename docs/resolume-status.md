@@ -16,6 +16,7 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.10.17 (25. dec., lavet i chatten): LP Arc Turn har fire nye **Turn by**: Follow lines (angle), Follow movement, Spin where picture, Spin on edges. LP Arc Turn og LP Flow Field har fået **Motion** (Flowing / Steps on hit), tilføjet sidst. Testet i testværten med linjer og en cirkel i bevægelse, ikke i Resolume endnu.
 - 1.10.18 (25. dec., lavet på PC'en): LP Column Glitch **Edge line** (den lyse stribe, 0 = væk, 0,5 = som før), LP Strobe **Frequency (Hz)** (0-20, 0 = følger beatet), LP Flow Field **Smooth hits** (0 = ryk på slaget som før, 1 = jævn strøm; Motion skal stå på Flowing). Testet i testværten og i Resolume med v_8: faderne virker, og alle gemte værdier er uændrede.
 - LP Strobe har fået skærmnavne (SetParamDisplayName): Column count, Strength og Flash length for Columns, Flash og Decay. De rigtige navne er uændrede. Det er ikke bekræftet, at Resolume viser skærmnavnene.
+- 1.10.19 (25. dec., lavet på PC'en): LP Flow Field: **Smooth hits** ligger nu lige før Hit amount, og **Motion** er fjernet efter Kenneths ønske (ingen klip brugte Steps on hit). Installeret kl. 20.32 og tjekket i Resolume med v_8: alle 34 Flow-klip har de gemte værdier. LP Arc Turn beholder Motion, for den virker ved Turn by Spin, Ripple, Spin where picture og Spin on edges, og looket "Buer: Hakker på kanterne" bruger den.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
@@ -60,7 +61,7 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 | **v_5** | Som v_4, men navnene på kolonne 57–63 passer nu til klippene. 65–67 er tomme og uden navn |
 | **v_6** | v_5 som gemt 25. dec. kl. 18.43 + 16 nye LP Flow Field-looks i **lag 8**, kolonne 1-9 og 13-19 (10-12 er nedtælling/ur og er ikke rørt). Filen er skrevet direkte af chatten og åbner fint i Arena, og Kenneth har spillet alle 16 klip. Starter man en hel kolonne, kommer Flow-klippet oven i det gamle look |
 | **v_7** | Kenneths v_6 som gemt 25. dec. kl. 19.26 + 10 nye looks i **lag 8**, kolonne 20-23 og 25-30: seks LP Kick Rider og fire med LP Arc Turns nye Turn by. Skrevet direkte af chatten, ikke åbnet i Resolume endnu |
-| **v_8 (nyeste)** | v_7 + Kenneths ændringer i v_5 fra 25. dec. kl. 19.13: looksene i kolonne 1-4 ligger i lag 1, Wire Room i lag 2 og Hvid storm som maske i lag 4. Lag 1-3 står på Add og lag 4 på Mask (før Difference og Darken). Det gælder alle decks, så "Odeology 19/04" og "Patterns" ser også anderledes ud. Skrevet af chatten. Åbnet i Resolume og gemt igen af Kenneth 25. dec. kl. 20.00 |
+| **v_8 (nyeste)** | v_7 + Kenneths ændringer i v_5 fra 25. dec. kl. 19.13: looksene i kolonne 1-4 ligger i lag 1, Wire Room i lag 2 og Hvid storm som maske i lag 4. Lag 1-3 står på Add og lag 4 på Mask (før Difference og Darken). Det gælder alle decks, så "Odeology 19/04" og "Patterns" ser også anderledes ud. Skrevet af chatten. Åbnet i Resolume og gemt igen af Kenneth 25. dec. kl. 20.00 og 20.31 (nogle Flow-klip er flyttet til lag 3) |
 
 ## Faste ønsker
 - LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.

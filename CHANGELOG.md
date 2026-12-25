@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.19 – 25. dec. 2026
+- LP Flow Field: **Smooth hits** ligger nu lige før **Hit amount**. **Motion** er fjernet, for den kunne kun ses, når slagene var skruet næsten helt ned
+
 ## 1.10.18 – 25. dec. 2026
 - LP Flow Field: ny **Smooth hits** – fader fra ryk på hvert slag (0, som før) til en jævn strøm
 - LP Column Glitch: ny **Edge line** – skru den lyse stribe langs søjlernes kanter ned eller op (0 = væk, midten = som før)
