@@ -57,9 +57,8 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 | v_4 | Kolonne 1–67 som i v_3 + 24 nye looks med de nye plugins: 68–76 Kabinet, 77–81 Søjler, 82–89 Flow, 90–91 Spejl |
 | **v_5** | Som v_4, men navnene på kolonne 57–63 passer nu til klippene. 65–67 er tomme og uden navn |
 | **v_6** | v_5 som gemt 25. dec. kl. 18.43 + 16 nye LP Flow Field-looks i **lag 8**, kolonne 1-9 og 13-19 (10-12 er nedtælling/ur og er ikke rørt). Filen er skrevet direkte af chatten og åbner fint i Arena, og Kenneth har spillet alle 16 klip. Starter man en hel kolonne, kommer Flow-klippet oven i det gamle look |
-| **v_7 (nyeste)** | Kenneths v_6 som gemt 25. dec. kl. 19.26 + 10 nye looks i **lag 8**, kolonne 20-23 og 25-30: seks LP Kick Rider og fire med LP Arc Turns nye Turn by. Skrevet direkte af chatten, ikke åbnet i Resolume endnu |
-
-**Bemærk om v_5:** Kenneth gemte den igen 25. dec. kl. 19.13. Der er looksene i kolonne 1-5 flyttet fra laget "Nytår" ned i lag 1, 2 og 4, og lagenes blend modes er ændret. Det er ikke med i v_6 og v_7.
+| **v_7** | Kenneths v_6 som gemt 25. dec. kl. 19.26 + 10 nye looks i **lag 8**, kolonne 20-23 og 25-30: seks LP Kick Rider og fire med LP Arc Turns nye Turn by. Skrevet direkte af chatten, ikke åbnet i Resolume endnu |
+| **v_8 (nyeste)** | v_7 + Kenneths ændringer i v_5 fra 25. dec. kl. 19.13: looksene i kolonne 1-4 ligger i lag 1, Wire Room i lag 2 og Hvid storm som maske i lag 4. Lag 1-3 står på Add og lag 4 på Mask (før Difference og Darken). Det gælder alle decks, så "Odeology 19/04" og "Patterns" ser også anderledes ud. Skrevet af chatten, ikke åbnet i Resolume endnu |
 
 ## Faste ønsker
 - LP Wire Room står altid på **Back wall + side columns**, bagvæggens kanter 0,375 og 0,625.
@@ -68,7 +67,7 @@ Ligger kun på computeren på stedet, ikke på GitHub. Originalen "Odeology 12_1
 - Ikke flere nytårs- eller nedtællingslooks. Hellere Wire Room, buer, masker, fyrværkeri, ild og blandinger.
 
 ## Mangler
-- Åbn v_7, og tjek de 10 nye klip i lag 8. Prøv LP Kick Rider, Line thickness, Arc Turns nye Turn by og Motion.
+- Åbn v_8, og tjek de 10 nye klip i lag 8. Prøv LP Kick Rider, Line thickness, Arc Turns nye Turn by og Motion.
 - v_4: alle 24 nye looks er afspillet i Arena uden fejl, og billederne er set i testværten. De mangler at blive set på LED-væggen og med musik.
 - LP Area Copy: sæt områderne op i kompositionen med projektoren (fx 1920 × 1296 med LED-striben øverst) og gem en preset. Til nytår er Layer Router-klip i en projektor-gruppe den sikre løsning; Area Copy er en bonus.
 - Looks og væg-layout er set på Arenas udgang, men ikke bedømt på selve LED-væggen.
