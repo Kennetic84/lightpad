@@ -3,7 +3,7 @@
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **25. dec. 2026:** PC'en er logget ind på GitHub og pusher nu selv til main. Alt arbejde foregår i tråden på PC'en. **Fast regel:** læs denne fil først, og opdater den + push til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
 ## Plugins
-- 19 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
+- 20 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
 - Computeren på stedet har nu alle 15 plugins fra 1.10.17 (main 130ecfb, installeret 25. dec. kl. 19.33 med Resolume lukket). De gamle ligger i `Resolume Arena/Backup LP-plugins 24-12`. Kl. 20.02 blev LP Strobe, LP Column Glitch og LP Flow Field skiftet til 1.10.18 (bygget på PC'en af samme kilde).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
@@ -29,6 +29,8 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - Mangler: rigtig musik gennem de nye bjerge og ilden, og en prøve på den rigtige væg.
 - Aftenfilen **aften v_4** (90 kolonner) = v_3 plus 10 ild-kombinationer i kolonne 81-90. Tjekket i Resolume: værdier, kolonner og knapper.
 - 1.13.0 (26. dec., lavet på PC'en): **Line glide** i LP Wire Room (fem nye parametre sidst i listen). Testet i testværten (0 fejl, 0,23 ms ved 1080p; slukket = samme billede som før) og på "Prøv plugins". Installeret i Resolume på PC'en 26. dec. sammen med **aften v_5** (96 kolonner, glid i 91-96): alle værdier, alle looks med Wire Room og knapperne i 91-96 er tjekket uden fejl.
+- 1.13.1 (26. dec., lavet på PC'en): **LP Fireworks** og **LP Countdown** rettet: ingen sorte huller i skuddene, bløde haler, fine gnister i alle størrelser. Ingen nye parametre. Tungeste indstilling koster det samme som før. Installeret 26. dec. kl. 3.55; de gamle ligger på PC'en i `win-build/backup-1.13.0`.
+- Aftenfilen **aften v_6** (99 kolonner) = v_5 plus midnat: 97 nedtælling efter PC'ens ur (skifter selv til HAPPY NEW YEAR), 98 det samme øjeblik med det samme (reserve), 99 guldfyrværkeri. Alle 1367 værdier og kolonne 95-99 er tjekket uden fejl. v_5 er urørt. Prøven af v_5 kørte 50 minutter (147 skift, 0 fejl, 3011 -> 3124 MB) og blev stoppet for at prøve v_6 i stedet.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
