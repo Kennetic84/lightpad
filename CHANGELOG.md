@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0 – 26. dec. 2026
+- Ny kilde **LP Strings**: tynde lysende strenge gennem hele rummet. Form: Silk, Mountains, Waves, Bundle, Diamonds, Rings. Hopper til musikken på fjedre, med **Echo** bagud gennem strengene og **Beat wave** fra bagvæggen og ud
+- Ny kilde **LP Room EQ**: equalizer til væggens 4 + 5 + 4 moduler med 1, 2, 3, 4, 6 eller 8 frekvenser pr. søjle og syv udseender
+- Ny effekt **LP Line Draw**: tegner klippet med linjer, der løfter sig, hvor det er lyst
+- Ny effekt **LP Grunge**: korn, ridser, slidte pletter og flossede kanter, så billedet ikke er for pænt
+- Prøv plugins: alle fire er med. Siden har ingen lyd, så musikken er efterlignet på tempoet
+
 ## 1.10.22 – 25. dec. 2026
 - LP Wire Room: linjerne ind i rummet bliver tyndere og mørkere med dybden og forsvinder samme sted som dybdelinjerne (**Depth fade** styrer det). Ny **Beam count**: One eller Two
 - LP Mask Shapes: **Bands** hopper ikke længere mellem lys og mørk, når en form kommer eller går

@@ -225,6 +225,44 @@ float wallAt(float x){ float c = wallNear(x); return abs(x - wallX(c)) <= .025 ?
 )";
 inline int Columns( float v ){ int n = 1 + (int)std::floor( v * 19.f + .5f ); return n < 1 ? 1 : n > 20 ? 20 : n; }
 
+// Resolume's audio spectrum turned into any number of bands from bass to treble, each 0..1 whatever scale the host uses:
+// every band is measured against its own loudest moment lately, so the treble moves as much as the bass.
+struct Bands
+{
+	std::vector< float > v, top; float all = 0;
+	// n bands; rise and fall = seconds to follow the music up and down
+	void Update( const std::vector< float >& fft, int n, float dt, float rise, float fall )
+	{
+		if( (int)v.size() != n ){ v.assign( n, 0.f ); top.assign( n, 0.f ); }
+		const int N = (int)fft.size(); if( N < 8 || n < 1 ){ for( float& x : v ) x *= std::exp( -dt / fall ); return; }
+		const float lo = N * .002f, hi = N * .55f, ku = 1.f - std::exp( -dt / rise ), kd = 1.f - std::exp( -dt / fall ), kt = std::exp( -dt / 8.f );
+		std::vector< float > raw( n ); float mx = 0;
+		for( int i = 0; i < n; ++i )
+		{
+			const float a = lo * std::pow( hi / lo, (float)i / n ), b = lo * std::pow( hi / lo, (float)( i + 1 ) / n );
+			float s = 0; int c = 0;
+			for( int k = (int)std::ceil( a ); k <= (int)b && k < N; ++k ){ s += std::fabs( fft[ k ] ); ++c; }
+			if( c ) s /= c;
+			else { const float m = ( a + b ) * .5f; const int k = std::min( N - 2, (int)m ); s = std::fabs( fft[ k ] ) + ( std::fabs( fft[ k + 1 ] ) - std::fabs( fft[ k ] ) ) * ( m - k ); }
+			raw[ i ] = std::isfinite( s ) ? s : 0.f; mx = std::max( mx, raw[ i ] );
+		}
+		all = std::max( mx, all * kt );
+		for( int i = 0; i < n; ++i )
+		{
+			top[ i ] = std::max( raw[ i ], top[ i ] * kt );
+			const float ref = std::max( top[ i ], all * .06f ), x = ref > 1e-5f ? std::pow( std::min( 1.f, raw[ i ] / ref ), 1.4f ) : 0.f;   // the curve makes hits stand out
+			v[ i ] += ( x - v[ i ] ) * ( x > v[ i ] ? ku : kd );
+		}
+	}
+	float At( float f ) const { const int n = (int)v.size(); if( !n ) return 0.f; const float p = std::min( std::max( f, 0.f ), 1.f ) * ( n - 1 ); const int i = std::min( n - 1, (int)p ), j = std::min( n - 1, i + 1 ); return v[ i ] + ( v[ j ] - v[ i ] ) * ( p - i ); }
+};
+// hue 0..1 to colour; s = 0 is white
+static const char GLSL_HUE[] = R"(
+vec3 hue(float h, float s){ vec3 c = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return mix(vec3(1.), c, s); }
+// from colour a straight over to colour b: only the two of them, never the whole rainbow in between
+vec3 twoHues(float a, float b, float s, float t){ vec3 c = mix(hue(a, s), hue(b, s), t); return c / max(max(c.r, max(c.g, c.b)), .2); }
+)";
+
 struct Rng
 {
 	uint32_t s = 0x12345678u;
