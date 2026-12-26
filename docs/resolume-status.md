@@ -23,7 +23,7 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.11.0 (26. dec., lavet på PC'en): fire nye: kilderne **LP Strings** (LPSG) og **LP Room EQ** (LPEQ), effekterne **LP Line Draw** (LPLD) og **LP Grunge** (LPGR). Testet i testværten (alle parametre i yderstillinger, 0 fejl; ved 1080p 0,1-1,3 ms), på "Prøv plugins" i browseren og i Resolume. Installeret på PC'en 26. dec.
 - Aftenfilen **aften v_2** (69 kolonner) = v_1 plus 20 klip i kolonne 51-59 og 61-69: 51-59 LP Strings, 61-65 LP Room EQ, 66-67 storm med ny maske, 68-69 tegnet med LP Line Draw. Knap 8 "Slid" = LP Grunge Amount. Stil: mørk techno, hvid eller dyb rød. v_1 er urørt.
 - Tjekket i v_2: gemte værdier og alle 160 knapper på de nye klip. Prøven af v_1 blev stoppet efter 23 minutter på Kenneths ønske: 70 skift, ingen fejl, hukommelse 2713 -> 2725 MB. Den lange prøve (3 timer) er altså ikke gennemført, og de nye plugins er kun prøvet kort og uden rigtig musik.
-- Mac-zippen er stadig 1.10.17: GitHub havde ingen ledig Mac-maskine til 1.10.18 og 1.10.19.
+- Windows- og Mac-zippen er begge 1.11.0 med alle 19 plugins (26. dec.). Mac-udgaven er bygget af GitHub, men ikke prøvet på en Mac.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
