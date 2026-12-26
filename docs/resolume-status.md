@@ -35,10 +35,8 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.14.0 (26. dec., lavet på PC'en): nedbrud ved deckskift rettet i alle plugins (`ffgl/patch-sdk.sh`: SDK'et frigav et plugin, mens Resolume stadig spurgte det), ny effekt **LP Room Mask** (LPRM), Strings: Speed begge veje, Middle focus, Kick sensitivity; Mask Shapes: Fit the room; Room EQ: Opacity øverst og Silence wait/fade/level sidst. Testet i testværten (0 fejl), nedbrudstest og "Prøv plugins". Installeret på PC'en.
 - Aftenfilen **aften v_7** (93 kolonner) = v_6 plus 6 enkle byggeklodser i 1-6 (gamle kolonner +6), 92 Gas firkant, 93 tegnet fra video eller laget nedenunder. Alle klip: Audio = External, alt foldet sammen undtagen Dashboard. Tjekket i Resolume: værdier, 93 af 93 kolonner og 42 deckskift på 5 minutter uden nedbrud. Resolumes hukommelse voksede ca. 700 MB imens; tre af vores plugins, målt alene, voksede ikke.
 - Aftenfilen **aften v_8** = v_7 (gemt kl. 19.10) plus blød slukning ved stilhed på de seks equalizer-klip. Åbnet i Resolume 26. dec. kl. 19.11: alle værdier og 93 af 93 kolonner er tjekket. Mangler rigtig musik og LED-væggen.
-
-## Næste update (samles stadig, byg først når Kenneth siger til)
-1. **LP Wall Chase, navn:** "Chase pattern" skal hedde **"Pattern chase"**, så Pattern kan ses på dashboardet. Resolume gemmer efter navn: enten regnes gemte klip, presets og dashboard-links om, eller også ændres kun det viste navn (ikke bekræftet, at Resolume viser det). Prøv det først.
-2. **LP Wall Chase, forskydning** (ny fader sidst i listen, fx "Offset"): felterne skifter efter hinanden, hver med sin egen forsinkelse, men stadig i takt med musikken. 0 = alle samtidig som nu. Især til Random. Skal på en fader i dashboardet på Wall Chase-klippene.
+- 1.15.0 (26. dec., lavet på PC'en): LP Wall Chase har fået **Offset** (sidst i listen): brikkerne skifter efter hinanden på kvarte slag, 0 = som før. "Chase pattern" vises som **Pattern chase** (SetParamDisplayName; det gemte navn er uændret). Resolume viser skærmnavne, når de sættes med event = true (set på LP Fire). Testet i testværten: 0 fejl, 0,18 ms ved 1080p, Offset 0 giver samme billede som 1.14.0 i alle fem mønstre, antal tændte er konstant i Random. Også prøvet på "Prøv plugins". **Ikke installeret på PC'en endnu.**
+- Aftenfilen **aften v_9** laves ved installationen af den nyest gemte v_8: Offset på knap 4 på de Wall Chase-klip, hvor knap 4 er ledig, og navnet Pattern chase på knap 8.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
 **Virker**

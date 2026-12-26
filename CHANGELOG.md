@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0 – 26. dec. 2026
+- LP Wall Chase: ny fader **Offset** (sidst). Brikkerne skifter efter hinanden i stedet for på én gang, men stadig i takt, på kvarte slag. 0 = præcis som før
+- LP Wall Chase: "Chase pattern" vises nu som **Pattern chase**, så navnet kan læses på dashboardet. Gemte klip beholder deres indstilling
+- Prøv plugins: Offset er med på LP Wall Chase
+
 ## 1.14.0 – 26. dec. 2026
 - **Nedbrud ved deckskift rettet i alle plugins:** Resolume kunne spørge et plugin om dets parametre, netop som det blev lukket. Et lukket plugin bliver nu liggende i hukommelsen lidt endnu (`ffgl/patch-sdk.sh`)
 - Ny effekt **LP Room Mask**: viser et klip kun i bestemte dele af rummet, med tolv masker, bevægelse begge veje og åbning på lyd eller slag

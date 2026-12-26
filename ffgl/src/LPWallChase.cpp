@@ -1,13 +1,14 @@
 // LP Wall Chase – a source made for the LED wall at DYNAMO (1440 x 216: 4 side columns, a 5-column back wall, 4 side
 // columns, 72 px a module). The wall's pieces light up and fade out on the beat or the kick, like a chaser:
 //  • How many on: how much of the wall is lit at a time (one piece – all of them)
-//  • Chase pattern: random, chase left to right, mirror chase (outside in), ping-pong, or all together
+//  • Pattern chase (saved as "Chase pattern"): random, chase left to right, mirror chase (outside in), ping-pong, or all together
 //  • Fade (hard – soft): how slowly pieces fade in and out
 //  • Edge feather: part of the fade – a piece that is fully on has no feather, one on its way out goes dark from the
 //    edges in, and lit and dark pieces that touch (the back wall, squares) blend into each other
 //  • Back wall: left out, one big slice, or its five columns
 //  • Cells: whole columns, or squares (each column split in three: one 1.2 x 1.2 m cabinet, 72 x 72 px)
 //  • Shape: each cell lights as a full block, circle, diamond, frame, cross – or a mix that changes every hit
+//  • Offset: the pieces change one after another instead of all on the hit, each on its own quarter of a beat
 //  • Follow BPM or kick, Rate, and the same beat patterns as Strobe/Beams/Glitch (2 & 4, ones, custom steps …)
 #include "LPCommon.h"
 #include <string>
@@ -18,7 +19,7 @@ using namespace ffglex;
 
 enum : FFUInt32 {
 	P_AMOUNT, P_CHASE, P_RATE, P_FADE, P_FEATHER, P_BACK, P_CELLS, P_SHAPE, P_BG, P_TRIG, P_KSENS,
-	P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_COUNT, P_FFT = P_COUNT
+	P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_OFFSET, P_COUNT, P_FFT = P_COUNT
 };
 static const int MAXSEG = 48;
 
@@ -32,6 +33,7 @@ public:
 		SetOptionParamInfo( P_CHASE, "Chase pattern", 5, p[ P_CHASE ] );
 		const char* ch[] = { "Random", "Chase left to right", "Mirror (outside in)", "Ping-pong", "All together" };
 		for( int i = 0; i < 5; ++i ) SetParamElementInfo( P_CHASE, i, ch[ i ], (float)i );
+		SetParamDisplayName( P_CHASE, "Pattern chase", true );   // shown name only: saved clips find it as "Chase pattern"
 		SetOptionParamInfo( P_RATE, "Rate", 6, p[ P_RATE ] );
 		const char* rates[] = { "2 bars", "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat" };
 		const float rv[] = { .125f, .25f, .5f, 1.f, 2.f, 4.f };
@@ -51,6 +53,7 @@ public:
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		LP_PATTERN_PARAMS( P_BPAT, p );
+		SetParamInfof( P_OFFSET, "Offset", FF_TYPE_STANDARD );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -72,7 +75,11 @@ public:
 		const float per = t.per > .02f ? t.per : .02f;
 		Build();
 		const int n = (int)segs.size();
-		if( (long long)t.hit != lastHit ){ lastHit = (long long)t.hit; ++step; Pick( n ); }
+		if( (long long)t.hit != lastHit ){ lastHit = (long long)t.hit; ++step; Finish( n ); Pick( n ); }
+		// Offset: each piece waits its own part of the hit, rounded to quarters of a beat (or of a short hit) so it stays in time
+		const float q = std::min( 60.f / b, per ) * .25f;
+		for( int i = 0; i < n; ++i ) if( tgt[ i ] != next[ i ] )
+			if( t.since >= std::min( std::floor( wait[ i ] * p[ P_OFFSET ] * per / q + .5f ) * q, per - q ) - .002f ) tgt[ i ] = next[ i ];
 		// fade towards the target: Fade 0 = instant. Towards the top it becomes an even ramp with a slow start and a slow end,
 		// the same in and out, that takes the whole hit (never longer, or the pieces would stop reaching fully on and off)
 		const float f = p[ P_FADE ], tau = .004f + f * f * per * .9f;
@@ -108,6 +115,8 @@ private:
 	struct Seg { float x0, y0, x1, y1, cx; };
 	float p[ P_COUNT ] = { .3f, 0.f, 1.f, .4f, .15f, 2.f, 0.f, 0.f, 0.f, 0.f, .5f,  0.f, 0.f };
 	std::vector< Seg > segs; float lvl[ MAXSEG ] = {}, ramp[ MAXSEG ] = {}, tgt[ MAXSEG ] = {}, shp[ MAXSEG ] = {}; int built = -1;
+	float next[ MAXSEG ] = {}, wait[ MAXSEG ] = {};   // where each piece is going, and when in the hit it goes (0..1, times Offset)
+	std::vector< int > slot;                          // Random: the lit pieces, one per slot; a slot always changes at the same time in the hit
 	int nb[ MAXSEG * 4 ] = {};   // each piece's neighbour left, right, below, above: its number, -1 = open edge, -2 = the wall's top/bottom on a whole column
 	long long lastHit = -1, step = 0;
 	std::vector< float > fft;
@@ -128,7 +137,8 @@ private:
 		if( back == 1 ) col( .375f, .625f );
 		else if( back == 2 ) for( int i = 0; i < 5; ++i ) col( .375f + .05f * i, .425f + .05f * i );
 		for( int i = 0; i < 4; ++i ) col( .65f + .1f * i, .7f + .1f * i );
-		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; ramp[ i ] = 0.f; tgt[ i ] = 0.f; }
+		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; ramp[ i ] = 0.f; tgt[ i ] = next[ i ] = wait[ i ] = 0.f; }
+		slot.clear();
 		auto same = []( float a, float b ){ return std::fabs( a - b ) < 1e-4f; };
 		for( int i = 0; i < (int)segs.size(); ++i )
 		{
@@ -142,23 +152,31 @@ private:
 			}
 		}
 	}
+	void Finish( int n ){ for( int i = 0; i < n; ++i ) tgt[ i ] = next[ i ]; }   // the hit came early: nothing is left behind
 	// a new hit: choose which pieces are on
 	void Pick( int n )
 	{
 		if( n <= 0 ) return;
 		const int on = std::max( 1, std::min( n, (int)std::lround( p[ P_AMOUNT ] * n ) ) );
 		const int mode = (int)( p[ P_CHASE ] + .5f );
-		for( int i = 0; i < n; ++i ){ if( lvl[ i ] < .05f ) shp[ i ] = (float)( (int)( rng() * 5.f ) % 5 ); tgt[ i ] = 0.f; }
+		for( int i = 0; i < n; ++i ){ if( lvl[ i ] < .05f ) shp[ i ] = (float)( (int)( rng() * 5.f ) % 5 ); next[ i ] = wait[ i ] = 0.f; }
 		// column order (pieces in the same column go together in the chases)
 		std::vector< float > xs; for( auto& s : segs ) if( std::find( xs.begin(), xs.end(), s.cx ) == xs.end() ) xs.push_back( s.cx );
 		const int nc = (int)xs.size(), rows = n / std::max( nc, 1 );
 		const int onCols = std::max( 1, (int)std::lround( (float)on / std::max( rows, 1 ) ) );
-		auto lightCol = [&]( int c ){ for( int i = 0; i < n; ++i ) if( segs[ i ].cx == xs[ ( ( c % nc ) + nc ) % nc ] ) tgt[ i ] = 1.f; };
+		auto lightCol = [&]( int c ){ for( int i = 0; i < n; ++i ) if( segs[ i ].cx == xs[ ( ( c % nc ) + nc ) % nc ] ) next[ i ] = 1.f; };
+		if( mode != 0 ) slot.clear();
 		if( mode == 0 )                                     // random pieces
 		{
 			std::vector< int > idx( n ); for( int i = 0; i < n; ++i ) idx[ i ] = i;
 			for( int i = n - 1; i > 0; --i ){ const int j = (int)( rng() * ( i + 1 ) ) % ( i + 1 ); std::swap( idx[ i ], idx[ j ] ); }
-			for( int i = 0; i < on; ++i ) tgt[ idx[ i ] ] = 1.f;
+			for( int i = 0; i < on; ++i ) next[ idx[ i ] ] = 1.f;
+			// every lit piece has a slot; when it goes out, the piece that takes over comes on at the same moment, so there
+			// are always equally many on, and each stays on for a whole hit however far they are spread
+			std::vector< int > now( on, -1 ); std::vector< char > has( n, 0 );
+			for( int k = 0; k < (int)slot.size(); ++k ){ wait[ slot[ k ] ] = (float)std::min( k, on - 1 ) / on; if( k < on && next[ slot[ k ] ] > .5f ){ now[ k ] = slot[ k ]; has[ slot[ k ] ] = 1; } }
+			for( int k = 0, j = 0; k < on; ++k ) if( now[ k ] < 0 ){ while( has[ idx[ j ] ] ) ++j; now[ k ] = idx[ j++ ]; wait[ now[ k ] ] = (float)k / on; }
+			slot = now;
 		}
 		else if( mode == 1 ) for( int c = 0; c < onCols; ++c ) lightCol( (int)( step % nc ) + c );
 		else if( mode == 2 )                                // from both edges towards the middle
@@ -171,7 +189,16 @@ private:
 			const int span = std::max( 1, 2 * ( nc - 1 ) ), s = (int)( step % span ), c0 = s < nc ? s : span - s;
 			for( int c = 0; c < onCols; ++c ) lightCol( std::min( nc - 1, c0 + c ) );
 		}
-		else for( int i = 0; i < n; ++i ) tgt[ i ] = ( step & 1 ) || on >= n ? 1.f : ( i % std::max( 1, n / on ) == 0 ? 1.f : 0.f );
+		else for( int i = 0; i < n; ++i ) next[ i ] = ( step & 1 ) || on >= n ? 1.f : ( i % std::max( 1, n / on ) == 0 ? 1.f : 0.f );
+		// the other patterns: squares follow each other up the column; whole columns leave a tail; Mirror's right side answers
+		// the left; All together runs as a wave from left to right
+		if( mode != 0 ) for( int i = 0; i < n; ++i )
+		{
+			const int c = i / rows, r = i % rows;
+			if( mode == 4 ) wait[ i ] = ( c + (float)r / rows ) / nc;
+			else if( mode == 2 ) wait[ i ] = ( r + ( c > ( nc - 1 ) / 2 ? .5f : 0.f ) ) / rows;
+			else wait[ i ] = rows > 1 ? (float)r / rows : next[ i ] > .5f ? 0.f : .75f;
+		}
 	}
 };
 

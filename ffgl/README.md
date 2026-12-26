@@ -22,6 +22,8 @@ together in the middle. 20 even columns fit the sides but land half a module off
   Strobe stays dark (except in mode All) and Glitch leaves the clip alone. Mask Shapes uses it only when Columns is on.
 - **LP Wall Chase** (source, LPWC) is made for this wall only: its pieces are the 4 + 4 side columns and the back wall
   (.375–.625, off / one slice / five slices); Squares splits each column in three (one 1.2 m cabinet, 72 x 72 px).
+  *Pattern chase* is only the shown name; the parameter is still saved as "Chase pattern". *Offset* gives each piece its
+  own delay inside the hit, rounded to quarter beats; Random keeps the lit pieces in slots, so the number on is constant.
 - **LP Kick Rider** (source, LPKR): up to 3 light trails (24 segments each) moved on the CPU, turned 90 degrees on each hit;
   the shader finds the floor and the standing light walls per pixel (ray against the floor and each segment's plane).
 - **LP Fire 2** (effect, LPF2): a small fluid simulation (curl, velocity, divergence, 22 pressure steps, gradient) carries heat and

@@ -273,10 +273,10 @@ const PLUGINS = {
         Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16], Fit: P[17] }); } },
 
   LPWallChase: { title: 'LP Wall Chase', source: true, params: [f('How many on', .3),
-      o('Chase pattern', 0, [['Random', 0], ['Chase left to right', 1], ['Mirror (outside in)', 2], ['Ping-pong', 3], ['All together', 4]]),
+      o('Pattern chase', 0, [['Random', 0], ['Chase left to right', 1], ['Mirror (outside in)', 2], ['Ping-pong', 3], ['All together', 4]]),
       o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Fade (hard - soft)', .4), f('Edge feather', .15),
       o('Back wall', 2, [['Off', 0], ['One slice', 1], ['Five slices', 2]]), o('Cells', 0, [['Columns', 0], ['Squares (3 per column)', 1]]),
-      o('Shape', 0, [['Full', 0], ['Circle', 1], ['Diamond', 2], ['Frame', 3], ['Cross', 4], ['Mix (changes every hit)', 5]]), o('Background', 0, [['Black', 0], ['Transparent', 1]])],
+      o('Shape', 0, [['Full', 0], ['Circle', 1], ['Diamond', 2], ['Frame', 3], ['Cross', 4], ['Mix (changes every hit)', 5]]), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Offset', 0)],
     init(s){ s.key = -1; s.segs = []; s.lvl = []; s.tgt = []; s.shp = []; s.last = -1; s.step = 0; },
     frame(s, P, dt){ const t = trig(P[2]), per = Math.max(.02, t.per);
       const back = Math.round(P[5]), sq = P[6] > .5 ? 1 : 0, key = back * 2 + sq;
@@ -285,20 +285,27 @@ const PLUGINS = {
         for(let i = 0; i < 4; i++) col(.1 * i, .1 * i + .05);
         if(back === 1) col(.375, .625); else if(back === 2) for(let i = 0; i < 5; i++) col(.375 + .05 * i, .425 + .05 * i);
         for(let i = 0; i < 4; i++) col(.65 + .1 * i, .7 + .1 * i);
-        s.lvl = s.segs.map(() => 0); s.ramp = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.shp = s.segs.map(() => 0);
+        s.lvl = s.segs.map(() => 0); s.ramp = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.next = s.segs.map(() => 0); s.wait = s.segs.map(() => 0); s.slot = []; s.shp = s.segs.map(() => 0);
         const near = (a, b) => Math.abs(a - b) < 1e-4, at = t => s.segs.findIndex(t);   // neighbours: left, right, below, above (-1 = open edge, -2 = no edge)
         s.nb = s.segs.map(g => [at(o => near(o.y0, g.y0) && near(o.x1, g.x0)), at(o => near(o.y0, g.y0) && near(o.x0, g.x1)), ...(sq ? [at(o => near(o.x0, g.x0) && near(o.y1, g.y0)), at(o => near(o.x0, g.x0) && near(o.y0, g.y1))] : [-2, -2])]); }
       const n = s.segs.length;
-      if(t.hit !== s.last){ s.last = t.hit; s.step++;
+      if(t.hit !== s.last){ s.last = t.hit; s.step++; s.tgt = s.next.slice();
         const on = Math.max(1, Math.min(n, Math.round(P[0] * n))), mode = Math.round(P[1]);
-        for(let i = 0; i < n; i++){ if(s.lvl[i] < .05) s.shp[i] = Math.floor(rnd() * 5) % 5; s.tgt[i] = 0; }
+        for(let i = 0; i < n; i++){ if(s.lvl[i] < .05) s.shp[i] = Math.floor(rnd() * 5) % 5; s.next[i] = s.wait[i] = 0; }
         const xs = [...new Set(s.segs.map(g => g.cx))], nc = xs.length, rows = n / nc, onCols = Math.max(1, Math.round(on / rows));
-        const light = c => { const x = xs[((c % nc) + nc) % nc]; s.segs.forEach((g, i) => { if(g.cx === x) s.tgt[i] = 1; }); };
-        if(mode === 0){ const idx = [...Array(n).keys()]; for(let i = n - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } for(let i = 0; i < on; i++) s.tgt[idx[i]] = 1; }
+        const light = c => { const x = xs[((c % nc) + nc) % nc]; s.segs.forEach((g, i) => { if(g.cx === x) s.next[i] = 1; }); };
+        if(mode !== 0) s.slot = [];
+        if(mode === 0){ const idx = [...Array(n).keys()]; for(let i = n - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } for(let i = 0; i < on; i++) s.next[idx[i]] = 1;
+          const now = Array(on).fill(-1), has = new Set(); s.slot.forEach((g, k) => { s.wait[g] = Math.min(k, on - 1) / on; if(k < on && s.next[g] > .5){ now[k] = g; has.add(g); } });
+          for(let k = 0, j = 0; k < on; k++) if(now[k] < 0){ while(has.has(idx[j])) j++; now[k] = idx[j++]; s.wait[now[k]] = k / on; } s.slot = now; }
         else if(mode === 1) for(let c = 0; c < onCols; c++) light(s.step % nc + c);
         else if(mode === 2){ const half = Math.ceil(nc / 2), st = s.step % half; for(let c = 0; c < Math.ceil(onCols / 2); c++){ const a = (st + c) % half; light(a); light(nc - 1 - a); } }
         else if(mode === 3){ const span = Math.max(1, 2 * (nc - 1)), st = s.step % span, c0 = st < nc ? st : span - st; for(let c = 0; c < onCols; c++) light(Math.min(nc - 1, c0 + c)); }
-        else for(let i = 0; i < n; i++) s.tgt[i] = (s.step & 1) || on >= n ? 1 : (i % Math.max(1, Math.floor(n / on)) === 0 ? 1 : 0); }
+        else for(let i = 0; i < n; i++) s.next[i] = (s.step & 1) || on >= n ? 1 : (i % Math.max(1, Math.floor(n / on)) === 0 ? 1 : 0);
+        if(mode !== 0) for(let i = 0; i < n; i++){ const c = Math.floor(i / rows), r = i % rows;
+          s.wait[i] = mode === 4 ? (c + r / rows) / nc : mode === 2 ? (r + (c > (nc - 1) / 2 ? .5 : 0)) / rows : rows > 1 ? r / rows : s.next[i] > .5 ? 0 : .75; } }
+      const quart = Math.min(per * P[2], per) * .25;   // Offset: each piece waits its own part of the hit, on quarters of a beat
+      for(let i = 0; i < n; i++) if(s.tgt[i] !== s.next[i] && t.since >= Math.min(Math.floor(s.wait[i] * P[9] * per / quart + .5) * quart, per - quart) - .002) s.tgt[i] = s.next[i];
       const tau = .004 + P[3] * P[3] * per * .9, k = 1 - Math.exp(-dt / tau), g0 = Math.min(1, Math.max(0, P[3] * 2 - 1)), soft = g0 * g0 * (3 - 2 * g0), up = dt / (per * (.6 + .37 * soft)), sm = Math.round(P[7]);
       const Rect = new Float32Array(48 * 4), Lv = new Float32Array(48), Sh = new Float32Array(48), Nb = new Float32Array(48 * 4);
       s.segs.forEach((g, i) => { s.lvl[i] += (s.tgt[i] - s.lvl[i]) * k; const q = s.ramp[i] = s.tgt[i] > s.ramp[i] ? Math.min(s.tgt[i], s.ramp[i] + up) : Math.max(s.tgt[i], s.ramp[i] - up);
