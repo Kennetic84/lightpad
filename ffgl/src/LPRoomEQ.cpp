@@ -2,13 +2,16 @@
 //  • Order: bass in the middle of the back wall and treble out along the sides, the other way round, or left to right
 //  • Look: soft bars, frames, blocks, thin steps, only the tops, diamonds, or one line running through the room
 //  • Grow from the floor, the middle or the ceiling; Fall: how slowly the bars sink; Peaks: marks that stay a while
+//  • Opacity: turns the whole clip up and down, down to nothing at all. Put sound on it and the clip is gone when the music is
+//  • Silence wait: fully on as long as there is sound; after this long without any (0 = never, .3 = 1.5 s, 1 = 5 s) everything
+//    fades softly out. Silence fade: how long that takes. Silence level: how faint a sound may be and still count as sound
 //  • Breathe: a slow swell of its own, so the wall is never dead when the music stops
 #include "LPCommon.h"
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_BANDS, P_ORDER, P_LOOK, P_GROW, P_HEIGHT, P_FALL, P_PEAKS, P_BREATHE, P_HUEA, P_HUEB, P_SAT, P_COLBY, P_THICK, P_GLOW, P_GAP, P_STEPS,
-	P_BRIGHT, P_BG, P_COUNT, P_FFT = P_COUNT };
+enum : FFUInt32 { P_OPACITY, P_BANDS, P_ORDER, P_LOOK, P_GROW, P_HEIGHT, P_FALL, P_PEAKS, P_BREATHE, P_HUEA, P_HUEB, P_SAT, P_COLBY, P_THICK, P_GLOW, P_GAP, P_STEPS,
+	P_BRIGHT, P_BG, P_WAIT, P_FADE, P_LEVEL, P_COUNT, P_FFT = P_COUNT };
 static const int MAXSLOT = 13 * 8;
 
 class LPRoomEQ : public CFFGLPlugin
@@ -17,6 +20,7 @@ public:
 	LPRoomEQ()
 	{
 		SetMinInputs( 0 ); SetMaxInputs( 0 );
+		SetParamInfof( P_OPACITY, "Opacity", FF_TYPE_STANDARD );
 		SetOptionParamInfo( P_BANDS, "Bars per module", 6, p[ P_BANDS ] );
 		const char* bn[] = { "1", "2", "3", "4", "6", "8" }; const float bv[] = { 1.f, 2.f, 3.f, 4.f, 6.f, 8.f };
 		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_BANDS, i, bn[ i ], bv[ i ] );
@@ -45,6 +49,9 @@ public:
 		SetParamInfof( P_BRIGHT, "Brightness", FF_TYPE_STANDARD );
 		SetOptionParamInfo( P_BG, "Background", 2, p[ P_BG ] );
 		SetParamElementInfo( P_BG, 0, "Black", 0.f ); SetParamElementInfo( P_BG, 1, "Transparent", 1.f );
+		SetParamInfof( P_WAIT, "Silence wait", FF_TYPE_STANDARD );
+		SetParamInfof( P_FADE, "Silence fade", FF_TYPE_STANDARD );
+		SetParamInfof( P_LEVEL, "Silence level", FF_TYPE_STANDARD );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -64,6 +71,12 @@ public:
 		// exactly as many frequencies as the wall shows: half as many when the two sides mirror each other
 		const int want = order == 2 ? M : ( M + 1 ) / 2;
 		bands.Update( fft, want, dt, .02f + p[ P_FALL ] * .06f, fall );
+		// silence: against the loudest sound of the evening, so the hum of a cable does not count as music
+		float now = 0; for( float x : fft ) if( std::isfinite( x ) ) now = std::max( now, std::fabs( x ) );
+		loudest = std::max( now, loudest * std::exp( -dt / 1800.f ) );
+		quiet = now > std::max( loudest, .05f ) * .002f * std::pow( 100.f, p[ P_LEVEL ] ) ? 0.f : quiet + dt;
+		if( p[ P_WAIT ] < .01f || quiet <= p[ P_WAIT ] * 5.f ) lit = std::min( 1.f, lit + dt / .15f );
+		else lit = std::max( 0.f, lit - dt / ( .1f + p[ P_FADE ] * p[ P_FADE ] * 8.f ) );
 		float L[ MAXSLOT ] = {}, F[ MAXSLOT ] = {};
 		for( int i = 0; i < M; ++i )
 		{
@@ -85,14 +98,14 @@ public:
 		sh.Set( "Nb", nb ); sh.Set( "Look", (int)( p[ P_LOOK ] + .5f ) ); sh.Set( "Grow", p[ P_GROW ] ); sh.Set( "Res", (float)currentViewport.width, (float)currentViewport.height );
 		sh.Set( "Peaks", p[ P_PEAKS ] ); sh.Set( "HueA", p[ P_HUEA ] ); sh.Set( "HueB", p[ P_HUEB ] ); sh.Set( "Sat", p[ P_SAT ] ); sh.Set( "ColBy", p[ P_COLBY ] );
 		sh.Set( "Thick", .6f + p[ P_THICK ] * p[ P_THICK ] * 7.f ); sh.Set( "Glow", p[ P_GLOW ] ); sh.Set( "Gap", p[ P_GAP ] ); sh.Set( "Steps", std::floor( 4.f + p[ P_STEPS ] * 32.f + .5f ) );
-		sh.Set( "Bright", p[ P_BRIGHT ] * 1.4f ); sh.Set( "Bg", p[ P_BG ] );
+		sh.Set( "Bright", p[ P_BRIGHT ] * 1.4f ); sh.Set( "Bg", p[ P_BG ] ); sh.Set( "Op", p[ P_OPACITY ] * lit * lit * ( 3.f - 2.f * lit ) );
 		quad.Draw();
 		return FF_SUCCESS;
 	}
 
 private:
-	float p[ P_COUNT ] = { 3.f, 0.f, 3.f, 1.f, .95f, .32f, .5f, .2f, 0.f, .98f, .95f, 0.f, .2f, .35f, .3f, .5f, .7f, 0.f };
-	float peak[ MAXSLOT ] = {}, hold[ MAXSLOT ] = {}; int lastNb = -1;
+	float p[ P_COUNT ] = { 1.f, 3.f, 0.f, 3.f, 1.f, .95f, .32f, .5f, .2f, 0.f, .98f, .95f, 0.f, .2f, .35f, .3f, .5f, .7f, 0.f, 0.f, .4f, .5f };
+	float peak[ MAXSLOT ] = {}, hold[ MAXSLOT ] = {}; int lastNb = -1; float loudest = 0, quiet = 0, lit = 1;
 	std::vector< float > fft; lp::Bands bands;
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock;
 	static const std::string FS;
@@ -100,12 +113,12 @@ private:
 
 const std::string LPRoomEQ::FS = std::string( R"(#version 410 core
 uniform vec4 D[104]; uniform int Nb, Look; uniform vec2 Res;
-uniform float Grow, Peaks, HueA, HueB, Sat, ColBy, Thick, Glow, Gap, Steps, Bright, Bg;
+uniform float Grow, Peaks, HueA, HueB, Sat, ColBy, Thick, Glow, Gap, Steps, Bright, Bg, Op;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_HUE + lp::GLSL_WALL + R"(
 float lineAt(float d){ return exp(-d * d / (Thick * Thick)) + exp(-d / (1.5 + Glow * 9.)) * Glow * .35; }   // d in pixels of a 216 high wall
 void main(){
-  fragColor = vec4(0., 0., 0., Bg > .5 ? 0. : 1.);
+  fragColor = vec4(0., 0., 0., Bg > .5 ? 0. : Op);
   float col = wallAt(uv.x); if(col < -.5) return;                    // between the modules there is no wall
   float lx = clamp((uv.x - wallX(col)) / .05 + .5, 0., .99999), b = floor(lx * float(Nb)), q = fract(lx * float(Nb));
   int s = int(col) * Nb + int(b), M = 13 * Nb;
@@ -138,7 +151,7 @@ void main(){
   if(Look != 6 && Look != 5) v += Peaks * .7 * inside * exp(-pow((D[s].y - y) * H / max(Thick, .8), 2.)) * step(.02, D[s].y);
   vec3 c = twoHues(HueA, HueB, Sat, ColBy < .5 ? D[s].z : y) * v;
   c = 1. - exp(-c * Bright * 1.5);
-  fragColor = vec4(c, Bg > .5 ? max(c.r, max(c.g, c.b)) : 1.);
+  fragColor = vec4(c, Bg > .5 ? max(c.r, max(c.g, c.b)) : 1.) * Op;
 }
 )";
 

@@ -31,6 +31,7 @@ together in the middle. 20 even columns fit the sides but land half a module off
   are kept in a texture, so strings further back show the sound a moment later (Echo).
 - **LP Room EQ** (source, LPEQ): 13 x 1-8 bars, mirrored round the middle, so there are exactly as many bands as the wall shows.
 - **LP Line Draw** (effect, LPLD) and **LP Grunge** (effect, LPGR) work on any size.
+- **LP Room Mask** (effect, LPRM): one number per pixel (when does this spot open?), compared with Size; the module masks use `wallNear`/`wallX`.
 - **LP Flow Field** (source, LPFF): 256 x 256 particles in an RGBA32F state texture, moved by the curl of 3D value noise,
   drawn as GL_POINTS (gl_VertexID + texelFetch, an empty VAO) into an RGBA16F trail buffer that fades each frame.
 - **LP Wire Room** on this wall: Layout *Back wall + side columns*, back wall edges .375 and .625.

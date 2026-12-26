@@ -260,7 +260,7 @@ const PLUGINS = {
   LPMaskShapes: { title: 'LP Mask Shapes', source: true, params: [f('Shape', .5), o('Auto shape', 0, [['Off', 0], ['Next every hit', 1], ['Random every hit', 2], ['Next every bar', 3]]),
       o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
       o('Direction', 0, [['Out', 0], ['In', 1], ['Out & back', 2], ['Alternate', 3]]), o('Style', 0, [['Line', 0], ['Fill (wipe)', 1], ['Bands', 2]]), f('Ease (even - punchy)', .5), f('Fade out', .3),
-      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL)],
+      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL), f('Fit the room', 0)],
     init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; s.flip = 0; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[2]), per = Math.max(.02, t.per);
       if(t.hit !== s.last){ s.last = t.hit; s.n++; const au = Math.round(P[1]);
@@ -270,7 +270,7 @@ const PLUGINS = {
       const A = new Float32Array(24), S = new Float32Array(24), K = new Float32Array(24); let n = 0;
       for(const r of s.rings){ const a = (s.now - r.t0) / (per * travel); if(a < 0) continue; A[n] = a; S[n] = r.shape < 0 ? base : (Math.floor(base + .5) + r.shape) % 8; K[n] = r.odd; n++; }
       pass('LPMaskShapes_FS', null, [], { A, S, K, NR: n, Flip: s.flip, Aspect: W / H, Thick: .002 + P[4] * P[4] * .35, Feather: P[5] * P[5] * .35 + .0015, Angle: P[6] * Math.PI, Dir: P[7], Style: P[8], Ease: P[9], Fade: P[10],
-        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16] }); } },
+        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16], Fit: P[17] }); } },
 
   LPWallChase: { title: 'LP Wall Chase', source: true, params: [f('How many on', .3),
       o('Chase pattern', 0, [['Random', 0], ['Chase left to right', 1], ['Mirror (outside in)', 2], ['Ping-pong', 3], ['All together', 4]]),
@@ -379,12 +379,12 @@ const PLUGINS = {
         Edge: P[4], ColMode: P[9], Hue: P[10], Sat: P[11], Core: P[12], Glow: P[13], Wall: P[14] }); } },
 
   LPStrings: { title: 'LP Strings', source: true, params: [o('Form', 1, [['Silk', 0], ['Mountains', 1], ['Waves', 2], ['Bundle', 3], ['Diamonds', 4], ['Rings', 5]]), f('Strings (1-64)', .72), f('Thickness', .12), f('Wave height', .75), f('Spread', .5), f('Glow', .15),
-      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .25), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), o('Music (only on this page)', 1, [['Loud', 1], ['Soft', .4], ['Silent', 0]])],
+      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .6), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), f('Middle focus', .9), f('Kick sensitivity', .5), o('Music (only on this page)', 1, [['Loud', 1], ['Soft', .4], ['Silent', 0]])],
     init(s){ s.pos = new Float32Array(96); s.vel = new Float32Array(96); s.hist = new Float32Array(96 * 160); s.loud = 0; s.clock = 0; s.head = 0; s.acc = 0; s.time = 0; s.age = new Float32Array(6).fill(100); s.next = 0; s.last = null; s.cnt = -1; s.high = target(W, 64, 2);
       s.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); },
     free(s){ s.high.free(); gl.deleteTexture(s.tex); },
-    frame(s, P, dt){ const t = trig(P[15]), run = .22 + P[10] * 1.1, STEP = .025;
-      s.bands = music(s.bands, 96, dt, .02, .22); s.loud += (P[18] - s.loud) * (1 - Math.exp(-dt / .3)); s.clock = (s.clock + dt) % 4096; s.time = (s.time + dt * (.06 + P[10] * P[10] * 3)) % (Math.PI * 20);
+    frame(s, P, dt){ const t = trig(P[15]), sp = P[10] * 2 - 1, way = Math.abs(sp) < .02 ? 0 : sp * Math.abs(sp) * 6.1, run = .22 + 1.1 * Math.sqrt(Math.abs(way) / 3.06), STEP = .025;
+      s.bands = music(s.bands, 96, dt, .02, .22); s.loud += (P[20] - s.loud) * (1 - Math.exp(-dt / .3)); s.clock = (s.clock + dt) % 4096; s.time = (s.time + dt * way) % (Math.PI * 20);
       const sub = Math.max(1, Math.ceil(dt / .004)), h = dt / sub, w = Math.PI * 2 * 4.2;      // every band pulls a spring
       for(let i = 0; i < 96; i++) for(let k = 0; k < sub; k++){ s.vel[i] += (w * w * (s.bands[i] - s.pos[i]) - 2 * .48 * w * s.vel[i]) * h; s.pos[i] = Math.min(1.35, Math.max(-.12, s.pos[i] + s.vel[i] * h)); }
       for(s.acc += dt; s.acc >= STEP; s.acc -= STEP){ s.head = (s.head + 1) % 160; s.hist.set(s.pos, s.head * 96); }
@@ -392,21 +392,23 @@ const PLUGINS = {
       const want = 1 + P[1] * P[1] * 63; s.cnt = s.cnt < 0 ? want : s.cnt + (want - s.cnt) * (1 - Math.exp(-dt / .15));
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 96, 160, 0, gl.RED, gl.FLOAT, s.hist);
       const u = { Hist: 0, High: 1, Loud: s.loud, Clock: s.clock, Now: s.head - 1 + s.acc / STEP, Echo: P[17] * P[17] * 3.6 / STEP, Res: [W, H], Form: P[0], Cnt: s.cnt, Thick: .55 + P[2] * P[2] * 11, WaveH: P[3], Spread: P[4], Glow: P[5], HueA: P[6], HueB: P[7], Sat: P[8], Core: P[9],
-        T: s.time, Music: P[11], Beat: P[12], Light: P[13], Bright: P[14] * 1.4, Bg: P[16], Age: s.age };
+        T: s.time, Music: P[11], Beat: P[12], Light: P[13], Bright: P[14] * 1.4, Bg: P[16], Age: s.age, Focus: P[18], Need: .85 - .6 * P[19] };
       if(P[0] < 4){ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); pass('LPStrings_HFS', s.high, [s.tex], u); }
       pass('LPStrings_FS', null, [s.tex, s.high.t], u); } },
 
-  LPRoomEQ: { title: 'LP Room EQ', source: true, params: [o('Bars per module', 3, [['1', 1], ['2', 2], ['3', 3], ['4', 4], ['6', 6], ['8', 8]]), o('Order', 0, [['Bass in the middle', 0], ['Bass at the ends', 1], ['Left to right', 2]]),
+  LPRoomEQ: { title: 'LP Room EQ', source: true, params: [f('Opacity', 1), o('Bars per module', 3, [['1', 1], ['2', 2], ['3', 3], ['4', 4], ['6', 6], ['8', 8]]), o('Order', 0, [['Bass in the middle', 0], ['Bass at the ends', 1], ['Left to right', 2]]),
       o('Look', 3, [['Soft bars', 0], ['Frames', 1], ['Blocks', 2], ['Thin steps', 3], ['Tops only', 4], ['Diamonds', 5], ['One line', 6]]), o('Grow from', 1, [['Floor', 0], ['Middle', 1], ['Ceiling', 2]]), f('Height', .95), f('Fall (quick - slow)', .32), f('Peaks', .5), f('Breathe', .2),
-      f('Colour bass', 0), f('Colour treble', .98), f('Saturation', .95), o('Colour by', 0, [['Frequency', 0], ['Height', 1]]), f('Line thickness', .2), f('Glow', .35), f('Gap', .3), f('Steps', .5), f('Brightness', .7), o('Background', 0, [['Black', 0], ['Transparent', 1]])],
-    init(s){ s.t = 0; s.nb = -1; s.peak = new Float32Array(104); s.hold = new Float32Array(104); },
-    frame(s, P, dt){ s.t += dt; const nb = P[0], M = 13 * nb, want = P[1] === 2 ? M : (M + 1) >> 1; s.bands = music(s.bands, want, dt, .02 + P[5] * .06, .08 + P[5] * P[5] * 1.8);
+      f('Colour bass', 0), f('Colour treble', .98), f('Saturation', .95), o('Colour by', 0, [['Frequency', 0], ['Height', 1]]), f('Line thickness', .2), f('Glow', .35), f('Gap', .3), f('Steps', .5), f('Brightness', .7), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Silence wait', .3), f('Silence fade', .4), o('Music (only on this page)', 1, [['Playing', 1], ['Silent', 0]])],
+    init(s){ s.t = 0; s.quiet = 0; s.lit = 1; s.nb = -1; s.peak = new Float32Array(104); s.hold = new Float32Array(104); },
+    frame(s, P, dt){ s.t += dt; const nb = P[1], M = 13 * nb, want = P[2] === 2 ? M : (M + 1) >> 1; s.bands = music(s.bands, want, dt, .02 + P[6] * .06, .08 + P[6] * P[6] * 1.8);
+      if(!P[21]) s.bands = s.bands.map(() => 0);
+      s.quiet = P[21] ? 0 : s.quiet + dt; s.lit = P[19] < .01 || s.quiet <= P[19] * 5 ? Math.min(1, s.lit + dt / .15) : Math.max(0, s.lit - dt / (.1 + P[20] * P[20] * 8));
       const D = new Float32Array(104 * 4);
-      for(let i = 0; i < M; i++){ const last = want - 1, h = Math.floor(Math.abs(2 * i - (M - 1)) / 2), k = P[1] === 2 ? i : P[1] === 0 ? h : last - h, F = last > 0 ? k / last : 0;
-        const br = P[7] * .5 * (.5 + .3 * Math.sin(s.t * .5 + F * 5) + .2 * Math.sin(s.t * .31 - F * 9)), L = Math.min(1, Math.max(s.bands[k], br) * P[4]);
+      for(let i = 0; i < M; i++){ const last = want - 1, h = Math.floor(Math.abs(2 * i - (M - 1)) / 2), k = P[2] === 2 ? i : P[2] === 0 ? h : last - h, F = last > 0 ? k / last : 0;
+        const br = P[8] * .5 * (.5 + .3 * Math.sin(s.t * .5 + F * 5) + .2 * Math.sin(s.t * .31 - F * 9)), L = Math.min(1, Math.max(s.bands[k], br) * P[5]);
         if(nb !== s.nb) s.peak[i] = L; s.hold[i] = L >= s.peak[i] ? .35 : s.hold[i] - dt; s.peak[i] = L >= s.peak[i] ? L : s.hold[i] > 0 ? s.peak[i] : Math.max(L, s.peak[i] - dt * .35); D.set([L, s.peak[i], F, 0], i * 4); }
       s.nb = nb;
-      pass('LPRoomEQ_FS', null, [], { D, Nb: nb, Look: P[2], Grow: P[3], Res: [W, H], Peaks: P[6], HueA: P[8], HueB: P[9], Sat: P[10], ColBy: P[11], Thick: .6 + P[12] * P[12] * 7, Glow: P[13], Gap: P[14], Steps: Math.floor(4 + P[15] * 32 + .5), Bright: P[16] * 1.4, Bg: P[17] }); } },
+      pass('LPRoomEQ_FS', null, [], { D, Nb: nb, Look: P[3], Grow: P[4], Res: [W, H], Peaks: P[7], HueA: P[9], HueB: P[10], Sat: P[11], ColBy: P[12], Thick: .6 + P[13] * P[13] * 7, Glow: P[14], Gap: P[15], Steps: Math.floor(4 + P[16] * 32 + .5), Bright: P[17] * 1.4, Bg: P[18], Op: P[0] * s.lit * s.lit * (3 - 2 * s.lit) }); } },
 
   LPLineDraw: { title: 'LP Line Draw', clip: 'blobs', params: [f('Lines (4-60)', .32), f('Lift', .5), f('Thickness', .15), f('Glow', .35), f('Resting lines', .3), f('Calm', .3), f('Threshold', .05), o('Colour', 0, [['From the clip', 0], ['Tint', 1]]), f('Tint hue', .08), f('Saturation', .9), f('White core', .2),
       o('Direction', 0, [['Lying lines', 0], ['Standing lines', 1]]), b('Hide behind', 1), f('Brightness', .7), f('Image', 0)],
@@ -420,10 +422,17 @@ const PLUGINS = {
     init(s){ s.t = 0; s.kick = 0; s.last = null; },
     frame(s, P, dt){ const t = trig(P[13]); if(t.hit !== s.last){ if(s.last !== null) s.kick = 1; s.last = t.hit; } s.kick *= Math.exp(-dt / .25); s.t = (s.t + dt * P[11] * P[11] * 24) % 4096;
       pass('LPGrunge_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], T: s.t, A: Math.min(1.5, P[0] * (1 + s.kick * P[12] * 1.2)), Grain: P[1], GSize: 1 + P[2] * 5, Worn: P[3], WSize: 14 + P[4] * P[4] * 220, Scratch: P[5], Rough: P[6], Smear: P[7], Shake: P[8], Contrast: P[9], Bleach: P[10], Bright: P[14] * 2 }); } },
+  LPRoomMask: { title: 'LP Room Mask', clip: 'text', params: [f('Amount', 1), o('Mask', 0, ['Middle out', 'From the sides', 'Left to right', 'Floor up', 'Ceiling down', 'Every other module', 'Random modules', 'Random squares', 'Diamonds', 'Wide frame', 'Slanted bars', 'Clouds'].map((n, i) => [n, i])), f('Size', .5), f('Softness', .35), f('Move', .5),
+      f('Sound opens', 0), f('Open on hit', 0), f('Step on hit', 0), b('Whole modules', 0), b('Invert', 0), o('Rate', 1, RATES)],
+    init(s){ s.kick = 0; s.want = 0; s.pos = 0; s.last = null; s.loud = 1; },
+    frame(s, P, dt){ const t = trig(P[10]); if(t.hit !== s.last){ if(s.last !== null){ s.kick = 1; s.want += P[7]; } s.last = t.hit; } s.kick *= Math.exp(-dt / .35);
+      s.bands = music(s.bands, 6, dt, .05, .45); const level = Math.min(1, .25 + .75 * Math.max(s.bands[0], s.bands[1])), mv = P[4] * 2 - 1; s.want += Math.abs(mv) < .02 ? 0 : dt * mv * Math.abs(mv) * 1.6;
+      s.pos += (s.want - s.pos) * (1 - Math.exp(-dt / .12)); let open = P[2] * (1 - P[5] * (1 - level)); open += (1 - open) * s.kick * P[6];
+      pass('LPRoomMask_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], Mask: P[1], Open: open, Soft: .004 + P[3] * P[3] * .6, T: s.pos, Whole: P[8], Invert: P[9], Amount: P[0] }); } },
 };
 
 // ── UI ──
-const ORDER = ['LPFire2', 'LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy', 'LPStrings', 'LPRoomEQ', 'LPLineDraw', 'LPGrunge'];
+const ORDER = ['LPFire2', 'LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy', 'LPStrings', 'LPRoomEQ', 'LPLineDraw', 'LPGrunge', 'LPRoomMask'];
 let cur = null, state = {}, vals = [], bypass = false;
 function pick(id){
   if(cur && PLUGINS[cur].free) PLUGINS[cur].free(state);

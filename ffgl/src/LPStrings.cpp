@@ -6,13 +6,16 @@
 //  • Music: how much the sound lifts the strings. Beat wave: a soft wave that runs from the back wall and out on each hit
 //  • Echo: the first string shows the sound right now, the ones behind it show it a moment later, so a hit travels back
 //    through them. The movement is on springs: up fast, a little swing, a soft landing
+//  • Speed: the middle of the knob stands still, below it runs one way and above it the other, fastest at the ends
+//  • Middle focus: Mountains gather their peaks in the middle of the room and leave the sides nearly flat
+//  • Bundle: a tight cord that opens on the bass; Kick sensitivity sets how strong the bass must be
 //  • Colour A runs into Colour B from the first string to the last. Works as a picture or as a mask over another layer
 #include "LPCommon.h"
 #include <string>
 using namespace ffglex;
 
 enum : FFUInt32 { P_FORM, P_COUNTS, P_THICK, P_WAVE, P_SPREAD, P_GLOW, P_HUEA, P_HUEB, P_SAT, P_CORE, P_SPEED, P_MUSIC, P_BEAT, P_LIGHT,
-	P_BRIGHT, P_TRIG, P_RATE, P_KSENS, P_BG, P_ECHO, P_COUNT, P_FFT = P_COUNT };
+	P_BRIGHT, P_TRIG, P_RATE, P_KSENS, P_BG, P_ECHO, P_FOCUS, P_COUNT, P_FFT = P_COUNT };
 static const int HITS = 6, NB = 96, HIST = 160;
 static const float STEP = .025f;   // seconds between two lines of the sound's memory
 
@@ -49,6 +52,7 @@ public:
 		SetOptionParamInfo( P_BG, "Background", 2, p[ P_BG ] );
 		SetParamElementInfo( P_BG, 0, "Black", 0.f ); SetParamElementInfo( P_BG, 1, "Transparent", 1.f );
 		SetParamInfof( P_ECHO, "Echo", FF_TYPE_STANDARD );
+		SetParamInfof( P_FOCUS, "Middle focus", FF_TYPE_STANDARD );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 		for( float& a : age ) a = 100.f;
 	}
@@ -71,10 +75,11 @@ public:
 		ReadFFT();
 		const lp::Trigger::Out t = trig.Update( (int)( p[ P_TRIG ] + .5f ), p[ P_RATE ] > 0.f ? p[ P_RATE ] : 1.f, beats, b, fft, dt, p[ P_KSENS ] );
 		bands.Update( fft, NB, dt, .02f, .22f ); Remember( dt );
-		time += dt * ( .06 + p[ P_SPEED ] * p[ P_SPEED ] * 3.0 );
-		const float run = .22f + p[ P_SPEED ] * 1.1f;                       // how fast a beat wave travels: half the room per second = 1
+		const float sp = p[ P_SPEED ] * 2.f - 1.f, way = std::fabs( sp ) < .02f ? 0.f : sp * std::fabs( sp ) * 6.1f;   // -6.1 .. 0 .. 6.1
+		time += dt * way;
+		const float run = .22f + 1.1f * std::sqrt( std::fabs( way ) / 3.06f );                       // how fast a beat wave travels: half the room per second = 1
 		for( float& a : age ) a += dt * run;
-		if( (long long)t.hit != lastHit ){ if( lastHit >= 0 ){ age[ next ] = 0.f; next = ( next + 1 ) % HITS; } lastHit = (long long)t.hit; }
+		if( (long long)t.hit != lastHit ){ if( lastHit >= 0 && ( !trig.usingKick || bands.loud > .65f - .5f * p[ P_KSENS ] ) ){ age[ next ] = 0.f; next = ( next + 1 ) % HITS; } lastHit = (long long)t.hit; }
 		// the number of strings glides, so turning the knob slides strings in instead of jumping
 		const float want = 1.f + p[ P_COUNTS ] * p[ P_COUNTS ] * 63.f; count = count < 0 ? want : count + ( want - count ) * ( 1.f - std::exp( -dt / .15f ) );
 		const auto values = [ & ]( FFGLShader& s )
@@ -85,7 +90,7 @@ public:
 			s.Set( "Thick", .55f + p[ P_THICK ] * p[ P_THICK ] * 11.f ); s.Set( "WaveH", p[ P_WAVE ] ); s.Set( "Spread", p[ P_SPREAD ] );
 			s.Set( "Glow", p[ P_GLOW ] ); s.Set( "HueA", p[ P_HUEA ] ); s.Set( "HueB", p[ P_HUEB ] ); s.Set( "Sat", p[ P_SAT ] ); s.Set( "Core", p[ P_CORE ] );
 			s.Set( "T", (float)std::fmod( time, 6283.18530718 ) ); s.Set( "Music", p[ P_MUSIC ] ); s.Set( "Beat", p[ P_BEAT ] );
-			s.Set( "Light", p[ P_LIGHT ] ); s.Set( "Bright", p[ P_BRIGHT ] * 1.4f ); s.Set( "Bg", p[ P_BG ] );
+			s.Set( "Light", p[ P_LIGHT ] ); s.Set( "Focus", p[ P_FOCUS ] ); s.Set( "Need", .85f - .6f * p[ P_KSENS ] ); s.Set( "Bright", p[ P_BRIGHT ] * 1.4f ); s.Set( "Bg", p[ P_BG ] );
 			glUniform1fv( s.FindUniform( "Age" ), HITS, age );
 		};
 		lp::TexUnits tu; tu.Bind( 0, tex );
@@ -107,7 +112,7 @@ public:
 	}
 
 private:
-	float p[ P_COUNT ] = { 1.f, .72f, .12f, .75f, .5f, .15f, 0.f, 0.f, 0.f, 1.f, .25f, .8f, 0.f, 0.f, .7f, 2.f, .25f, .5f, 0.f, .45f };
+	float p[ P_COUNT ] = { 1.f, .72f, .12f, .75f, .5f, .15f, 0.f, 0.f, 0.f, 1.f, .6f, .8f, 0.f, 0.f, .7f, 2.f, .25f, .5f, 0.f, .45f, .9f };
 	float age[ HITS ]; int next = 0; long long lastHit = -1; double time = 0; float count = -1;
 	std::vector< float > fft; lp::Trigger trig; lp::Bands bands;
 	float pos[ NB ] = {}, vel[ NB ] = {}, hist[ NB * HIST ] = {}, acc = 0; int head = 0; GLuint tex = 0;   // the springs and what they have done lately
@@ -130,7 +135,7 @@ private:
 // The height of every string (one row each) at every column of pixels, worked out once; the picture itself only looks it up.
 const std::string LPStrings::HFS = std::string( R"(#version 410 core
 uniform vec2 Res; uniform int Form; uniform float Cnt, Thick, WaveH, Spread, Glow, HueA, HueB, Sat, Core, T, Music, Beat, Light, Bright, Bg;
-uniform float Age[6]; uniform sampler2D Hist; uniform float Now, Echo, Loud, Clock;
+uniform float Age[6]; uniform sampler2D Hist; uniform float Now, Echo, Loud, Clock, Focus, Need;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + lp::GLSL_HUE + R"(
 // the sound: f = 0 bass .. 1 treble, t = which string (further back = longer ago)
@@ -154,7 +159,9 @@ float stringY(float t, float u){
     return .5 + c * (.06 + Spread * (.3 + 1.1 * open)) + WaveH * up * (.26 * sin(u * 4.2 + t * 1.8 - T * .4) + .1 * sin(u * 7.3 - t * 2.6 + T * .5)) + bw * .8;
   }
   if(Form == 2) return .5 + c * (.15 + Spread * 1.5) + WaveH * up * .2 * (sin(u * 8. + t * 5. - T * .6) + .5 * sin(u * 13. - t * 7. + T * .4)) + bw * .7;
-  return .5 + c * (.02 + Spread * .4) + WaveH * up * .12 * sin(u * 3. + t * .8 - T * .3) + bw * 1.3;
+  // a bundle: a tight cord that opens when the bass is strong enough, and closes again
+  float k = smoothstep(Need - .22, Need + .22, sound(.03, t) * Loud), belly = .5 + .5 * sin(u * 5. - T * .35 + 1.2);
+  return .5 + c * (.015 + Spread * mix(.4, 1.7 * k * (.3 + .7 * belly), Music)) + WaveH * .12 * mix(1., .25 + k, Music) * sin(u * 3. + t * .8 - T * .3) + bw * 1.3;
 }
 // one row of the mountains. Nothing is drawn beforehand: a point is lifted by its own tone, and only while that tone sounds.
 // A row further back shows what the row in front of it showed a moment ago, so the music rolls back through the picture.
@@ -163,7 +170,7 @@ float mountain(float t, float u){
   // which tone this point hears: across the back wall the tones lie mixed, so bass, melody and hats each lift their own peaks; further out it is
   // mostly the lighter tones. The mix wanders slowly and shifts from row to row
   float mixed = smoothstep(.0, 1., vnoise(vec2(u * 9. + 20., Clock * .11 + t * 2.2))), f = mix(.62 * mixed, .12 + .8 * mixed, smoothstep(.2, .5, r)) + .05 * (vnoise(vec2(u * 21. + s, s * 2.3)) - .5);
-  f = abs(f); float snd = (sound(f, t) * .3 + (sound(f + .025, t) + sound(f - .025, t)) * .22 + (sound(f + .055, t) + sound(f - .055, t)) * .13) * 1.25 * Loud, room = .4 + .95 * exp(-pow(r / .17, 2.));
+  f = abs(f); float snd = (sound(f, t) * .3 + (sound(f + .025, t) + sound(f - .025, t)) * .22 + (sound(f + .055, t) + sound(f - .055, t)) * .13) * 1.25 * Loud, room = mix(.4 + .95 * exp(-pow(r / .17, 2.)), .035 + 1.3 * exp(-pow(r / .27, 2.4)), Focus);
   // every point has its own moment: these change several times a second and are different for each place
   float a = vnoise(vec2(u * 17. + s * .4, when * 3.1)), b = vnoise(vec2(u * 41. - s, when * 5.3 + 40.)), c = vnoise(vec2(u * 96. + s * 2., when * 8.7 + 90.));
   float up = snd * (.12 + 1.25 * a * a + .75 * a * b) + snd * snd * (.95 * (c - .35) * (.35 + a) + .5 * b * c);      // louder = more jagged, not only higher

@@ -3,7 +3,7 @@
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **25. dec. 2026:** PC'en er logget ind på GitHub og pusher nu selv til main. Alt arbejde foregår i tråden på PC'en. **Fast regel:** læs denne fil først, og opdater den + push til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
 ## Plugins
-- 20 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
+- 21 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
 - Computeren på stedet har nu alle 15 plugins fra 1.10.17 (main 130ecfb, installeret 25. dec. kl. 19.33 med Resolume lukket). De gamle ligger i `Resolume Arena/Backup LP-plugins 24-12`. Kl. 20.02 blev LP Strobe, LP Column Glitch og LP Flow Field skiftet til 1.10.18 (bygget på PC'en af samme kilde).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
@@ -32,6 +32,9 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.13.1 (26. dec., lavet på PC'en): **LP Fireworks** og **LP Countdown** rettet: ingen sorte huller i skuddene, bløde haler, fine gnister i alle størrelser. Ingen nye parametre. Tungeste indstilling koster det samme som før. Installeret 26. dec. kl. 3.55; de gamle ligger på PC'en i `win-build/backup-1.13.0`.
 - Aftenfilen **aften v_6** (99 kolonner) = v_5 plus midnat: 97 nedtælling efter PC'ens ur (skifter selv til HAPPY NEW YEAR), 98 det samme øjeblik med det samme (reserve), 99 guldfyrværkeri. Alle 1367 værdier og kolonne 95-99 er tjekket uden fejl. v_5 er urørt. Prøven af v_5 kørte 50 minutter (147 skift, 0 fejl, 3011 -> 3124 MB) og blev stoppet for at prøve v_6 i stedet. Prøven af v_6 kørte 2½ time uden stop (447 skift, 0 mangler, 0 langsomme, 2937 -> 3117 MB, højest 44 % grafik og 65 grader).
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
+- 1.14.0 (26. dec., lavet på PC'en): nedbrud ved deckskift rettet i alle plugins (`ffgl/patch-sdk.sh`: SDK'et frigav et plugin, mens Resolume stadig spurgte det), ny effekt **LP Room Mask** (LPRM), Strings: Speed begge veje, Middle focus, Kick sensitivity; Mask Shapes: Fit the room; Room EQ: Opacity øverst og Silence wait/fade/level sidst. Testet i testværten (0 fejl), nedbrudstest og "Prøv plugins". Installeret på PC'en undtagen Silence-delen, som venter på Kenneths ja.
+- Aftenfilen **aften v_7** (93 kolonner) = v_6 plus 6 enkle byggeklodser i 1-6 (gamle kolonner +6), 92 Gas firkant, 93 tegnet fra video eller laget nedenunder. Alle klip: Audio = External, alt foldet sammen undtagen Dashboard. Tjekket i Resolume: værdier, 93 af 93 kolonner og 42 deckskift på 5 minutter uden nedbrud. Resolumes hukommelse voksede ca. 700 MB imens; tre af vores plugins, målt alene, voksede ikke.
+- **aften v_8** (klar, ikke åbnet i Resolume): v_7 plus blød slukning ved stilhed på de seks equalizer-klip. Laves og installeres med win-build/installer-v16.ps1.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
 **Virker**

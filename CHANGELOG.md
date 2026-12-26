@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0 – 26. dec. 2026
+- **Nedbrud ved deckskift rettet i alle plugins:** Resolume kunne spørge et plugin om dets parametre, netop som det blev lukket. Et lukket plugin bliver nu liggende i hukommelsen lidt endnu (`ffgl/patch-sdk.sh`)
+- Ny effekt **LP Room Mask**: viser et klip kun i bestemte dele af rummet, med tolv masker, bevægelse begge veje og åbning på lyd eller slag
+- LP Strings: **Speed** står stille på 50 % og løber hver sin vej under og over, yderst dobbelt så hurtigt som før. **Gemte klip skal regnes om:** ny = 0,5 + 0,5 × √((0,06 + 3 × gammel²) / 6,1). **Mountains** er samlet om midten (ny **Middle focus**, 0 = som før). **Bundle** er et stramt bundt, der åbner sig på bassen; **Kick sensitivity** bestemmer, hvor kraftig den skal være
+- LP Room EQ: **Opacity** øverst skruer hele klippet ned til ingenting. **Silence wait / fade / level**: fuldt tændt, så længe der er lyd, og blødt slukket efter fx 1,5 sekunds stilhed (0 = aldrig, som før)
+- LP Mask Shapes: **Fit the room** giver formerne billedets bredde, så en firkant fylder hele rummet. 0 = som før
+- Prøv plugins: LP Room Mask er med
+
 ## Hjemmesiden – 26. dec. 2026
 - Plugin-siden (resolume.html) og **Try the plugins** (try.html) er nu på engelsk. Den danske guide ligger på resolume-da.html, med link begge veje
 
