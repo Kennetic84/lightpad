@@ -1,5 +1,8 @@
 # Changelog
 
+## Hjemmesiden – 26. dec. 2026
+- Plugin-siden (resolume.html) og **Try the plugins** (try.html) er nu på engelsk. Den danske guide ligger på resolume-da.html, med link begge veje
+
 ## 1.13.0 – 26. dec. 2026
 - LP Wire Room: **Line glide**. Linjerne glider blødt gennem rummet, ens eller tilfældigt, med længde, tempo og et blødt skub på slaget. Slukket som standard, så gemte klip er uændrede
 

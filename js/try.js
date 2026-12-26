@@ -6,7 +6,7 @@ import { SH } from './plugin-shaders.js';
 const $ = s => document.querySelector(s);
 const cv = $('#view');
 const gl = cv.getContext('webgl2', { alpha: false, preserveDrawingBuffer: true, antialias: false });
-if(!gl){ $('#msg').textContent = 'Din browser kan ikke køre WebGL2 – prøv Chrome eller Safari (iOS 15+).'; throw new Error('no webgl2'); }
+if(!gl){ $('#msg').textContent = 'Your browser cannot run WebGL2. Try Chrome or Safari (iOS 15+).'; throw new Error('no webgl2'); }
 const FLOAT_OK = !!gl.getExtension('EXT_color_buffer_float');
 gl.getExtension('OES_texture_float_linear');
 let W = 768, H = 432;
@@ -379,7 +379,7 @@ const PLUGINS = {
         Edge: P[4], ColMode: P[9], Hue: P[10], Sat: P[11], Core: P[12], Glow: P[13], Wall: P[14] }); } },
 
   LPStrings: { title: 'LP Strings', source: true, params: [o('Form', 1, [['Silk', 0], ['Mountains', 1], ['Waves', 2], ['Bundle', 3], ['Diamonds', 4], ['Rings', 5]]), f('Strings (1-64)', .72), f('Thickness', .12), f('Wave height', .75), f('Spread', .5), f('Glow', .15),
-      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .25), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), o('Musik (kun her på siden)', 1, [['Høj', 1], ['Svag', .4], ['Stille', 0]])],
+      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .25), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), o('Music (only on this page)', 1, [['Loud', 1], ['Soft', .4], ['Silent', 0]])],
     init(s){ s.pos = new Float32Array(96); s.vel = new Float32Array(96); s.hist = new Float32Array(96 * 160); s.loud = 0; s.clock = 0; s.head = 0; s.acc = 0; s.time = 0; s.age = new Float32Array(6).fill(100); s.next = 0; s.last = null; s.cnt = -1; s.high = target(W, 64, 2);
       s.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); },
     free(s){ s.high.free(); gl.deleteTexture(s.tex); },
@@ -440,8 +440,8 @@ function renderParams(){
     if(p.kind === 'o') return `<label class="pr"><span>${p.name}</span><select data-i="${i}">${p.opts.map(([l, v]) => `<option value="${v}"${v === vals[i] ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
     if(p.kind === 'b') return `<label class="pr"><span>${p.name}</span><input type="checkbox" data-i="${i}"${vals[i] > .5 ? ' checked' : ''}></label>`;
     return `<label class="pr"><span>${p.name}</span><input type="range" min="0" max="1000" value="${Math.round(vals[i] * 1000)}" data-i="${i}"><b>${Math.round(vals[i] * 100)}</b></label>`;
-  }).join('') + `<button class="rst" id="reset">Nulstil til standard</button>`;
-  $('#ptitle').textContent = pl.title + (pl.source ? ' (kilde – laver sit eget billede)' : '');
+  }).join('') + `<button class="rst" id="reset">Reset to default</button>`;
+  $('#ptitle').textContent = pl.title + (pl.source ? ' (source: makes its own picture)' : '');
 }
 $('#params').addEventListener('input', e => { const el = e.target, i = +el.dataset.i; if(isNaN(i)) return;
   if(el.type === 'range'){ vals[i] = +el.value / 1000; el.nextElementSibling.textContent = Math.round(vals[i] * 100); }
@@ -457,12 +457,12 @@ async function setSource(s, quiet){
   if(s === 'cam'){
     try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = st; await video.play(); }
-    catch(e){ toast('Kunne ikke åbne kameraet: ' + (e.message || e)); return; }
+    catch(e){ toast('Could not open the camera: ' + (e.message || e)); return; }
   }
-  if(s === 'lp'){ toast('Henter Lightpad…'); if(!(await lpLoad())) return; }
+  if(s === 'lp'){ toast('Loading Lightpad…'); if(!(await lpLoad())) return; }
   source = s; $('#lpopts').hidden = s !== 'lp';
   document.querySelectorAll('#sources button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
-  if(!quiet && s !== 'file') toast({ dj: 'Testklip: DJ på scene', blobs: 'Testklip: lysklatter', text: 'Testklip: tekst og farver', lines: 'Testmønster: linjer på beatet', lp: 'Lightpad-visuals', cam: 'Kamera' }[s]);
+  if(!quiet && s !== 'file') toast({ dj: 'Test clip: DJ on stage', blobs: 'Test clip: light blobs', text: 'Test clip: text and colours', lines: 'Test pattern: lines on the beat', lp: 'Lightpad visuals', cam: 'Camera' }[s]);
 }
 $('#sources').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.s === 'file') $('#file').click(); else setSource(b.dataset.s); });
 $('#file').addEventListener('change', e => { const fl = e.target.files[0]; if(!fl) return;
@@ -482,12 +482,12 @@ $('#bypass').addEventListener('pointerdown', () => { bypass = true; $('#bypass')
 $('#full').addEventListener('click', () => { const el = $('#stage'); (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); });
 
 function toast(m){ const t = $('#msg'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
-function showErr(e){ console.error(e); $('#msg').textContent = 'Fejl: ' + (e.message || e).slice(0, 300); $('#msg').classList.add('show'); }
+function showErr(e){ console.error(e); $('#msg').textContent = 'Error: ' + (e.message || e).slice(0, 300); $('#msg').classList.add('show'); }
 
 // ── scenes: save a set-up in this browser, and share one as a link ──
 const SKEY = 'lightpad.try.scenes';
 const loadScenes = () => { try { return JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch(_){ return []; } };
-const saveScenes = a => { try { localStorage.setItem(SKEY, JSON.stringify(a)); } catch(_){ toast('Kunne ikke gemme i denne browser'); } };
+const saveScenes = a => { try { localStorage.setItem(SKEY, JSON.stringify(a)); } catch(_){ toast('Could not save in this browser'); } };
 const snapshot = name => ({ name, plugin: cur, source: ['cam', 'file'].includes(source) ? 'dj' : source, bpm: +tempo.bpm.toFixed(2), vals: vals.map(v => +(+v).toFixed(4)), lpfx: LP.fx, lppal: LP.pal });
 function applyScene(sc){
   if(!PLUGINS[sc.plugin]) return; pick(sc.plugin);
@@ -497,18 +497,18 @@ function applyScene(sc){
 }
 function renderScenes(){
   const a = loadScenes();
-  $('#scenes').innerHTML = a.map((sc, i) => `<span class="sc"><button data-load="${i}">${sc.name.replace(/[<>&]/g, '')}</button><button class="x" data-del="${i}" title="Slet">✕</button></span>`).join('')
-    || '<span style="color:var(--dim);font-size:14px">Ingen gemte scener endnu – stil noget fedt op og tryk Gem scene.</span>';
+  $('#scenes').innerHTML = a.map((sc, i) => `<span class="sc"><button data-load="${i}">${sc.name.replace(/[<>&]/g, '')}</button><button class="x" data-del="${i}" title="Delete">✕</button></span>`).join('')
+    || '<span style="color:var(--dim);font-size:14px">No saved scenes yet. Set up something cool and press Save scene.</span>';
 }
-$('#save').addEventListener('click', () => { const n = (prompt('Navn på scenen:', PLUGINS[cur].title.replace('LP ', '') + ' ' + (loadScenes().length + 1)) || '').trim(); if(!n) return;
-  const a = loadScenes(); a.push(snapshot(n.slice(0, 40))); saveScenes(a); renderScenes(); toast('Gemt: ' + n); });
+$('#save').addEventListener('click', () => { const n = (prompt('Name of the scene:', PLUGINS[cur].title.replace('LP ', '') + ' ' + (loadScenes().length + 1)) || '').trim(); if(!n) return;
+  const a = loadScenes(); a.push(snapshot(n.slice(0, 40))); saveScenes(a); renderScenes(); toast('Saved: ' + n); });
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const a = loadScenes();
   if(b.dataset.load){ const sc = a[+b.dataset.load]; if(sc){ applyScene(sc); toast(sc.name); } }
-  if(b.dataset.del){ const sc = a[+b.dataset.del]; if(sc && confirm('Slet "' + sc.name + '"?')){ a.splice(+b.dataset.del, 1); saveScenes(a); renderScenes(); } } });
+  if(b.dataset.del){ const sc = a[+b.dataset.del]; if(sc && confirm('Delete "' + sc.name + '"?')){ a.splice(+b.dataset.del, 1); saveScenes(a); renderScenes(); } } });
 $('#share').addEventListener('click', async () => { const sc = snapshot('');
   const url = location.origin + location.pathname + '#' + sc.plugin + '|' + sc.source + '|' + sc.bpm + '|' + sc.vals.join(',') + '|' + sc.lpfx + '|' + sc.lppal;
-  try { if(navigator.share) await navigator.share({ title: 'Lightpad – ' + PLUGINS[cur].title, url }); else { await navigator.clipboard.writeText(url); toast('Link kopieret'); } }
-  catch(_){ try { await navigator.clipboard.writeText(url); toast('Link kopieret'); } catch(__){ prompt('Kopiér linket:', url); } } });
+  try { if(navigator.share) await navigator.share({ title: 'Lightpad – ' + PLUGINS[cur].title, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } }
+  catch(_){ try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch(__){ prompt('Copy the link:', url); } } });
 function sceneFromHash(){ const h = decodeURIComponent(location.hash.slice(1)); if(!h) return false;
   const [plugin, src, bpm, v, lpfx, lppal] = h.split('|'); if(!PLUGINS[plugin]) return false;
   applyScene({ plugin, source: src, bpm: +bpm || 0, vals: v ? v.split(',').map(Number) : null, lpfx, lppal: lppal != null && lppal !== '' ? +lppal : null }); return true; }
