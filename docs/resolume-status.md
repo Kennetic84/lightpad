@@ -27,6 +27,8 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.12.0 (26. dec., lavet på PC'en): ny effekt **LP Fire 2** (LPF2), og **Mountains** i LP Strings tegnes nu af musikken (96 bånd, flad ved stilhed). Testet i testværten (alle parametre i yderstillinger, 0 fejl; ved 1080p 1,0-1,2 ms), på "Prøv plugins" og i Resolume. Installeret på PC'en 26. dec.; den gamle LPStrings.dll er gemt på PC'en.
 - Aftenfilen **aften v_3** (78 kolonner) = v_2 plus 8 ild-looks i kolonne 71-78. Alle gemte værdier, alle kolonner og de 64 nye knapper er tjekket. v_2 er urørt. Kenneth er meget glad for 71-78.
 - Mangler: rigtig musik gennem de nye bjerge og ilden, og en prøve på den rigtige væg.
+- Aftenfilen **aften v_4** (90 kolonner) = v_3 plus 10 ild-kombinationer i kolonne 81-90. Tjekket i Resolume: værdier, kolonner og knapper.
+- 1.13.0 (26. dec., lavet på PC'en): **Line glide** i LP Wire Room (fem nye parametre sidst i listen). Testet i testværten (0 fejl, 0,23 ms ved 1080p; slukket = samme billede som før) og på "Prøv plugins". Endnu ikke installeret i Resolume. **aften v_5** (96 kolonner, glid i 91-96) ligger klar på PC'en og kræver den nye LPWireRoom.dll.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)

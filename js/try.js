@@ -323,20 +323,22 @@ const PLUGINS = {
       f('Checkerboard', 0), f('Colour A', .38), f('Colour B', .8), f('Saturation', .8), b('Swap colours on hit', 0), f('Centre X', .5), f('Centre Y', .5),
       o('Blend', 0, [['Room only', 0], ['Add over clip', 1], ['Clip on the walls', 2], ['Clip in the lines', 3]]),
       o('Layout', 0, [['Whole screen', 0], ['Back wall + side columns', 1]]), f('Back wall: left edge', .35), f('Back wall: right edge', .65), f('Side columns: length', .35),
-      b('Show the back wall', 1), b('Endless depth', 0), f('Clip amount', 1), o('Beam count', 0, [['One', 0], ['Two', 1]])],
-    init(s){ s.pulses = []; s.now = 0; s.last = -1; s.n = 0; s.scroll = 0; },
+      b('Show the back wall', 1), b('Endless depth', 0), f('Clip amount', 1), o('Beam count', 0, [['One', 0], ['Two', 1]]),
+      f('Line glide', 0), f('Glide length', .5), f('Glide speed', .4), f('Glide random (alike - random)', .7), f('Glide push on hit', .3)],
+    init(s){ s.glide = s.push = s.shove = 0; s.pulses = []; s.now = 0; s.last = -1; s.n = 0; s.scroll = 0; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[10]), per = Math.max(.02, t.per);
-      if(t.hit !== s.last){ s.last = t.hit; s.n++; s.pulses.push({ t0: s.now - t.since, odd: s.n & 1 }); if(s.pulses.length > 16) s.pulses.shift(); }
+      if(t.hit !== s.last){ if(s.last >= 0) s.push = 1; s.last = t.hit; s.n++; s.pulses.push({ t0: s.now - t.since, odd: s.n & 1 }); if(s.pulses.length > 16) s.pulses.shift(); }
       const travel = 1 + P[11] * 7; s.pulses = s.pulses.filter(q => (s.now - q.t0) / (per * travel) <= 1.15);
       const A = new Float32Array(16), K = new Float32Array(16); let n = 0;
       for(const q of s.pulses){ const a = (s.now - q.t0) / (per * travel); if(a < 0) continue; A[n] = a; K[n] = q.odd; n++; }
       const sp = (P[6] - .5) * 2, spd = Math.abs(sp) < .04 ? 0 : sp;
       s.scroll = P[7] > .5 ? (t.beats * spd) % 1000 : (s.scroll + dt * spd * 1.5) % 1000;
+      s.push *= Math.exp(-dt / .35); s.shove += (s.push - s.shove) * (1 - Math.exp(-dt / .06)); s.glide = (s.glide + dt * (P[35] * P[35] * .9 + s.shove * P[37] * .8)) % 1024;
       const sw = P[21] > .5 && (s.last & 1);
       pass('LPWireRoom_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], PA: A, PK: K, NP: n, Res: [W, H], Depth: .4 + P[0] * P[0] * 9, Grid: Math.floor(1 + P[1] * 23 + .001), Spacing: .08 + P[2] * .9,
         Thick: .35 + P[3] * 4.5 + Math.max(0, (P[3] - .8) / .2) ** 2 * 9, LineAmt: Math.min(1, P[3] / .2), Glow: P[4], Fog: P[5], Scroll: s.scroll, Pulse: P[8], PMode: P[9], PDir: P[12], PWidth: .03 + P[13] * .5, Beam: P[14], BeamPos: P[15], BeamW: .02 + P[16] * .6,
         Check: P[17], HueA: sw ? P[19] : P[18], HueB: sw ? P[18] : P[19], Sat: P[20], Centre: [P[22], P[23]], Blend: P[24],
-        Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30], ClipAmt: P[31], Beam2: P[32] }); } },
+        Layout: P[25], BackLR: [Math.min(P[26], P[27] - .02), Math.max(P[27], Math.min(P[26], P[27] - .02) + .02)], SideLen: .3 + P[28] * P[28] * 8, BackOn: P[29], Inf: P[30], ClipAmt: P[31], Beam2: P[32], GAmt: P[33], GLen: .08 + P[34] * P[34] * 1.6, GPhase: s.glide, GRnd: P[36] }); } },
 
   LPMotionMask: { title: 'LP Motion Mask', clip: 'dj', params: [f('Sensitivity', .55), f('Noise filter', .35), f('Grow', .35), f('Trail', .3), f('Softness', .35), f('Ignore light changes', .5),
       o('Show', 0, [['Moving parts', 0], ['Mask (set-up)', 1], ['Still parts', 2]]), o('Background', 0, [['Black', 0], ['Transparent', 1]])],

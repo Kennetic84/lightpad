@@ -4,6 +4,7 @@
 //  • travel: the room scrolls towards you or away (free speed, or locked to the BPM)
 //  • pulses: launched on each hit and run into (or out of) the room; "Reveal" shows only what a pulse lights up
 //  • beam: a band of depth that is visible – put an envelope on Beam position in Resolume to sweep it
+//  • line glide: every line is a piece of light that slides softly along its own path, all alike or at random
 //  • checkerboard cells in colour A/B, colour swap on each hit
 //  • blend: room only, added over the clip, the clip mapped onto the walls, or the clip only inside the lines
 #include "LPCommon.h"
@@ -17,7 +18,8 @@ enum : FFUInt32 {
 	P_BEAM, P_BEAMPOS, P_BEAMW,
 	P_CHECK, P_HUEA, P_HUEB, P_SAT, P_SWAP,
 	P_CX, P_CY, P_BLEND,
-	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_CLIPAMT, P_TRIG, P_KSENS, P_BEAMN, P_COUNT, P_FFT = P_COUNT
+	P_LAYOUT, P_BACKL, P_BACKR, P_SIDELEN, P_BACKWALL, P_INF, P_CLIPAMT, P_TRIG, P_KSENS, P_BEAMN,
+	P_GLIDE, P_GLEN, P_GSPEED, P_GRANDOM, P_GHIT, P_COUNT, P_FFT = P_COUNT
 };
 static const int MAXP = 16;
 
@@ -72,6 +74,11 @@ public:
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		SetOptionParamInfo( P_BEAMN, "Beam count", 2, p[ P_BEAMN ] );
 		SetParamElementInfo( P_BEAMN, 0, "One", 0.f ); SetParamElementInfo( P_BEAMN, 1, "Two", 1.f );
+		SetParamInfof( P_GLIDE, "Line glide", FF_TYPE_STANDARD );
+		SetParamInfof( P_GLEN, "Glide length", FF_TYPE_STANDARD );
+		SetParamInfof( P_GSPEED, "Glide speed", FF_TYPE_STANDARD );
+		SetParamInfof( P_GRANDOM, "Glide random (alike - random)", FF_TYPE_STANDARD );
+		SetParamInfof( P_GHIT, "Glide push on hit", FF_TYPE_STANDARD );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -95,6 +102,7 @@ public:
 		const float per = t.per > .02f ? t.per : .02f;
 		if( (long long)t.hit != lastHit )
 		{
+			if( lastHit >= 0 ) push = 1.f;
 			lastHit = (long long)t.hit; ++launched;
 			pulses.push_back( { now - t.since, (float)( launched & 1 ) } );
 			while( (int)pulses.size() > MAXP ) pulses.pop_front();
@@ -106,6 +114,10 @@ public:
 		// travel through the room: free speed, or a whole depth step per beat
 		const float sp = ( p[ P_SPEED ] - .5f ) * 2.f; const float spd = std::fabs( sp ) < .04f ? 0.f : sp;
 		if( p[ P_SYNC ] > .5f ) scroll = (float)std::fmod( beats * spd, 1000.0 ); else scroll = (float)std::fmod( scroll + dt * spd * 1.5f, 1000.0 );
+
+		// the glide: a steady slide, and a soft shove on every hit that dies away again
+		push *= std::exp( -dt / .35f ); shove += ( push - shove ) * ( 1.f - std::exp( -dt / .06f ) );
+		glide = std::fmod( glide + dt * ( p[ P_GSPEED ] * p[ P_GSPEED ] * .9 + shove * p[ P_GHIT ] * .8 ), 1024.0 );
 
 		ScopedShaderBinding sb( sh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle );
@@ -131,6 +143,7 @@ public:
 		const float bl = std::min( p[ P_BACKL ], p[ P_BACKR ] - .02f ), br = std::max( p[ P_BACKR ], bl + .02f );
 		sh.Set( "Layout", p[ P_LAYOUT ] ); sh.Set( "BackLR", bl, br );
 		sh.Set( "SideLen", .3f + p[ P_SIDELEN ] * p[ P_SIDELEN ] * 8.f ); sh.Set( "BackOn", p[ P_BACKWALL ] ); sh.Set( "Inf", p[ P_INF ] ); sh.Set( "ClipAmt", p[ P_CLIPAMT ] );
+		sh.Set( "GAmt", p[ P_GLIDE ] ); sh.Set( "GLen", .08f + p[ P_GLEN ] * p[ P_GLEN ] * 1.6f ); sh.Set( "GPhase", (float)glide ); sh.Set( "GRnd", p[ P_GRANDOM ] );
 		quad.Draw();
 		return FF_SUCCESS;
 	}
@@ -138,8 +151,9 @@ public:
 private:
 	struct Pulse { double t0; float odd; };
 	float p[ P_COUNT ] = { .45f, .35f, .3f, .2f, .25f, .5f, .5f, 0.f,  .8f, 0.f, .25f, .3f, 0.f, .25f,  0.f, .5f, .25f,
-		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f, 1.f,  0.f, .5f,  0.f };
+		0.f, .38f, .8f, .8f, 0.f,  .5f, .5f, 0.f,  0.f, .35f, .65f, .35f, 1.f, 0.f, 1.f,  0.f, .5f,  0.f,  0.f, .5f, .4f, .7f, .3f };
 	std::deque< Pulse > pulses; double now = 0; float scroll = 0; long long lastHit = -1, launched = 0;
+	double glide = 0; float push = 0, shove = 0;
 	std::vector< float > fft;
 	void ReadFFT(){ const ParamInfo* pi = FindParamInfo( P_FFT ); fft.resize( pi ? pi->elements.size() : 0 ); for( size_t i = 0; i < fft.size(); ++i ) fft[ i ] = pi->elements[ i ].value; }
 	lp::Trigger trig;
@@ -152,6 +166,7 @@ uniform sampler2D InputTexture; uniform vec2 MaxUV, Res, Centre;
 uniform float PA[16], PK[16]; uniform int NP;
 uniform vec2 BackLR; uniform float Layout, SideLen, BackOn, Inf, ClipAmt;
 uniform float Depth, Grid, Spacing, Thick, LineAmt, Glow, Fog, Scroll, Pulse, PMode, PDir, PWidth, Beam, Beam2, BeamPos, BeamW, Check, HueA, HueB, Sat, Blend;
+uniform float GAmt, GLen, GPhase, GRnd;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_COMMON + R"(
 vec3 hue(float h, float s){ vec3 c = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return mix(vec3(1.), c, s); }
@@ -160,6 +175,18 @@ float lineOf(float u, float T){ float w = fwidth(u); float d = abs(fract(u + .5)
   return l * (1. - smoothstep(.25, .6, w)); }                     // fade lines out where they get denser than the pixels
 float gridLine(float u){ return lineOf(u, Thick); }
 float glowLine(float u){ float w = fwidth(u); float d = abs(fract(u + .5) - .5) / max(w, 1e-5); return exp(-d / (3. + Thick * 3.)) * (1. - smoothstep(.15, .5, w)); }
+float gh(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+// alike: every other line half a turn later, so the room never goes dark
+// line glide: which part of a line is lit. u = 0..1 along the line, id = which line. x = lit, y = the bright front end
+vec2 glideOn(float u, float id){
+  float ph = GPhase * (1. + GRnd * (gh(id) - .5) * 1.3) + GRnd * gh(id + 17.3) + (1. - GRnd) * .5 * mod(id, 2.), n = floor(ph), x = ph - n;
+  if(gh(id * 1.7 + n * 7.1) < GRnd * .5) u = 1. - u;               // at random, up to half of them run the other way
+  float len = GLen * (1. - GRnd * .75 * gh(id * 2.3 + n * 3.7)), soft = min(.35, len * .8);
+  float head = x * (1. + len + soft + .04) - .02;                   // starts and ends outside the line, so it never pops
+  float on = smoothstep(head - len - soft, head - len * .5, u) * (1. - smoothstep(head - .012, head + .012, u));
+  float d = (head - u) / .07;
+  return vec2(mix(1., on, GAmt), on * exp(-max(d, 0.)) * GAmt);
+}
 void main(){
   float asp0 = Res.x / max(Res.y, 1.);
   // layout: the whole screen is the room, or the room sits on the back wall and the side columns carry its walls
@@ -192,7 +219,7 @@ void main(){
   // the room's corners and draw a false diagonal
   vec2 g = (bw * .5 + .5) * Grid;
   float aW = (q.y / (s * W.y) * .5 + .5) * Grid, aF = (q.x / (s * W.x) * .5 + .5) * Grid, aS = uv.y * Grid;
-  float lBack = max(gridLine(g.x), gridLine(g.y)), gBack = max(glowLine(g.x), glowLine(g.y));
+  float lGx = gridLine(g.x), lGy = gridLine(g.y), gGx = glowLine(g.x), gGy = glowLine(g.y);
   float lDepth = gridLine(uDepth), gDepth = glowLine(uDepth);
   float thin = Thick * mix(1., min(.25 + s, 1.), smoothstep(0., .5, Fog));
   float lW = lineOf(aW, thin), lF = lineOf(aF, thin), gW = glowLine(aW), gF = glowLine(aF), lS = gridLine(aS), gS = glowLine(aS);
@@ -202,10 +229,20 @@ void main(){
   float inw = 1. - smoothstep(.12, .5, fwidth(uDepth));
   float far = mix(1., inw * smoothstep(.0, .55, s), smoothstep(0., .5, Fog));
   lW *= far; lF *= far; gW *= far * far; gF *= far * far;
+  float tip = 0.;                                                   // light at the front end of a gliding line
+  if(GAmt > 0.){
+    float into = clamp((1. - s) / max(1. - back, 1e-3), 0., 1.), ring = floor(uDepth + .5), side = wall ? (q.x > 0. ? 100. : 200.) : (q.y > 0. ? 300. : 400.);
+    vec2 a1, a2;                                                    // a1: lines across the room, a2: lines into the room
+    if(region != 0){ a1 = glideOn(uv.y, ring + 500. * float(region)); a2 = glideOn((zs + SideLen) / SideLen, floor(aS + .5) + 37. * float(region)); lDepth *= a1.x; gDepth *= a1.x; lS *= a2.x; gS *= a2.x; tip = max(lDepth * a1.y, lS * a2.y); }
+    else if(onBack){ a1 = glideOn(bw.y * .5 + .5, floor(g.x + .5) + 610.); a2 = glideOn(bw.x * .5 + .5, floor(g.y + .5) + 710.); lGx *= a1.x; gGx *= a1.x; lGy *= a2.x; gGy *= a2.x; tip = max(lGx * a1.y, lGy * a2.y); }
+    else { a1 = glideOn(across * .5 + .5, ring + side); a2 = glideOn(into, floor((wall ? aW : aF) + .5) + side * 1.37); lDepth *= a1.x; gDepth *= a1.x; lW *= a2.x; gW *= a2.x; lF *= a2.x; gF *= a2.x; tip = max(lDepth * a1.y, (wall ? lW : lF) * a2.y); }
+  }
+  float lBack = max(lGx, lGy), gBack = max(gGx, gGy);
   float showBack = BackOn > .5 && Inf < .5 ? 1. : 0.;
   float line = region != 0 ? max(lDepth, lS) : onBack ? lBack * showBack : max(lDepth, wall ? lW : lF);
   float glow = region != 0 ? max(gDepth, gS) : onBack ? gBack * showBack : max(gDepth, wall ? gW : gF);
-  line *= LineAmt; glow *= LineAmt;                                 // thickness 0: lines and their glow are gone
+  if(region == 0 && onBack) tip *= showBack;
+  line *= LineAmt; glow *= LineAmt; tip *= LineAmt;                                 // thickness 0: lines and their glow are gone
   // checkerboard cells
   float cell = onBack && region == 0 ? showBack * mod(floor((bw.x * .5 + .5) * Grid) + floor((bw.y * .5 + .5) * Grid), 2.) : mod(floor(uDepth) + floor(uAcross), 2.);
   // pulses: bands of light that run through the depth of the room
@@ -228,7 +265,7 @@ void main(){
   float fog = mix(1., exp(-zn * 2.6), Fog);
   vec3 cA = hue(HueA, Sat), cB = hue(HueB, Sat);
   float boost = 1. + Pulse * pl * 2.5 * (PMode < .5 ? 1. : .4);
-  vec3 lineCol = cA * (line + glow * Glow * .8) * boost;
+  vec3 lineCol = cA * (line + glow * Glow * .8) * boost + mix(cB, vec3(1.), .5) * tip * .9;
   vec3 cellCol = (cell > .5 ? cA : cB) * Check * .55;
   if(PMode > 1.5) cellCol += (cell > .5 ? cB : cA) * pl * Pulse * .9;   // flash cells
   vec3 room = (lineCol + cellCol) * fog * vis;

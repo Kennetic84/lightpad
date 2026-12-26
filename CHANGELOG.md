@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.13.0 – 26. dec. 2026
+- LP Wire Room: **Line glide**. Linjerne glider blødt gennem rummet, ens eller tilfældigt, med længde, tempo og et blødt skub på slaget. Slukket som standard, så gemte klip er uændrede
+
 ## 1.12.0 – 26. dec. 2026
 - Ny effekt **LP Fire 2**: ild regnet ud som strømmende luft, med hvirvler, røg, gløder og varmedis. Kan brænde på billedet eller fra gulvet, og tegnes som tynde kanter. LP Fire er uændret
 - LP Strings, **Mountains**: linjerne er ikke længere en fast tegning. Hvert punkt følger sin egen tone, stilhed giver flade linjer, og høj musik giver høje, takkede toppe. Musikken deles i 96 bånd i stedet for 24
