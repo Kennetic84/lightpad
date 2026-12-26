@@ -2,7 +2,7 @@
 # Resolume may still ask a plugin about its parameters (from another thread) at the very moment the plugin is being closed,
 # for example when you switch decks. The SDK frees the plugin at once, and the question then reads freed memory and crashes
 # Resolume. This keeps a closed plugin in memory for half a minute, and the one the questions go to for as long as the
-# file is loaded. usage: ffgl/patch-sdk.sh <path to FFGL SDK>
+# file is loaded. Run by every job in .github/workflows/ffgl.yml. usage: ffgl/patch-sdk.sh <path to FFGL SDK>
 set -e
 F="$1/source/lib/ffgl/FFGL.cpp"
 grep -q lpRetire "$F" && exit 0
