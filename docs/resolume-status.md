@@ -1,9 +1,9 @@
-# Resolume – status 25. dec. 2026
+# Resolume – status 26. dec. 2026
 
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **25. dec. 2026:** PC'en er logget ind på GitHub og pusher nu selv til main. Alt arbejde foregår i tråden på PC'en. **Fast regel:** læs denne fil først, og opdater den + push til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
 ## Plugins
-- 15 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
+- 19 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.
 - Computeren på stedet har nu alle 15 plugins fra 1.10.17 (main 130ecfb, installeret 25. dec. kl. 19.33 med Resolume lukket). De gamle ligger i `Resolume Arena/Backup LP-plugins 24-12`. Kl. 20.02 blev LP Strobe, LP Column Glitch og LP Flow Field skiftet til 1.10.18 (bygget på PC'en af samme kilde).
 - Gemte kompositioner bruger parametrenes navne: omdøb eller fjern ikke parametre, og tilføj nye til sidst.
@@ -20,6 +20,9 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - 1.10.20 (25. dec., lavet på PC'en): **Rate** går fra langsom til hurtig (2 bars først) i LP Mask Shapes, Wall Chase, Flow Field og Kick Rider. Resolume gemmer selve hastigheden, ikke pladsen, så rækkefølgen kan ændres uden at røre gemte klip. Installeret kl. 21.20 og tjekket i Resolume med v_8: alle klip har den gemte hastighed.
 - 1.10.21 (25. dec., lavet på PC'en): LP Wall Chase **Edge feather** er en del af faden. Helt tændt = ingen kant (intet mørkt gitter), på vej ud slukker siderne først, og naboer på bagvæggen og firkanter går blødt over i hinanden. 0 = hele brikken fader ens. Navne og gemte værdier er uændrede. Testet i testværten, i Prøv plugins og i Resolume med v_11.
 - 1.10.22 (25. dec., lavet på PC'en): LP Wire Room: gitterlinjerne fader ud i dybden sammen med dybdelinjerne, ny **Beam count** sidst i listen. LP Mask Shapes: Bands hopper ikke mere. LP Wall Chase: S-formet fade i øverste halvdel. LP Fire/Fireworks: nye viste navne (SetParamDisplayName med event); de gemte navne er de samme. Testet i testværten og i Resolume med v_12.
+- 1.11.0 (26. dec., lavet på PC'en): fire nye: kilderne **LP Strings** (LPSG) og **LP Room EQ** (LPEQ), effekterne **LP Line Draw** (LPLD) og **LP Grunge** (LPGR). Testet i testværten (alle parametre i yderstillinger, 0 fejl; ved 1080p 0,1-1,3 ms), på "Prøv plugins" i browseren og i Resolume. Installeret på PC'en 26. dec.
+- Aftenfilen **aften v_2** (69 kolonner) = v_1 plus 20 klip i kolonne 51-59 og 61-69: 51-59 LP Strings, 61-65 LP Room EQ, 66-67 storm med ny maske, 68-69 tegnet med LP Line Draw. Knap 8 "Slid" = LP Grunge Amount. Stil: mørk techno, hvid eller dyb rød. v_1 er urørt.
+- Tjekket i v_2: gemte værdier og alle 160 knapper på de nye klip. Prøven af v_1 blev stoppet efter 23 minutter på Kenneths ønske: 70 skift, ingen fejl, hukommelse 2713 -> 2725 MB. Den lange prøve (3 timer) er altså ikke gennemført, og de nye plugins er kun prøvet kort og uden rigtig musik.
 - Mac-zippen er stadig 1.10.17: GitHub havde ingen ledig Mac-maskine til 1.10.18 og 1.10.19.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
