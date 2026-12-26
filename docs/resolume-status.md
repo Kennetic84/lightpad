@@ -36,6 +36,10 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - Aftenfilen **aften v_7** (93 kolonner) = v_6 plus 6 enkle byggeklodser i 1-6 (gamle kolonner +6), 92 Gas firkant, 93 tegnet fra video eller laget nedenunder. Alle klip: Audio = External, alt foldet sammen undtagen Dashboard. Tjekket i Resolume: værdier, 93 af 93 kolonner og 42 deckskift på 5 minutter uden nedbrud. Resolumes hukommelse voksede ca. 700 MB imens; tre af vores plugins, målt alene, voksede ikke.
 - Aftenfilen **aften v_8** = v_7 (gemt kl. 19.10) plus blød slukning ved stilhed på de seks equalizer-klip. Åbnet i Resolume 26. dec. kl. 19.11: alle værdier og 93 af 93 kolonner er tjekket. Mangler rigtig musik og LED-væggen.
 
+## Næste update (samles stadig, byg først når Kenneth siger til)
+1. **LP Wall Chase, navn:** "Chase pattern" skal hedde **"Pattern chase"**, så Pattern kan ses på dashboardet. Resolume gemmer efter navn: enten regnes gemte klip, presets og dashboard-links om, eller også ændres kun det viste navn (ikke bekræftet, at Resolume viser det). Prøv det først.
+2. **LP Wall Chase, forskydning** (ny fader sidst i listen, fx "Offset"): felterne skifter efter hinanden, hver med sin egen forsinkelse, men stadig i takt med musikken. 0 = alle samtidig som nu. Især til Random. Skal på en fader i dashboardet på Wall Chase-klippene.
+
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)
 **Virker**
 - Arena starter med v_3 uden at crashe, og alle 14 plugins bliver indlæst.
