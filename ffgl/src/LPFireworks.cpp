@@ -102,21 +102,24 @@ vec3 rocket(vec2 p, vec2 c, float t, float L, float s){        // t runs -L .. 0
   return vec3(1., .82, .55) * o; }
 vec3 shell(vec2 p, vec2 c, float t, float s, float R, vec3 col){
   vec2 d = p - c; float tau = trailT();
-  if(length(d - gravAt(t) * .5) > R * 1.3 + .1 + .06 * t * t) return vec3(0.);
+  if(length(d - gravAt(t) * .5) > R * 1.3 + .1 + .5 * length(gravAt(t))) return vec3(0.);
   float NS = 24. + floor(h11(s * 7.1) * 14.);
   float ka = floor(atan(d.y, d.x) / TAU * NS + .5); vec2 g = gravAt(t);
   float kb = floor(atan(d.y - g.y, d.x) / TAU * NS + .5); kb -= NS * floor((kb - ka) / NS + .5);
-  float klo = min(ka, kb) - 1., khi = min(max(ka, kb) + 1., klo + 6.);
+  float klo = min(ka, kb) - 1., khi = max(ka, kb) + 1.;
+  if(khi - klo > NS * .35){ klo = 0.; khi = NS - 1.; }   // close to the burst any spoke can reach (leaving some out made dark holes there)
   float w = .003 + R * .007, life = 1. - t / 2.6; life *= life;
   float o = 0., tro = 0.;
-  for(int j = 0; j < 7; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, NS); float hk = h11(k * 1.37 + s * 11.);
+  for(int j = 0; j < 39; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, NS); float hk = h11(k * 1.37 + s * 11.);
     float ang = (k + (hk - .5) * .35) / NS * TAU; vec2 dir = vec2(cos(ang), sin(ang)); float m = .7 + .45 * hk;
     float tw = t > 1.1 ? step(.35, h11(k + floor(Time * 24.) * .73 + s)) : 1.;
     vec2 P0 = dir * reachAt(t, R) * m + gravAt(t);
     o += exp(-length(d - P0) / w) * 2. * tw;
-    for(int i = 1; i <= 4; i++){ float tk = max(t - tau * float(i) / 4., 0.);
+    float tl = 0.;   // the streak: eight short pieces, so it bends softly; the brightest piece counts, so the joints do not show
+    for(int i = 1; i <= 8; i++){ float tk = max(t - tau * float(i) / 8., 0.);
       vec2 P = dir * reachAt(tk, R) * m + gravAt(tk);
-      tro += exp(-sdSeg(d, P0, P) / (w * (.7 + Trails * .5))) * (1.1 - float(i) * .2 * (1. - .6 * Trails)) * tw; P0 = P; if(tk <= 0.) break; } }
+      tl = max(tl, exp(-sdSeg(d, P0, P) / (w * (.7 + Trails * .5))) * (1.15 - float(i) * .1 * (1. - .6 * Trails))); P0 = P; if(tk <= 0.) break; }
+    tro += tl * tw; }
   vec3 hot = mix(vec3(1., .97, .9), col, smoothstep(0., .45, t));
   return hot * (o * life + tro * (1. + Trails * Trails * 1.5) * pow(max(life, 0.), 1. - .6 * Trails))
        + vec3(1., .9, .7) * exp(-t * 14.) * exp(-length(d) / (.03 + R * .06)) * 1.2; }

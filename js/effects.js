@@ -617,7 +617,7 @@ float glitter(vec2 p, float amt){ vec2 g = p * 46.; vec2 id = floor(g); float h 
 float reachAt(float t, float R){ return R * (1. - exp(-3.2 * max(t, 0.))); }   // fast out, then slowing down
 vec2 gravAt(float t){ return vec2(0., -.09 * t * t); }                        // gravity pulls the whole shell down
 float trailT(){ return .06 + uFwTrail * .7 + uFwTrail * uFwTrail * 1.9; }   // top of the fader = very long streaks (≈2.7 s of path)                                 // how many seconds of path each spark drags behind it
-float spark(vec2 p, float k){ return .55 + .45 * step(.4, h21(floor(p * 260.) + floor(uTime * 26.) + k)); }   // trails crackle a little
+float spark(vec2 p, float k){ return .55 + .45 * step(.4, h21(floor(p * max(260., uRes.y * .5)) + floor(uTime * 26.) + k)); }   // trails crackle a little
 // the rocket going up – it arrives at c when t = 0
 vec3 rocket(vec2 p, vec2 c, float t, float s){
   if(t < -.75 || t >= 0. || p.y > c.y + .08) return vec3(0);
@@ -637,11 +637,12 @@ vec3 shell(vec2 p, vec2 c, float t, float s, float R){
   float ka = floor(atan(d.y, d.x) / TAU * N + .5); vec2 g = gravAt(t);
   float kb = floor(atan(d.y - g.y, d.x) / TAU * N + .5), kc = floor(atan(d.y - g.y * .5, d.x) / TAU * N + .5);
   kb -= N * floor((kb - ka) / N + .5); kc -= N * floor((kc - ka) / N + .5);
-  float klo = min(ka, min(kb, kc)) - 1., khi = min(max(ka, max(kb, kc)) + 1., klo + 3. + 5. * uFwTrail);   // fewer to check when the streaks are short
+  float klo = min(ka, min(kb, kc)) - 1., khi = max(ka, max(kb, kc)) + 1.;
+  if(khi - klo > N * .35){ klo = 0.; khi = N - 1.; }   // close to the burst any spoke can reach (leaving some out made dark holes there)
   float w = .0035 + R * .008, life = 1. - t / 2.6; life *= life;
   vec3 col = tint(gold(.55 + .45 * h11(s * 3.7)), h11(s * 5.3));
   float o = 0., tro = 0., sp = spark(p, s);
-  for(int j = 0; j < 9 + uNU; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, N); float hk = h11(k * 1.37 + s * 11.);
+  for(int j = 0; j < 41 + uNU; j++){ float k = klo + float(j); if(k > khi) break; k = mod(k, N); float hk = h11(k * 1.37 + s * 11.);
     float ang = (k + (hk - .5) * .35) / N * TAU; vec2 dir = vec2(cos(ang), sin(ang)); float m = .7 + .45 * hk;
     float tw = t > 1.1 ? step(.35, h11(k + floor(uTime * 24.) * .73 + s)) : 1.;   // crackles as it dies
     vec2 P0 = dir * reachAt(t, R) * m + gravAt(t);

@@ -3,6 +3,10 @@
 ## Hjemmesiden – 26. dec. 2026
 - Plugin-siden (resolume.html) og **Try the plugins** (try.html) er nu på engelsk. Den danske guide ligger på resolume-da.html, med link begge veje
 
+## 1.13.1 – 26. dec. 2026
+- LP Fireworks: halerne er bløde kurver uden knæk og prikker, og de sorte huller midt i skuddene er væk
+- LP Countdown og Lightpads New Year: fine gnister i alle opløsninger (de blev firkantede på store skærme), og ingen huller i skuddene. På væggen ser det ud som før
+
 ## 1.13.0 – 26. dec. 2026
 - LP Wire Room: **Line glide**. Linjerne glider blødt gennem rummet, ens eller tilfældigt, med længde, tempo og et blødt skub på slaget. Slukket som standard, så gemte klip er uændrede
 
