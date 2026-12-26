@@ -24,8 +24,10 @@ together in the middle. 20 even columns fit the sides but land half a module off
   (.375–.625, off / one slice / five slices); Squares splits each column in three (one 1.2 m cabinet, 72 x 72 px).
 - **LP Kick Rider** (source, LPKR): up to 3 light trails (24 segments each) moved on the CPU, turned 90 degrees on each hit;
   the shader finds the floor and the standing light walls per pixel (ray against the floor and each segment's plane).
+- **LP Fire 2** (effect, LPF2): a small fluid simulation (curl, velocity, divergence, 22 pressure steps, gradient) carries heat and
+  smoke; embers are points in a float texture. Its colours are `GLSL_FIRE` in LPCommon.h.
 - **LP Strings** (source, LPSG): the heights of up to 64 strings are drawn once per pixel column into a small R32F texture (HFS), the
-  picture only looks them up. `lp::Bands` (24 bands, each against its own loudest moment) pulls 24 damped springs; their last 4 s
+  picture only looks them up. `lp::Bands` (96 bands here, each against its own loudest moment) pulls 96 damped springs; their last 4 s
   are kept in a texture, so strings further back show the sound a moment later (Echo).
 - **LP Room EQ** (source, LPEQ): 13 x 1-8 bars, mirrored round the middle, so there are exactly as many bands as the wall shows.
 - **LP Line Draw** (effect, LPLD) and **LP Grunge** (effect, LPGR) work on any size.

@@ -17,7 +17,7 @@ function prog(name){
   if(progCache[name]) return progCache[name];
   const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
     if(!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(o)); return o; };
-  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, SH.VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, SH[name])); gl.linkProgram(p);
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, (name.endsWith('_FS') && SH[name.replace(/_FS$/, '_VS')]) || SH.VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, SH[name])); gl.linkProgram(p);
   if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
   p._t = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
   for(let i = 0; i < n; i++){ const u = gl.getActiveUniform(p, i); p._t[u.name.replace(/\[0\]$/, '')] = u; }
@@ -41,7 +41,7 @@ function target(w, h, float){   // float: 1 = half floats, 2 = full floats read 
   return { t, f, w, h, free(){ gl.deleteTexture(t); gl.deleteFramebuffer(f); } };
 }
 // draw a pass: into a target (or the screen), with textures and uniforms
-function pass(name, to, texs, uni){
+function pass(name, to, texs, uni, copies = 0){   // copies: that many small squares instead of the whole picture
   const p = prog(name); gl.useProgram(p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
   gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
@@ -53,7 +53,7 @@ function pass(name, to, texs, uni){
     else if(Array.isArray(v)) (v.length === 2 ? gl.uniform2f(l, v[0], v[1]) : gl.uniform3f(l, v[0], v[1], v[2]));
     else gl.uniform1f(l, v);
   }
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  if(copies) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, copies); else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
 // ── the clip going in ──
@@ -192,6 +192,30 @@ const PLUGINS = {
       pass('LPFire_PREV_FS', s.prev, [inTex], { InputTexture: 0, MaxUV: [1, 1] });
       s.cur = 1 - s.cur;
       pass('LPFire_OUT_FS', null, [inTex, h[s.cur].t], { InputTexture: 0, HeatTex: 1, MaxUV: [1, 1], Colour: P[5], Image: P[6], White: P[7] }); } },
+
+  LPFire2: { title: 'LP Fire 2', clip: 'dj', params: [f('Shape - Movement', .3), f('Only outlines', .35), f('Ignite easily', .5), f('Fire strength', .7), f('Floor fire', .5), f('Flame height', .5), f('Speed', .4), f('Turbulence', .6), f('Swirl', .6), f('Fine detail', .6), f('Wind', .5),
+      o('Colour', 0, [['Natural fire', 0], ['Gas (blue)', 1], ['Deep red', 2], ['White', 3], ['Own colour', 4]]), f('Own colour (hue)', 0), f('White-hot core', .3), f('Thin outlines', 0), f('Glow', .4), f('Smoke', 0), f('Embers', .25), f('Heat haze', .3), f('Image', 0), f('On hit', .3), o('Rate', 1, RATES), f('Brightness', .5)],
+    init(s){ const a = W / H, vh = Math.min(180, Math.max(72, H >> 1)), hh = Math.min(720, Math.max(72, H)), bh = Math.max(27, Math.floor(hh / 6)), two = (w, h, k) => [target(w, h, k), target(w, h, k)];
+      s.vel = two(vh * a, vh, 1); s.prs = two(vh * a, vh, 1); s.tmp = target(vh * a, vh, 1); s.heat = two(hh * a, hh, 1); s.prev = target(hh * a, hh, 1); s.emb = two(64, 16, 2); s.blur = two(bh * a, bh, 1);
+      s.cv = s.cp = s.ch = s.ce = s.t = s.kick = s.push = 0; s.last = null; s.fresh = true; },
+    free(s){ [...s.vel, ...s.prs, s.tmp, ...s.heat, s.prev, ...s.emb, ...s.blur].forEach(x => x.free()); },
+    frame(s, P, dt0){ const real = Math.min(dt0, 1 / 25), t = trig(P[21]); if(t.hit !== s.last){ if(s.last !== null) s.kick = 1; s.last = t.hit; }
+      s.kick *= Math.exp(-real / .28); s.push += (s.kick - s.push) * (1 - Math.exp(-real / .05));
+      const Dt = real * (.15 + P[6] * P[6] * 3.2 + P[6] * .5), A = W / H, hit = s.push * P[20], Px = [1 / s.tmp.w, 1 / s.tmp.h], n = 'LPFire2_', T = s.t = (s.t + Dt) % 2048, prevK = k => pass(n + 'PREV_FS', s.prev, [inTex], { InputTexture: 0, MaxUV: [1, 1], K: k });
+      if(s.fresh){ prevK(1); s.fresh = false; }
+      pass(n + 'CURL_FS', s.tmp, [s.vel[s.cv].t], { V: 0, Px });
+      pass(n + 'VEL_FS', s.vel[1 - s.cv], [s.vel[s.cv].t, s.heat[s.ch].t, s.tmp.t], { V: 0, H: 1, C: 2, Px, A, Dt, T, Lift: 4 + P[5] * 9, Push: hit * 1.4, Bed: P[4] * 16, Turb: P[7] * P[7] * 34, Swirl: P[8] * 9, Wind: (P[10] - .5) * 3 }); s.cv = 1 - s.cv;
+      pass(n + 'DIV_FS', s.tmp, [s.vel[s.cv].t, s.heat[s.ch].t], { V: 0, H: 1, Px, Puff: 1.6 + hit * 5 });
+      for(let i = 0; i < 22; i++){ pass(n + 'PRS_FS', s.prs[1 - s.cp], [s.prs[s.cp].t, s.tmp.t], { P: 0, D: 1, Px, K: .995 }); s.cp = 1 - s.cp; }
+      pass(n + 'GRAD_FS', s.vel[1 - s.cv], [s.vel[s.cv].t, s.prs[s.cp].t], { V: 0, P: 1, Px }); s.cv = 1 - s.cv;
+      pass(n + 'HEAT_FS', s.heat[1 - s.ch], [inTex, s.heat[s.ch].t, s.vel[s.cv].t, s.prev.t], { InputTexture: 0, H: 1, V: 2, Prev: 3, MaxUV: [1, 1], Px: [1 / s.prev.w, 1 / s.prev.h], A, Dt, T, Kick: hit, Rise: .15 + P[5] * 1.1, Source: P[0], Outl: P[1], Sens: P[2], Amount: P[3], Floor: P[4],
+        Cool: 1 / (.1 + Math.pow(P[5], 1.4) * .85), Detail: P[9], Smoke: P[16] }); s.ch = 1 - s.ch;
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); prevK(1 - Math.exp(-real / .1)); gl.disable(gl.BLEND);
+      pass(n + 'EMB_FS', s.emb[1 - s.ce], [s.emb[s.ce].t, s.heat[s.ch].t, s.vel[s.cv].t], { E: 0, H: 1, V: 2, A, Dt, T, Fr: (s.t * 60) % 997 }); s.ce = 1 - s.ce;
+      pass(n + 'BLUR_FS', s.blur[0], [s.heat[s.ch].t], { S: 0, D: [.016 / A, 0], First: 1 }); pass(n + 'BLUR_FS', s.blur[1], [s.blur[0].t], { S: 0, D: [0, .016], First: 0 });
+      const look = { Mode: P[11], Hue: P[12], Core: P[13] };
+      pass(n + 'OUT_FS', null, [inTex, s.heat[s.ch].t, s.blur[1].t], { ...look, InputTexture: 0, H: 1, B: 2, MaxUV: [1, 1], Px: [1 / s.prev.w, 1 / s.prev.h], A, T, Thin: P[14], Glow: P[15], Smoke: P[16], Haze: P[18], Image: P[19], Bright: P[22] * 2 });
+      const c = Math.floor(P[17] * P[17] * 1024); if(c){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); pass(n + 'EMBD_FS', null, [s.emb[s.ce].t, s.vel[s.cv].t], { ...look, E: 0, V: 1, A, T, Size: .0075, K: P[22] * 2 }, c); gl.disable(gl.BLEND); } } },
 
   LPFireworks: { title: 'LP Fireworks', clip: 'dj', params: [f('Shape - Movement', .85), f('Ignite easily', .5), f('Amount', .5), f('Size', .5), f('Trails', .5), f('Gravity', .5), f('Colour (clip - gold)', .3), f('Rockets', 0), f('Image', .8)],
     init(s){ const a = W / H; s.lw = 192; s.lh = Math.max(4, Math.floor(192 / a)); s.gw = 48; s.gh = Math.max(2, Math.floor(48 / a + .5));
@@ -353,19 +377,19 @@ const PLUGINS = {
         Edge: P[4], ColMode: P[9], Hue: P[10], Sat: P[11], Core: P[12], Glow: P[13], Wall: P[14] }); } },
 
   LPStrings: { title: 'LP Strings', source: true, params: [o('Form', 1, [['Silk', 0], ['Mountains', 1], ['Waves', 2], ['Bundle', 3], ['Diamonds', 4], ['Rings', 5]]), f('Strings (1-64)', .72), f('Thickness', .12), f('Wave height', .75), f('Spread', .5), f('Glow', .15),
-      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .25), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45)],
-    init(s){ s.pos = new Float32Array(24); s.vel = new Float32Array(24); s.hist = new Float32Array(24 * 160); s.head = 0; s.acc = 0; s.time = 0; s.age = new Float32Array(6).fill(100); s.next = 0; s.last = null; s.cnt = -1; s.high = target(W, 64, 2);
+      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .25), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), o('Musik (kun her på siden)', 1, [['Høj', 1], ['Svag', .4], ['Stille', 0]])],
+    init(s){ s.pos = new Float32Array(96); s.vel = new Float32Array(96); s.hist = new Float32Array(96 * 160); s.loud = 0; s.clock = 0; s.head = 0; s.acc = 0; s.time = 0; s.age = new Float32Array(6).fill(100); s.next = 0; s.last = null; s.cnt = -1; s.high = target(W, 64, 2);
       s.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); },
     free(s){ s.high.free(); gl.deleteTexture(s.tex); },
     frame(s, P, dt){ const t = trig(P[15]), run = .22 + P[10] * 1.1, STEP = .025;
-      s.bands = music(s.bands, 24, dt, .025, .28); s.time = (s.time + dt * (.06 + P[10] * P[10] * 3)) % (Math.PI * 20);
-      const sub = Math.max(1, Math.ceil(dt / .004)), h = dt / sub, w = Math.PI * 2 * 3.4;      // every band pulls a spring
-      for(let i = 0; i < 24; i++) for(let k = 0; k < sub; k++){ s.vel[i] += (w * w * (s.bands[i] - s.pos[i]) - 2 * .48 * w * s.vel[i]) * h; s.pos[i] = Math.min(1.35, Math.max(-.12, s.pos[i] + s.vel[i] * h)); }
-      for(s.acc += dt; s.acc >= STEP; s.acc -= STEP){ s.head = (s.head + 1) % 160; s.hist.set(s.pos, s.head * 24); }
+      s.bands = music(s.bands, 96, dt, .02, .22); s.loud += (P[18] - s.loud) * (1 - Math.exp(-dt / .3)); s.clock = (s.clock + dt) % 4096; s.time = (s.time + dt * (.06 + P[10] * P[10] * 3)) % (Math.PI * 20);
+      const sub = Math.max(1, Math.ceil(dt / .004)), h = dt / sub, w = Math.PI * 2 * 4.2;      // every band pulls a spring
+      for(let i = 0; i < 96; i++) for(let k = 0; k < sub; k++){ s.vel[i] += (w * w * (s.bands[i] - s.pos[i]) - 2 * .48 * w * s.vel[i]) * h; s.pos[i] = Math.min(1.35, Math.max(-.12, s.pos[i] + s.vel[i] * h)); }
+      for(s.acc += dt; s.acc >= STEP; s.acc -= STEP){ s.head = (s.head + 1) % 160; s.hist.set(s.pos, s.head * 96); }
       for(let i = 0; i < 6; i++) s.age[i] += dt * run; if(t.hit !== s.last){ if(s.last !== null){ s.age[s.next] = 0; s.next = (s.next + 1) % 6; } s.last = t.hit; }
       const want = 1 + P[1] * P[1] * 63; s.cnt = s.cnt < 0 ? want : s.cnt + (want - s.cnt) * (1 - Math.exp(-dt / .15));
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 24, 160, 0, gl.RED, gl.FLOAT, s.hist);
-      const u = { Hist: 0, High: 1, Now: s.head - 1 + s.acc / STEP, Echo: P[17] * P[17] * 3.6 / STEP, Res: [W, H], Form: P[0], Cnt: s.cnt, Thick: .55 + P[2] * P[2] * 11, WaveH: P[3], Spread: P[4], Glow: P[5], HueA: P[6], HueB: P[7], Sat: P[8], Core: P[9],
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 96, 160, 0, gl.RED, gl.FLOAT, s.hist);
+      const u = { Hist: 0, High: 1, Loud: s.loud, Clock: s.clock, Now: s.head - 1 + s.acc / STEP, Echo: P[17] * P[17] * 3.6 / STEP, Res: [W, H], Form: P[0], Cnt: s.cnt, Thick: .55 + P[2] * P[2] * 11, WaveH: P[3], Spread: P[4], Glow: P[5], HueA: P[6], HueB: P[7], Sat: P[8], Core: P[9],
         T: s.time, Music: P[11], Beat: P[12], Light: P[13], Bright: P[14] * 1.4, Bg: P[16], Age: s.age };
       if(P[0] < 4){ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); pass('LPStrings_HFS', s.high, [s.tex], u); }
       pass('LPStrings_FS', null, [s.tex, s.high.t], u); } },
@@ -397,7 +421,7 @@ const PLUGINS = {
 };
 
 // ── UI ──
-const ORDER = ['LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy', 'LPStrings', 'LPRoomEQ', 'LPLineDraw', 'LPGrunge'];
+const ORDER = ['LPFire2', 'LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy', 'LPStrings', 'LPRoomEQ', 'LPLineDraw', 'LPGrunge'];
 let cur = null, state = {}, vals = [], bypass = false;
 function pick(id){
   if(cur && PLUGINS[cur].free) PLUGINS[cur].free(state);
@@ -506,7 +530,7 @@ function loop(now){
 }
 cv.width = W; cv.height = H; fit();
 // compile everything once up front so switching is instant (and errors show at once); LP Flow Field isn't on this page, it has its own vertex shader
-try { Object.keys(SH).filter(k => k !== 'VS' && !k.startsWith('LPFlowField')).forEach(prog); } catch(e){ showErr(e); }
+try { Object.keys(SH).filter(k => !k.endsWith('VS') && !k.startsWith('LPFlowField')).forEach(prog); } catch(e){ showErr(e); }
 if(!sceneFromHash()) pick('LPArcTurn');
 renderScenes();
 requestAnimationFrame(loop);

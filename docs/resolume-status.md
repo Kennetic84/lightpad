@@ -24,6 +24,9 @@ Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec
 - Aftenfilen **aften v_2** (69 kolonner) = v_1 plus 20 klip i kolonne 51-59 og 61-69: 51-59 LP Strings, 61-65 LP Room EQ, 66-67 storm med ny maske, 68-69 tegnet med LP Line Draw. Knap 8 "Slid" = LP Grunge Amount. Stil: mørk techno, hvid eller dyb rød. v_1 er urørt.
 - Tjekket i v_2: gemte værdier og alle 160 knapper på de nye klip. Prøven af v_1 blev stoppet efter 23 minutter på Kenneths ønske: 70 skift, ingen fejl, hukommelse 2713 -> 2725 MB. Den lange prøve (3 timer) er altså ikke gennemført, og de nye plugins er kun prøvet kort og uden rigtig musik.
 - Windows- og Mac-zippen er begge 1.11.0 med alle 19 plugins (26. dec.). Mac-udgaven er bygget af GitHub, men ikke prøvet på en Mac.
+- 1.12.0 (26. dec., lavet på PC'en): ny effekt **LP Fire 2** (LPF2), og **Mountains** i LP Strings tegnes nu af musikken (96 bånd, flad ved stilhed). Testet i testværten (alle parametre i yderstillinger, 0 fejl; ved 1080p 1,0-1,2 ms), på "Prøv plugins" og i Resolume. Installeret på PC'en 26. dec.; den gamle LPStrings.dll er gemt på PC'en.
+- Aftenfilen **aften v_3** (78 kolonner) = v_2 plus 8 ild-looks i kolonne 71-78. Alle gemte værdier, alle kolonner og de 64 nye knapper er tjekket. v_2 er urørt. Kenneth er meget glad for 71-78.
+- Mangler: rigtig musik gennem de nye bjerge og ilden, og en prøve på den rigtige væg.
 - Resolume klipper parameternavne efter 16 tegn. Hold nye navne kortere.
 
 ## Test på PC'en 24. dec. 2026 (Arena 7.18.2)

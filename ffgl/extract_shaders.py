@@ -4,7 +4,7 @@ d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src') + '/'
 common = open(d + 'LPCommon.h').read()
 raw = lambda s, n: re.search(r'static const char ' + n + r'\[\] = R"\((.*?)\)";', s, re.S).group(1)
 VS, GC = raw(common, 'VS'), raw(common, 'GLSL_COMMON')
-blocks = {'GLSL_COMMON': GC, 'GLSL_WALL': raw(common, 'GLSL_WALL'), 'GLSL_HUE': raw(common, 'GLSL_HUE')}
+blocks = {'GLSL_COMMON': GC, 'GLSL_WALL': raw(common, 'GLSL_WALL'), 'GLSL_HUE': raw(common, 'GLSL_HUE'), 'GLSL_FIRE': raw(common, 'GLSL_FIRE')}
 es = lambda src: src.replace('#version 410 core', '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;')
 out = {'VS': es(VS)}
 for f in sorted(os.listdir(d)):

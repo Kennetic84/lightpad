@@ -229,12 +229,12 @@ inline int Columns( float v ){ int n = 1 + (int)std::floor( v * 19.f + .5f ); re
 // every band is measured against its own loudest moment lately, so the treble moves as much as the bass.
 struct Bands
 {
-	std::vector< float > v, top; float all = 0;
+	std::vector< float > v, top; float all = 0, peak = 0, loud = 0;   // loud: 0 = silence, 1 = as loud as it has been the last minutes
 	// n bands; rise and fall = seconds to follow the music up and down
 	void Update( const std::vector< float >& fft, int n, float dt, float rise, float fall )
 	{
 		if( (int)v.size() != n ){ v.assign( n, 0.f ); top.assign( n, 0.f ); }
-		const int N = (int)fft.size(); if( N < 8 || n < 1 ){ for( float& x : v ) x *= std::exp( -dt / fall ); return; }
+		const int N = (int)fft.size(); if( N < 8 || n < 1 ){ loud *= std::exp( -dt / .4f ); for( float& x : v ) x *= std::exp( -dt / fall ); return; }
 		const float lo = N * .002f, hi = N * .55f, ku = 1.f - std::exp( -dt / rise ), kd = 1.f - std::exp( -dt / fall ), kt = std::exp( -dt / 8.f );
 		std::vector< float > raw( n ); float mx = 0;
 		for( int i = 0; i < n; ++i )
@@ -247,6 +247,8 @@ struct Bands
 			raw[ i ] = std::isfinite( s ) ? s : 0.f; mx = std::max( mx, raw[ i ] );
 		}
 		all = std::max( mx, all * kt );
+		peak = std::max( { mx, peak * std::exp( -dt / 120.f ), 1e-3f } );      // forgets slowly, so a quiet part stays quiet
+		{ const float l = std::pow( std::min( 1.f, mx / peak ), .35f ); loud += ( l - loud ) * ( 1.f - std::exp( -dt / ( l > loud ? .05f : .5f ) ) ); }
 		for( int i = 0; i < n; ++i )
 		{
 			top[ i ] = std::max( raw[ i ], top[ i ] * kt );
@@ -261,6 +263,13 @@ static const char GLSL_HUE[] = R"(
 vec3 hue(float h, float s){ vec3 c = clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return mix(vec3(1.), c, s); }
 // from colour a straight over to colour b: only the two of them, never the whole rainbow in between
 vec3 twoHues(float a, float b, float s, float t){ vec3 c = mix(hue(a, s), hue(b, s), t); return c / max(max(c.r, max(c.g, c.b)), .2); }
+)";
+// LP Fire 2's colours: how hot -> which light (use after GLSL_HUE)
+static const char GLSL_FIRE[] = R"(
+uniform float Mode, Hue, Core;
+// how strongly each colour of light builds up with the heat: the weak ones only show where it is hottest
+vec3 build(){ return Mode < .5 ? vec3(3.3, .82, .1) : Mode < 1.5 ? vec3(.2, .75, 3.4) : Mode < 2.5 ? vec3(3., .1, .05) : Mode < 3.5 ? vec3(1.7, 1.75, 1.9) : pow(hue(Hue, 1.), vec3(2.)) * 3. + .08; }
+vec3 fire(float h){ float e = pow(max(h, 0.), 1.7); return 1. - exp(-e * (build() + Core * Core * 5. * h * h)); }
 )";
 
 struct Rng

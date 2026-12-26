@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0 – 26. dec. 2026
+- Ny effekt **LP Fire 2**: ild regnet ud som strømmende luft, med hvirvler, røg, gløder og varmedis. Kan brænde på billedet eller fra gulvet, og tegnes som tynde kanter. LP Fire er uændret
+- LP Strings, **Mountains**: linjerne er ikke længere en fast tegning. Hvert punkt følger sin egen tone, stilhed giver flade linjer, og høj musik giver høje, takkede toppe. Musikken deles i 96 bånd i stedet for 24
+- Prøv plugins: LP Fire 2 er med, og LP Strings kan prøves med høj, svag og ingen musik
+
 ## 1.11.0 – 26. dec. 2026
 - Ny kilde **LP Strings**: tynde lysende strenge gennem hele rummet. Form: Silk, Mountains, Waves, Bundle, Diamonds, Rings. Hopper til musikken på fjedre, med **Echo** bagud gennem strengene og **Beat wave** fra bagvæggen og ud
 - Ny kilde **LP Room EQ**: equalizer til væggens 4 + 5 + 4 moduler med 1, 2, 3, 4, 6 eller 8 frekvenser pr. søjle og syv udseender

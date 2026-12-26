@@ -26,13 +26,13 @@
   code, kbd{ background:#20242b; border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:14px }
   a{ color:var(--acc2) }
   .note{ color:var(--dim); font-size:14px }
-  table{ border-collapse:collapse; width:100% } td{ border-bottom:1px solid var(--line); padding:8px 6px; vertical-align:top } td:first-child{ white-space:nowrap; color:var(--acc2) }
+  table{ border-collapse:collapse; width:100% } td{ border-bottom:1px solid var(--line); padding:8px 6px; vertical-align:top } td:first-child{ white-space:nowrap; color:var(--acc2) } @media (max-width:640px){ td:first-child{ white-space:normal; width:38% } }
 </style>
 </head>
 <body>
 <main>
   <h1>Lightpad <span>plugins</span> til Resolume</h1>
-  <p class="lead">Nitten plugins til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De beat-baserede følger Resolumes BPM – eller selve kicket i lyden.</p>
+  <p class="lead">Tyve plugins til Resolume Arena / Avenue (7.3 og nyere, Windows 64-bit og Mac – både Apple Silicon og Intel), lavet til mørke rum, techno og LED-vægge bygget af søjler. De beat-baserede følger Resolumes BPM – eller selve kicket i lyden.</p>
   <a class="btn" href="try.html" style="background:var(--acc2)">▶ Prøv dem i browseren</a>
   <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins.zip">Hent til Windows (.zip)</a>
   <a class="btn" href="https://github.com/Kennetic84/lightpad/raw/main/ffgl/dist/lightpad-resolume-plugins-mac.zip">Hent til Mac (.zip)</a>
@@ -44,6 +44,7 @@
   <p class="note">Alle billeder er lavet af selve plugins'ene, på det samme testbillede (en DJ på en scene) – to indstillinger af hver. Klik for at se fadere og forklaring – eller <a href="try.html">prøv dem live i browseren</a>, også på telefonen, med testklip eller kameraet.</p>
   <div class="gal">
     <a href="#"><div class="pics"><img src="assets/fx/scene.jpg" alt="Testbilledet" loading="lazy"><img src="assets/fx/scene.jpg" alt="" loading="lazy" style="filter:grayscale(1) brightness(.5)"></div><div class="t"><b>Testbilledet</b><span>Det originale klip, før nogen effekt.</span></div></a>
+    <a href="#fire2"><div class="pics" style="grid-template-columns:1fr"><img src="assets/fire2.png" alt="LP Fire 2" loading="lazy" style="aspect-ratio:32/9;object-position:top"></div><div class="t"><b>LP Fire 2</b><span>Ny ild, der opfører sig som rigtig ild: hvirvler, røg og gløder. Billedet brænder, eller ilden kommer fra gulvet.</span></div></a>
     <a href="#fire"><div class="pics"><img src="assets/fx/fire_a.jpg" alt="LP Fire" loading="lazy"><img src="assets/fx/fire_b.jpg" alt="LP Fire" loading="lazy"></div><div class="t"><b>LP Fire</b><span>Flammer der vokser op af kanterne i billedet – eller kun af det der bevæger sig.</span></div></a>
     <a href="#fireworks"><div class="pics"><img src="assets/fx/fw_a.jpg" alt="LP Fireworks" loading="lazy"><img src="assets/fx/fw_b.jpg" alt="LP Fireworks" loading="lazy"></div><div class="t"><b>LP Fireworks</b><span>Raketter og gnister der skydes op fra lyse eller bevægende steder i klippet.</span></div></a>
     <a href="#strobe"><div class="pics"><img src="assets/fx/st_a.jpg" alt="LP Strobe" loading="lazy"><img src="assets/fx/st_b.jpg" alt="LP Strobe" loading="lazy"></div><div class="t"><b>LP Strobe</b><span>Strobe på beatet – hele billedet, eller søjle for søjle som chase over væggen.</span></div></a>
@@ -63,14 +64,14 @@
 
   <h2>Sådan installerer du dem – Windows</h2>
   <ol>
-    <li>Pak zip-filen ud. Den indeholder nitten filer: <code>LPFire.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code>, <code>LPGlitch.dll</code>, <code>LPMaskShapes.dll</code>, <code>LPWallChase.dll</code>, <code>LPFlowField.dll</code>, <code>LPKickRider.dll</code>, <code>LPAreaCopy.dll</code>, <code>LPWireRoom.dll</code>, <code>LPMotionMask.dll</code>, <code>LPArcWall.dll</code>, <code>LPArcTurn.dll</code>, <code>LPCountdown.dll</code>, <code>LPStrings.dll</code>, <code>LPRoomEQ.dll</code>, <code>LPLineDraw.dll</code> og <code>LPGrunge.dll</code>.</li>
+    <li>Pak zip-filen ud. Den indeholder tyve filer: <code>LPFire.dll</code>, <code>LPFire2.dll</code>, <code>LPFireworks.dll</code>, <code>LPStrobe.dll</code>, <code>LPBeams.dll</code>, <code>LPGlitch.dll</code>, <code>LPMaskShapes.dll</code>, <code>LPWallChase.dll</code>, <code>LPFlowField.dll</code>, <code>LPKickRider.dll</code>, <code>LPAreaCopy.dll</code>, <code>LPWireRoom.dll</code>, <code>LPMotionMask.dll</code>, <code>LPArcWall.dll</code>, <code>LPArcTurn.dll</code>, <code>LPCountdown.dll</code>, <code>LPStrings.dll</code>, <code>LPRoomEQ.dll</code>, <code>LPLineDraw.dll</code> og <code>LPGrunge.dll</code>.</li>
     <li>Læg dem i <code>Dokumenter\Resolume Arena\Extra Effects</code>. Findes mappen ikke, så lav den (hedder dit program Avenue, er det <code>Resolume Avenue\Extra Effects</code>).</li>
     <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. <b>LP Mask Shapes</b>, <b>LP Wall Chase</b>, <b>LP Flow Field</b>, <b>LP Kick Rider</b>, <b>LP Strings</b>, <b>LP Room EQ</b> og <b>LP Countdown</b> er kilder og ligger under <b>Sources</b>.</li>
   </ol>
 
   <h2>Sådan installerer du dem – Mac</h2>
   <ol>
-    <li>Pak zip-filen ud (dobbeltklik). Du får nitten plugins: <code>LPFire.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code>, <code>LPGlitch.bundle</code>, <code>LPMaskShapes.bundle</code>, <code>LPWallChase.bundle</code>, <code>LPFlowField.bundle</code>, <code>LPKickRider.bundle</code>, <code>LPAreaCopy.bundle</code>, <code>LPWireRoom.bundle</code>, <code>LPMotionMask.bundle</code>, <code>LPArcWall.bundle</code>, <code>LPArcTurn.bundle</code>, <code>LPCountdown.bundle</code>, <code>LPStrings.bundle</code>, <code>LPRoomEQ.bundle</code>, <code>LPLineDraw.bundle</code> og <code>LPGrunge.bundle</code>.</li>
+    <li>Pak zip-filen ud (dobbeltklik). Du får tyve plugins: <code>LPFire.bundle</code>, <code>LPFire2.bundle</code>, <code>LPFireworks.bundle</code>, <code>LPStrobe.bundle</code>, <code>LPBeams.bundle</code>, <code>LPGlitch.bundle</code>, <code>LPMaskShapes.bundle</code>, <code>LPWallChase.bundle</code>, <code>LPFlowField.bundle</code>, <code>LPKickRider.bundle</code>, <code>LPAreaCopy.bundle</code>, <code>LPWireRoom.bundle</code>, <code>LPMotionMask.bundle</code>, <code>LPArcWall.bundle</code>, <code>LPArcTurn.bundle</code>, <code>LPCountdown.bundle</code>, <code>LPStrings.bundle</code>, <code>LPRoomEQ.bundle</code>, <code>LPLineDraw.bundle</code> og <code>LPGrunge.bundle</code>.</li>
     <li>Læg dem i <code>Dokumenter/Resolume Arena/Extra Effects</code>. Findes mappen ikke, så lav den.</li>
     <li>Fordi de er hentet fra nettet og ikke er godkendt af Apple, skal macOS lige have lov til at åbne dem. Åbn <b>Terminal</b> og indsæt:<br><code>xattr -dr com.apple.quarantine ~/Documents/Resolume\ Arena/Extra\ Effects</code></li>
     <li>Genstart Resolume. Effekterne ligger under <b>Effects</b> og starter alle med <b>LP</b>. <b>LP Mask Shapes</b>, <b>LP Wall Chase</b>, <b>LP Flow Field</b>, <b>LP Kick Rider</b>, <b>LP Strings</b>, <b>LP Room EQ</b> og <b>LP Countdown</b> er kilder og ligger under <b>Sources</b>.</li>
@@ -107,6 +108,22 @@
     </table>
     <p><b>Beat pattern length</b>: 8 slag, 16 slag eller 16 halve slag (så kan du ramme off-beats). Med <b>Follow = Kick</b> tæller den kicks i stedet for slag og starter forfra efter et break. Sæt BPM-ur'et i Resolume på 1'eren, så mønsteret sidder rigtigt.</p>
   </div>
+
+  <h2 id="fire2">LP Fire 2</h2>
+  <p>Ilden er regnet ud som strømmende luft: varmen stiger, river luften med og folder sig i hvirvler. LP Fire findes stadig, så gamle klip er uændrede.</p>
+  <img src="assets/fire2.png" alt="LP Fire 2" loading="lazy" style="width:100%;border-radius:12px;margin:6px 0 10px">
+  <div class="card"><table>
+    <tr><td>Shape - Movement / Only outlines</td><td>Om hele billedet brænder eller kun det, der bevæger sig, og om det kun er kanterne.</td></tr>
+    <tr><td>Ignite easily / Fire strength</td><td>Hvor lidt lys der skal til, og hvor kraftigt det brænder.</td></tr>
+    <tr><td>Floor fire</td><td>Ild fra gulvet, også uden et billede at brænde på.</td></tr>
+    <tr><td>Flame height / Speed</td><td>Hvor højt flammerne når, og hvor hurtigt det hele går.</td></tr>
+    <tr><td>Turbulence / Swirl / Fine detail / Wind</td><td>Uro, hvirvler, små tunger og vind fra siden.</td></tr>
+    <tr><td>Colour / Own colour (hue) / White-hot core</td><td>Natural fire, Gas (blue), Deep red, White eller din egen farve, og hvor hvid midten er.</td></tr>
+    <tr><td>Thin outlines</td><td>Tegner kun flammernes kanter som tynde linjer.</td></tr>
+    <tr><td>Glow / Smoke / Embers / Heat haze</td><td>Skær, røg, gløder og luft, der dirrer af varme.</td></tr>
+    <tr><td>Image</td><td>Klippet selv under ilden.</td></tr>
+    <tr><td>On hit / Follow / Rate</td><td>Et pust i ilden på slaget eller stortrommen.</td></tr>
+  </table></div>
 
   <h2 id="fire">LP Fire</h2>
   <p>Det der bevæger sig, lyser eller har en kant i klippet, går i brand. Flammerne stiger op, bølger og brænder ud i tunger.</p>
@@ -223,7 +240,7 @@
   <p>Tynde lysende strenge løber gennem hele rummet, bag søjlerne og hen over bagvæggen. Bassen løfter midten, diskanten siderne, og bevægelsen ligger på fjedre: hurtigt op, et lille sving og en blød landing. Brug den som billede eller som maske.</p>
   <img src="assets/strings.png" alt="LP Strings" loading="lazy" style="width:100%;border-radius:12px;margin:6px 0 10px">
   <div class="card"><table>
-    <tr><td>Form</td><td>Silk, Mountains (tætte rækker med takkede toppe), Waves, Bundle, Diamonds eller Rings.</td></tr>
+    <tr><td>Form</td><td>Silk, Mountains (tætte rækker, hvor musikken tegner toppene: flade når der er stille, høje og takkede når der er skruet op), Waves, Bundle, Diamonds eller Rings.</td></tr>
     <tr><td>Strings / Thickness / Glow / Spread</td><td>Hvor mange strenge, hvor tykke, hvor meget de gløder, og hvor meget de fylder i højden.</td></tr>
     <tr><td>Wave height / Music</td><td>Hvor høje udsvingene er, og hvor meget musikken styrer dem.</td></tr>
     <tr><td>Echo</td><td>Den forreste streng viser lyden nu, dem bagved lidt senere, så et slag ruller bagud.</td></tr>
