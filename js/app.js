@@ -91,6 +91,7 @@ try { E = new Engine(canvas); }
 catch(err){ $('#loading').innerHTML = `<span>${esc(err.message)}</span>`; throw err; }
 E.resize(S.out.w, S.out.h); E.setGrid(S.out.cols, S.out.rows);
 const touches = new Touches(canvas);
+if(S.out.remote === 'send' && !OUTPUT_ONLY) S.out.ndi.on = false;   // a tablet playing the PC never starts with NDI on: it makes the touches stutter
 const tempo = new Tempo(S.tempo.bpm);
 const bridge = new BridgeClient();
 let rz = null;   // Resolume tab (set up further down)
@@ -543,8 +544,9 @@ function renderStageBar(){
 }
 $('#mirror').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; S.mirror = +b.dataset.m; touches.mirror = S.mirror; renderStageBar(); save(); });
 $('#wrapBtn').addEventListener('click', () => { S.wrap = !S.wrap; renderStageBar(); save(); toast(S.wrap ? 'Wrap: edges connect' : 'Wrap off'); });
-$('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch){ releaseLatched(); if(auto) $('#autoBtn').click(); } /* Latch off clears everything, Auto's points too */ renderStageBar(); save(); });
+$('#latchBtn').addEventListener('click', () => { S.latch = !S.latch; if(!S.latch) latchOff(); renderStageBar(); save(); });
 $('#hexBtn').addEventListener('click', () => { S.hexView = !S.hexView; if(S.hexView) S.blockView = false; renderStageBar(); save(); });
+function latchOff(){ releaseLatched(); if(auto) $('#autoBtn').click(); }   // Latch off clears everything, Auto's points too
 function releaseLatched(){ touches.slots.forEach(s => { if(s.latched){ s.down = false; s.latched = false; s.anchor = null; } }); }
 touches.listeners.push((type, s) => {
   if(type === 'up' && S.latch){ s.down = true; s.latched = true; s.anchor = [s.rx, s.ry]; }  // keep the look when you lift your finger (Auto takes these points over)
@@ -570,13 +572,15 @@ document.addEventListener('keyup', e => { const i = BUMP_KEYS[e.key.toLowerCase(
 
 // gesture loop: record what your fingers do for N beats, then replay it in time on spare touch slots
 const LOOP_SLOTS = [6, 7, 8, 9];
+// a tablet's fingers live in slots 5-9, so they share four with Loop and Auto: while the tablet holds one (or it is still fading out), leave it alone
+function tabletHas(i){ const s = touches.slots[i]; if(s.remoteFade && s.amt < .01) s.remoteFade = false; return !!(s.remote || s.remoteFade); }
 const loop = { mode: 'off', beats: 4, start: 0, frames: [] };
 function renderLoop(){
   const b = $('#loopBtn'); b.className = 'chip loop-' + loop.mode;
   b.textContent = loop.mode === 'rec' ? 'Recording…' : loop.mode === 'play' ? 'Loop ▶' : 'Loop';
   $('#loopLen').textContent = loop.beats + (loop.beats === 1 ? ' beat' : ' beats');
 }
-function loopStop(){ loop.mode = 'off'; LOOP_SLOTS.forEach(i => { const s = touches.slots[i]; s.down = false; s.reserved = false; }); renderLoop(); }
+function loopStop(){ loop.mode = 'off'; LOOP_SLOTS.forEach(i => { if(tabletHas(i)) return; const s = touches.slots[i]; s.down = false; s.reserved = false; }); renderLoop(); }
 // autopilot: 1–3 virtual fingers on smooth tempo-locked paths (shares the loop slots, so the two are exclusive)
 let auto = false;
 // one full trip around the path takes this many beats: higher = calmer
@@ -589,7 +593,7 @@ function renderAutoSpd(){ $('#autoRate').value = S.autoRate; $('#autoRateV').tex
 $('#autoRate').addEventListener('input', e => { S.autoRate = +e.target.value; renderAutoSpd(); save(); });
 let autoPh = 0, autoLastB = null, autoR = null, autoLastT = 0;
 $('#autoBtn').addEventListener('click', () => { auto = !auto; if(auto && loop.mode !== 'off') loopStop();
-  LOOP_SLOTS.forEach(i => { touches.slots[i].reserved = auto; if(!auto) touches.slots[i].down = false; }); $('#autoBtn').classList.toggle('on', auto); });
+  LOOP_SLOTS.forEach(i => { if(tabletHas(i)) return; touches.slots[i].reserved = auto; if(!auto) touches.slots[i].down = false; }); $('#autoBtn').classList.toggle('on', auto); });
 function autoTick(){
   if(!auto) return;
   // the phase is integrated, so moving the speed slider (or tapping a new tempo) changes the pace without a jump
@@ -601,10 +605,10 @@ function autoTick(){
   // Latch + Auto: Auto takes over the points your fingers left behind and moves them around where you put them.
   // Your fingers always win: while one is down, nothing moves; when you let go, Auto continues with the new points.
   // points that are latched, or were just let go and are still fading out, keep moving (even while a finger is down)
-  const held = touches.slots.filter((s, i) => s.anchor && !LOOP_SLOTS.includes(i) && (s.latched || (!s.down && s.amt > .005)));
-  const fingerDown = touches.slots.some((s, i) => s.down && !s.latched && !LOOP_SLOTS.includes(i));
+  const held = touches.slots.filter((s, i) => s.anchor && !tabletHas(i) && !LOOP_SLOTS.includes(i) && (s.latched || (!s.down && s.amt > .005)));
+  const fingerDown = touches.slots.some((s, i) => s.down && !s.latched && !tabletHas(i) && !LOOP_SLOTS.includes(i));
   if(S.latch && (held.length || fingerDown)){
-    LOOP_SLOTS.forEach(si => touches.slots[si].down = false);
+    LOOP_SLOTS.forEach(si => { if(!tabletHas(si)) touches.slots[si].down = false; });
     held.forEach(sl => { const k = touches.slots.indexOf(sl); const ph = b * Math.PI * 2 + k * 2.1, r = amp * .55;
       const px = Math.sin(ph * (1 + k * .25) + k), py = Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
       // the path is shifted so it starts exactly where your finger let go: no jump, it just slowly starts to drift from there
@@ -615,7 +619,7 @@ function autoTick(){
       let dvx = x - sl.rx, dvy = y - sl.ry; if(S.wrap) dvx -= Math.round(dvx);   // crossing the edge is not a jump
       sl.vx = dvx * 60; sl.vy = dvy * 60; sl.rx = x; sl.ry = y; });
     return; }
-  LOOP_SLOTS.forEach((si, k) => { if(k >= n){ touches.slots[si].down = false; return; }
+  LOOP_SLOTS.forEach((si, k) => { if(tabletHas(si)) return; if(k >= n){ touches.slots[si].down = false; return; }
     const ph = b * Math.PI * 2 + k * 2.1;
     const x = .5 + amp * Math.sin(ph * (1 + k * .25) + k), y = .5 + amp * .9 * Math.sin(ph * (1.5 + k * .2) * .7 + k * 1.3);
     const sl = touches.slots[si]; const px = sl.rx, py = sl.ry; touches.inject(si, x, y, true);
@@ -643,7 +647,7 @@ function loopTick(){
   // nearest recorded frame at or before this phase
   let lo = 0, hi = loop.frames.length - 1; while(lo < hi){ const m = (lo + hi + 1) >> 1; if(loop.frames[m].b <= ph) lo = m; else hi = m - 1; }
   const f = loop.frames[lo];
-  LOOP_SLOTS.forEach((si, k) => { const pt = f.p[k]; if(pt) touches.inject(si, pt[0], pt[1], true); else touches.slots[si].down = false; });
+  LOOP_SLOTS.forEach((si, k) => { if(tabletHas(si)) return; const pt = f.p[k]; if(pt) touches.inject(si, pt[0], pt[1], true); else touches.slots[si].down = false; });
 }
 
 // scenes
@@ -943,7 +947,7 @@ function renderOutput(){
     <p class="note" style="margin-top:6px">Tablet + PC: open <code>http://pc-ip:8090</code> on the tablet and pick <em>Play from here</em>. On the PC pick <em>Receive touch</em>.</p>
     <pre>node bridge/bridge.js</pre>
     <h3 style="margin-top:16px">NDI direct ${field('Send NDI', 'out.ndi.on', 'toggle')}</h3>
-    <p class="note">The bridge sends the picture as an NDI source – no OBS. Needs once: <code>npm install grandi</code> in the Lightpad folder + NDI Tools/Runtime from ndi.video.</p>
+    <p class="note">The bridge sends the picture as an NDI source – no OBS. Needs once: <code>npm install grandi</code> in the Lightpad folder + NDI Tools/Runtime from ndi.video. Turns itself off when you pick <em>Play from here</em>: the PC sends the picture, and NDI from a tablet makes your touches stutter.</p>
     <div class="row">${field('Source name', 'out.ndi.name', 'text')}${field('NDI resolution', 'out.ndi.res', 'select', { options: [['out', 'Same as output'], ['1920x1080', '1920 × 1080'], ['1280x720', '1280 × 720'], ['960x540', '960 × 540'], ['640x360', '640 × 360']] })}
       ${field('Frames/sec', 'out.ndi.fps', 'select', { options: [[25, '25'], [30, '30'], [50, '50'], [60, '60']] })}</div>
     <div class="row">${field('Smooth NDI (even frame timing, ≤ 1 frame later)', 'out.ndi.smooth', 'toggle')}</div>
@@ -969,9 +973,10 @@ bindForm($('#page-output'), (p, v, type) => {
   if(p === 'out.cols' || p === 'out.rows'){ if(type === 'change'){ S.out.cols = clamp(S.out.cols | 0, 1, 512); S.out.rows = clamp(S.out.rows | 0, 1, 512); E.setGrid(S.out.cols, S.out.rows); } }
   if(p === 'out.gridPreset' && v){ const [c, r] = v.split('x').map(Number); S.out.cols = c; S.out.rows = r; E.setGrid(c, r); renderOutput(); }
   if(p === 'blockView' && v) S.hexView = false; if(p === 'hexView' && v) S.blockView = false;
-  if(p === 'blockView' || p === 'hexView' || p === 'latch'){ if(p === 'latch' && !v){ releaseLatched(); if(auto) $('#autoBtn').click(); } renderStageBar(); }
+  if(p === 'blockView' || p === 'hexView' || p === 'latch'){ if(p === 'latch' && !v) latchOff(); renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
-  if(p === 'out.remote'){ lookSynced = bankSynced = false; lastLookIn = lastBankIn = lastLookSent = lastBankSent = ''; renderLayers(); }
+  if(p === 'out.remote'){ lookSynced = bankSynced = false; lastLookIn = lastBankIn = lastLookSent = lastBankSent = ''; renderLayers();
+    if(v === 'send' && S.out.ndi.on){ S.out.ndi.on = false; save(); sendNdiConfig(); renderOutput(); toast('NDI is off here: the PC sends the picture'); } }
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
   if(p.startsWith('out.ndi.') && type === 'change') sendNdiConfig();
   if(p === 'out.proto' && v === 'sacn' && type === 'change'){ if(S.out.dest === '255.255.255.255') { S.out.dest = 'multicast'; renderOutput(); sendBridgeConfig(); }
@@ -1119,7 +1124,10 @@ bridge.onRelay = m => {
   if(m.look && S.out.remote !== 'solo') applyLook(m.look);
   if(S.out.remote !== 'recv') return;
   remoteSeen = performance.now();
-  if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si]; if(pt) touches.inject(si, pt[0], pt[1], true); else if(sl.remote) sl.down = false; sl.remote = !!pt; if(!OUTPUT_ONLY) sl.reserved = true; }); }
+  if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si];
+      if(pt){ if(OUTPUT_ONLY || !sl.remote || !sl.down) touches.inject(si, pt[0], pt[1], true); sl.goal = pt; sl.anchor = null; }   // a finger already down glides to its new place (remoteGlide)
+      else if(sl.remote){ sl.down = false; sl.remoteFade = true; }
+      sl.remote = !!pt; if(!OUTPUT_ONLY) sl.reserved = true; }); }
   if(m.state){ const st = m.state; if(!st.v2) Object.assign(S.faders, st.faders);
     if(st.res && OUTPUT_ONLY && (st.res[0] !== S.out.w || st.res[1] !== S.out.h)){ S.out.w = st.res[0]; S.out.h = st.res[1]; E.resize(S.out.w, S.out.h); fitStage(); }
     if(st.blackout !== undefined && st.blackout !== blackout) toggleBlackout();
@@ -1132,15 +1140,30 @@ bridge.onRelay = m => {
   if(m.sync) tempo.sync();
   if(m.media === 'reload'){ try { const d = localStorage.getItem('lightpad.media'); if(d){ const img = new Image(); img.onload = () => loadMediaFrom(img); img.src = d; } } catch(_){} }
 };
+// Wi-Fi delivers the tablet's fingers in uneven lumps: glide to the newest place over ~30 ms instead of jumping
+function remoteGlide(dt){ if(OUTPUT_ONLY) return; const k = 1 - Math.exp(-dt / .03);
+  REMOTE_SLOTS.forEach(si => { const s = touches.slots[si]; if(!s.remote || !s.goal) return; const dx = s.goal[0] - s.rx, dy = s.goal[1] - s.ry;
+    if(Math.abs(dx) > .5 || Math.abs(dy) > .5){ s.rx = s.goal[0]; s.ry = s.goal[1]; } else { s.rx += dx * k; s.ry += dy * k; } }); }   // more than half the picture = Wrap through the edge
+// every finger keeps the same number all the way to the PC, also when another finger lifts; a freed number rests as long as possible so its fade-out is left in peace
+const relayNo = new Array(10).fill(-1), relayT0 = new Array(10).fill(0), relayFreed = REMOTE_SLOTS.map(() => 0);
+function relayPts(now){ const out = REMOTE_SLOTS.map(() => null);
+  touches.slots.forEach((s, i) => { if(relayNo[i] >= 0 && (!s.down || s.t0 !== relayT0[i])){ relayFreed[relayNo[i]] = now; relayNo[i] = -1; } });
+  touches.slots.forEach((s, i) => { if(!s.down) return;
+    if(relayNo[i] < 0){ let best = -1; relayFreed.forEach((t, k) => { if(!relayNo.includes(k) && (best < 0 || t < relayFreed[best])) best = k; }); if(best < 0) return; relayNo[i] = best; relayT0[i] = s.t0; }
+    out[relayNo[i]] = [+s.rx.toFixed(4), +s.ry.toFixed(4)]; });
+  return out; }
 let lastFmt = 0;
 // ── two-way look + bank sync between PC and tablet: whoever changes something last wins; on connect the tablet takes the PC's ──
 let lookSynced = false, bankSynced = false, lastWant = 0, lastLookSent = '', lastLookIn = '', lastBankSent = '', lastBankIn = '', lastBankCheck = 0;
-const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: prep ? prep.faders : S.faders, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx });
+const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: prep ? prep.faders : S.faders, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, autoRate: S.autoRate });
 function applyLook(L){ const js = JSON.stringify(L); if(js === lastLookIn) return; lastLookIn = js; lastLookSent = js; lookSynced = true;
   if(js === JSON.stringify(lookOf()) || prep) return;
-  S.layers = L.layers; Object.assign(S.faders, L.faders); S.mirror = L.mirror; S.latch = L.latch; touches.mirror = S.mirror;
+  S.layers = L.layers; Object.assign(S.faders, L.faders); S.mirror = L.mirror; touches.mirror = S.mirror;
+  if(S.latch !== L.latch){ S.latch = L.latch; if(!S.latch) latchOff(); }   // Latch off on one device lets go on both
+  if(L.autoRate != null && L.autoRate !== S.autoRate){ S.autoRate = L.autoRate; renderAutoSpd(); }
   if(L.palette.join() !== S.palette.join()) setPalette(L.palette, L.palIdx); else S.palIdx = L.palIdx;
-  FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } save(); }
+  FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } save();
+  lastLookSent = JSON.stringify(lookOf()); }   // what we just took is not ours to send back
 const bankOf = () => ({ scenes: S.scenes.map(sc => sc && { ...sc, thumb: undefined }), customPals: S.customPals, customFx: S.customFx || [] });
 function applyBank(B){ const js = JSON.stringify(B); if(js === lastBankIn) return; lastBankIn = js; lastBankSent = js; bankSynced = true;
   if(js === JSON.stringify(bankOf())) return;
@@ -1151,7 +1174,7 @@ function applyBank(B){ const js = JSON.stringify(B); if(js === lastBankIn) retur
 function syncSend(now, msg){
   if(OUTPUT_ONLY || S.out.remote === 'solo' || bridge.status !== 'online') return;
   if(S.out.remote === 'send' && !lookSynced) return;   // a tablet first takes the PC's look and bank, then it may send its own changes
-  const lk = JSON.stringify(lookOf()); if(lk !== lastLookSent){ lastLookSent = lk; msg.look = JSON.parse(lk); }
+  const lk = JSON.stringify(lookOf()); if(lk !== lastLookSent){ lastLookSent = lk; lastLookIn = '';   /* the other device may go back to exactly what it had: that is news again */ msg.look = JSON.parse(lk); }
   if((S.out.remote !== 'send' || bankSynced) && now - lastBankCheck > 1000){ lastBankCheck = now; const bk = JSON.stringify(bankOf()); if(bk !== lastBankSent){ lastBankSent = bk; msg.bank = JSON.parse(bk); } }
 }
 function remoteSend(now){
@@ -1159,7 +1182,7 @@ function remoteSend(now){
   if(S.out.remote !== 'send' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h] }); }   // the PC tells the tablet its format
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
-  const pts = touches.slots.filter(s => s.down).slice(0, REMOTE_SLOTS.length).map(s => [+s.rx.toFixed(4), +s.ry.toFixed(4)]);
+  const pts = relayPts(now);
   const state = { faders: prep ? prep.faders : S.faders, layers: prep ? prep.layers : S.layers, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, bpm: +tempo.bpm.toFixed(2),
     res: [S.out.w, S.out.h], blackout: blackout || !live, bumps, blockView: S.blockView, hexView: !!S.hexView, hexCells: S.hexCells, grid: [S.out.cols, S.out.rows], gap: S.out.gap, text: S.text, cd: cdOffset };
   if(S.out.remote === 'send'){ state.v2 = 1; delete state.layers; delete state.faders; delete state.mirror; delete state.latch; delete state.palette; delete state.palIdx; }
@@ -1284,7 +1307,8 @@ function step(now){
   syncLayerFaders(); showAudLevels(); loopTick(); autoTick();
   remoteSend(now);
   // remote safety: if the tablet goes quiet, let go of its fingers so nothing stays lit
-  if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; } if(sl.reserved && !auto && loop.mode === 'off') sl.reserved = false; });
+  if(S.out.remote === 'recv' && now - remoteSeen > 600) REMOTE_SLOTS.forEach(si => { const sl = touches.slots[si]; if(sl.remote){ sl.down = false; sl.remote = false; sl.remoteFade = true; } if(sl.reserved && !auto && loop.mode === 'off') sl.reserved = false; });
+  remoteGlide(dt);
   const { anyDown, maxAmt } = touches.update(dt);
   if(anyDown && !hintOff){ hintOff = true; $('#hint').classList.add('off'); }
   // master envelope: follows the touches; latch keeps it up

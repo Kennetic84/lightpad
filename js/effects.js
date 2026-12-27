@@ -1137,11 +1137,23 @@ vec3 look(vec2 p, vec2 o, float s, float k, float age){ vec2 p0 = (p - o) / s; f
       vec2 q = (pp - m - off) * rot(r) + m; c += pal(.5 + .5 * h11(float(j))) * beam(sdSeg(q, a, b), w); } }
   return c * .8; }`) },
 
+  // On the LED wall (picture 20:3) the cells follow the 13 module columns instead of an even grid, so no owl is cut by a gap.
+  // Repeat then steps: big owl on the middle three + one per module · one per module · 3 rows · 6 rows · 9 rows
   { id: 'o_grid', name: 'Owl grid', cat: 'owl', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: OWLH + `
-vec3 fx(vec2 uv){ float n = 1. + floor(uDensity * 4. + .5); float nx = max(1., floor(n * A + .5)); vec2 g = uv * vec2(nx, n); vec2 gi = floor(g);
-  float idx = gi.x + (n - 1. - gi.y) * nx; float st = floor(uFlow * 4. + .5); float lt = fract((beats() - idx * st) / 8.); float sz = 1. - lt;   // zoom 1 → 0, own beat per cell
-  vec2 d = (fract(g) - .5) * vec2(A * n / nx, 1.) / max(sz * .95, .02); float w = (.006 + uSize * .03) / max(sz, .05);
-  float boost = 0.; vec2 cc = (gi + .5) / vec2(nx, n); for(int i = 0; i < 10; i++){ if(i >= uTN) break; boost = max(boost, exp(-length(asp(cc) - tp(i)) * 5.) * uT[i].z); }
+float modX(float i){ return i < 3.5 ? .025 + .1 * i : i < 8.5 ? .4 + .05 * (i - 4.) : .675 + .1 * (i - 9.); }   // a module's centre (as wallX in LPCommon.h)
+vec3 fx(vec2 uv){ float st = floor(uFlow * 4. + .5), idx, px; vec2 l, cc; float fit = .95;
+  if(abs(A - 20. / 3.) < .05){ float lv = floor(uDensity * 4. + .5), m = max(1., lv - 1.), k = 0., e = 9.; fit = .86;
+    for(int q = 0; q < 13; q++){ float t = abs(uv.x - modX(float(q))); if(t < e){ e = t; k = float(q); } }
+    if(lv < .5 && abs(uv.x - .5) < .075){ l = vec2((uv.x - .5) * A, uv.y - .5); cc = vec2(.5); idx = 6.; px = uRes.y; }
+    else { if(e > .025) return vec3(0);
+      vec2 g = vec2((uv.x - modX(k)) * 20. + .5, uv.y * 3.) * m, gi = floor(g); if(lv < 1.5 && gi.y != 1.) return vec3(0);
+      l = fract(g) - .5; cc = vec2(modX(k) + ((gi.x + .5) / m - .5) / 20., (gi.y + .5) / (3. * m)); px = uRes.y / (3. * m);
+      idx = lv < 1.5 ? k : k * m + gi.x + (3. * m - 1. - gi.y) * 13. * m; } }
+  else { float n = 1. + floor(uDensity * 4. + .5), nx = max(1., floor(n * A + .5)); vec2 g = uv * vec2(nx, n), gi = floor(g);
+    idx = gi.x + (n - 1. - gi.y) * nx; l = (fract(g) - .5) * vec2(A * n / nx, 1.); cc = (gi + .5) / vec2(nx, n); px = 1e4; }
+  float lt = fract((beats() - idx * st) / 8.), sz = 1. - lt;   // zoom 1 → 0, own beat per cell
+  vec2 d = l / max(sz * fit, .02); float w = max(.006 + uSize * .03, .6 / px) / max(sz, .05);
+  float boost = 0.; for(int i = 0; i < 10; i++){ if(i >= uTN) break; boost = max(boost, exp(-length(asp(cc) - tp(i)) * 5.) * uT[i].z); }
   return pal(.3 + .7 * sz + boost * .3) * beam(owlD(d), w) * (.7 + .3 * kick(4.) + boost) * ss(0., .05, sz); }` },
 
   { id: 'o_scan', name: 'Owl scan', cat: 'owl', selfrun: true, knobs: { size: 'Thickness', flow: 'Speed', density: 'Size' }, src: OWLM(`

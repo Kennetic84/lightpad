@@ -2,6 +2,8 @@
 
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **25. dec. 2026:** PC'en er logget ind på GitHub og pusher nu selv til main. Alt arbejde foregår i tråden på PC'en. **Fast regel:** læs denne fil først, og opdater den + push til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
+**28. dec. 2026, Lightpad-appen (ikke plugins):** iPad + PC rettet: NDI slukker selv ved Play from here, Latch slipper begge steder, fingre springer ikke, Auto-hastighed følger med, Owl grid holder sig inden for modulerne. Testet med to browsere på en separat bro, ikke med den rigtige iPad eller på væggen.
+
 ## Plugins
 - 21 LP-plugins, kilde i `ffgl/src`. GitHub bygger selv DLL'erne til `ffgl/dist`, når kilden ændres.
 - Nyeste ændring (1.10.14): **Wall layout** i LP Strobe, LP Column Glitch, LP Beams og LP Mask Shapes, så søjlerne rammer LED-væggens 13 modulsøjler (4 + 5 + 4). Positionerne står i `ffgl/README.md`.

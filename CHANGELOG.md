@@ -1,5 +1,14 @@
 # Changelog
 
+## Lightpad-appen – 28. dec. 2026
+- **Play from here** slukker selv for NDI på den enhed. NDI fra en iPad fik fingrene til at hakke, og det er PC'en, der sender billedet. Det kan stadig tændes i hånden
+- **Latch** slipper nu på begge enheder, når den slås fra på den ene. Før kunne punkter blive hængende
+- Ændringer, der går tilbage til det, der var før (fx Latch til, fra, til), når nu altid frem til den anden enhed
+- Fingre springer ikke længere på PC'en, når en anden finger løftes, og de glider blødt, selv om Wi-Fi leverer ujævnt
+- Auto på PC'en flytter ikke længere rundt på iPad'ens fingre
+- **Auto-hastigheden** følger med begge veje mellem iPad og PC
+- **Owl grid** følger LED-væggens 13 moduler, når formatet er væggens (20:3, fx 2880 × 432). Repeat går i fem trin: en stor ugle i midten + én pr. modul, én pr. modul, 3, 6 og 9 rækker. Andre formater er som før
+
 ## 1.15.0 – 26. dec. 2026
 - LP Wall Chase: ny fader **Offset** (sidst). Brikkerne skifter efter hinanden i stedet for på én gang, men stadig i takt, på kvarte slag. 0 = præcis som før
 - LP Wall Chase: "Chase pattern" vises nu som **Pattern chase**, så navnet kan læses på dashboardet. Gemte klip beholder deres indstilling
