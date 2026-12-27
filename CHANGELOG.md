@@ -1,6 +1,9 @@
 # Changelog
 
 ## Lightpad-appen – 28. dec. 2026
+- Nyt på Play-siden: **Sound** (hvor meget lyden gør) og **Fall** (hvor langsomt det falder igen) for fadere med ♪ tændt. Følger med mellem iPad og PC og kan styres med MIDI
+- Fadere hopper ikke længere, når iPad og PC har hvert sit lag valgt: faderne hører nu til laget, ikke til skærmen
+- Ændres noget på begge enheder i samme øjeblik, ender de altid ens
 - **Play from here** slukker selv for NDI på den enhed. NDI fra en iPad fik fingrene til at hakke, og det er PC'en, der sender billedet. Det kan stadig tændes i hånden
 - **Latch** slipper nu på begge enheder, når den slås fra på den ene. Før kunne punkter blive hængende
 - Ændringer, der går tilbage til det, der var før (fx Latch til, fra, til), når nu altid frem til den anden enhed

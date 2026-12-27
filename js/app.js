@@ -48,7 +48,7 @@ const DEFAULT = () => ({
   input: { enabled: false, proto: 'artnet', universe: 15, address: 1, priority: 'touch' },
   tempo: { bpm: 124, source: 'intern' },
   midi: { map: {} },
-  audioMod: { target: 'none', depth: .6 },
+  audioMod: { target: 'none', depth: .6 }, audioIn: .5, audioFall: .35,   // sound sliders on the Play page: how much the sound does, how slowly it falls again
   text: 'LIGHTPAD',
   autoSpeed: 'rolig', autoRate: null,
   cat: 'all',
@@ -590,6 +590,10 @@ if(S.autoRate == null){ const old = { meget: .2, rolig: .4, medium: .6, vild: .8
 const autoSecsFor = r => 64 * Math.pow(1 / 32, r);   // one round: 64 s (far left) … 2 s (far right) – plain seconds, the tempo has nothing to do with it
 function autoName(r){ return r < .25 ? 'Very calm' : r < .5 ? 'Calm' : r < .7 ? 'Medium' : r < .85 ? 'Fast' : 'Wild'; }
 function renderAutoSpd(){ $('#autoRate').value = S.autoRate; $('#autoRateV').textContent = autoName(S.autoRate); }
+function renderSound(){ $('#sndIn').value = S.audioIn; $('#sndInV').textContent = Math.round((S.audioIn < .5 ? S.audioIn * 2 : 4 ** (S.audioIn * 2 - 1)) * 100) + '%';
+  $('#sndFall').value = S.audioFall; $('#sndFallV').textContent = (.04 * 50 ** S.audioFall * 2.3).toFixed(1) + ' s'; }   // seconds until it is nearly gone
+[['#sndIn', 'audioIn'], ['#sndFall', 'audioFall']].forEach(([q, k]) => { $(q).addEventListener('input', e => { S[k] = +e.target.value; renderSound(); save(); });
+  $(q).addEventListener('change', () => { if(!audio.ok && S.out.remote === 'solo') toast('Start the microphone under Input to use this'); }); });
 $('#autoRate').addEventListener('input', e => { S.autoRate = +e.target.value; renderAutoSpd(); save(); });
 let autoPh = 0, autoLastB = null, autoR = null, autoLastT = 0;
 $('#autoBtn').addEventListener('click', () => { auto = !auto; if(auto && loop.mode !== 'off') loopStop();
@@ -975,7 +979,7 @@ bindForm($('#page-output'), (p, v, type) => {
   if(p === 'blockView' && v) S.hexView = false; if(p === 'hexView' && v) S.blockView = false;
   if(p === 'blockView' || p === 'hexView' || p === 'latch'){ if(p === 'latch' && !v) latchOff(); renderStageBar(); }
   if(p === 'out.bridgeOn' || p === 'out.bridgeUrl'){ if(type === 'change') connectBridge(); }
-  if(p === 'out.remote'){ lookSynced = bankSynced = false; lastLookIn = lastBankIn = lastLookSent = lastBankSent = ''; renderLayers();
+  if(p === 'out.remote'){ lookSynced = bankSynced = false; lastBankIn = lastLookSent = lastBankSent = ''; renderLayers();
     if(v === 'send' && S.out.ndi.on){ S.out.ndi.on = false; save(); sendNdiConfig(); renderOutput(); toast('NDI is off here: the PC sends the picture'); } }
   if(['out.proto', 'out.dest', 'out.fps'].includes(p) && type === 'change') sendBridgeConfig();
   if(p.startsWith('out.ndi.') && type === 'change') sendNdiConfig();
@@ -1033,7 +1037,7 @@ function renderInput(){
 }
 // ── MIDI ──
 const MIDI_TARGETS = [...FADERS.map(f => [f.k, f.n]), ['tap', 'Tap'], ['sync', 'Sync'], ['blackout', 'Blackout'], ['latch', 'Latch'], ['loop', 'Loop'], ['auto', 'Auto'], ['bump0', 'Bump Low'], ['bump1', 'Bump Mid'], ['bump2', 'Bump High'], ['bump3', 'Bump White'],
-  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['prep', 'Prep / GO'], ['autoRate', 'Auto speed'], ...Array.from({ length: 4 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
+  ...Array.from({ length: 16 }, (_, i) => ['scene' + (i + 1), 'Scene ' + (i + 1)]), ['sceneFade', 'Scene fade'], ['holdColour', 'Hold colour'], ['prep', 'Prep / GO'], ['autoRate', 'Auto speed'], ['audioIn', 'Sound'], ['audioFall', 'Sound fall'], ...Array.from({ length: 4 }, (_, i) => ['layer' + (i + 1), 'Layer ' + (i + 1) + ' on/off'])];
 let midiLearn = null, midiLast = '';
 const midi = new Midi(m => {
   const k = midiKey(m); midiLast = `${midiLabel(k)} = ${Math.round(m.val * 127)}`;
@@ -1041,6 +1045,7 @@ const midi = new Midi(m => {
   const target = Object.keys(S.midi.map).find(t => S.midi.map[t] === k); if(!target) { const l = $('#midiLast'); if(l) l.textContent = midiLast; return; }
   if(S.faders[target] !== undefined){ if(m.type !== 'note'){ S.faders[target] = m.val; updateFader(target); save(); } return; }
   const press = m.type === 'note' ? m.on : m.val > .5;
+  if(target === 'audioIn' || target === 'audioFall'){ if(m.type !== 'note'){ S[target] = m.val; renderSound(); save(); } return; }
   if(target === 'autoRate'){ if(m.type !== 'note'){ S.autoRate = m.val; renderAutoSpd(); save(); } return; }
   if(target === 'sceneFade'){ if(m.type !== 'note'){ S.sceneFade = posToFade(m.val); renderSceneFade(); save(); } return; }
   if(target.startsWith('bump')){ setBump(+target.slice(4), press); return; }
@@ -1121,7 +1126,7 @@ bridge.onRelay = m => {
   // two-way sync: the PC answers a tablet that just connected with its look and its scene bank (the PC wins at the start)
   if(m.want && S.out.remote !== 'send' && !OUTPUT_ONLY){ lastLookSent = ''; lastBankSent = ''; return; }
   if(m.bank && !OUTPUT_ONLY && S.out.remote !== 'solo') applyBank(m.bank);
-  if(m.look && S.out.remote !== 'solo') applyLook(m.look);
+  if(m.look && S.out.remote !== 'solo') applyLook(m.look, m.lookV);
   if(S.out.remote !== 'recv') return;
   remoteSeen = performance.now();
   if(m.pts){ REMOTE_SLOTS.forEach((si, k) => { const pt = m.pts[k]; const sl = touches.slots[si];
@@ -1154,13 +1159,20 @@ function relayPts(now){ const out = REMOTE_SLOTS.map(() => null);
   return out; }
 let lastFmt = 0;
 // ── two-way look + bank sync between PC and tablet: whoever changes something last wins; on connect the tablet takes the PC's ──
-let lookSynced = false, bankSynced = false, lastWant = 0, lastLookSent = '', lastLookIn = '', lastBankSent = '', lastBankIn = '', lastBankCheck = 0;
-const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: prep ? prep.faders : S.faders, mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, autoRate: S.autoRate });
-function applyLook(L){ const js = JSON.stringify(L); if(js === lastLookIn) return; lastLookIn = js; lastLookSent = js; lookSynced = true;
-  if(js === JSON.stringify(lookOf()) || prep) return;
-  S.layers = L.layers; Object.assign(S.faders, L.faders); S.mirror = L.mirror; touches.mirror = S.mirror;
+let lookSynced = false, bankSynced = false, lastWant = 0, lastLookSent = '', lastBankSent = '', lastBankIn = '', lastBankCheck = 0;
+// The faders on the screen belong to the layer picked on THIS device, and they travel inside the layers (L.f). Only Master goes along by itself:
+// sending all of them made two devices with different layers picked overwrite each other in a ring.
+const commonFaders = f => Object.fromEntries(Object.entries(f).filter(([k]) => !PER.includes(k)));
+let lookN = 0;   // counts changes: the highest number wins, and the PC wins a tie, so two changes at the same moment never swap places
+const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: commonFaders(prep ? prep.faders : S.faders), mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, autoRate: S.autoRate, audioIn: S.audioIn, audioFall: S.audioFall });
+function applyLook(L, v){ if(v && !v.first && (v.n < lookN || (v.n === lookN && !v.pc))) return;   // an older change than ours: the other device takes ours
+  if(v) lookN = v.n; lookSynced = true; const mine = JSON.stringify(lookOf());
+  if(prep || JSON.stringify(L) === mine){ lastLookSent = mine; return; }
+  S.layers = L.layers; Object.assign(S.faders, commonFaders(L.faders));
+  const own = S.layers[S.sel]; if(own && own.f) PER.forEach(k => { if(own.f[k] != null) S.faders[k] = own.f[k]; }); selShown = own; S.mirror = L.mirror; touches.mirror = S.mirror;
   if(S.latch !== L.latch){ S.latch = L.latch; if(!S.latch) latchOff(); }   // Latch off on one device lets go on both
   if(L.autoRate != null && L.autoRate !== S.autoRate){ S.autoRate = L.autoRate; renderAutoSpd(); }
+  if(L.audioIn != null) S.audioIn = L.audioIn; if(L.audioFall != null) S.audioFall = L.audioFall; renderSound();
   if(L.palette.join() !== S.palette.join()) setPalette(L.palette, L.palIdx); else S.palIdx = L.palIdx;
   FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } save();
   lastLookSent = JSON.stringify(lookOf()); }   // what we just took is not ours to send back
@@ -1174,7 +1186,7 @@ function applyBank(B){ const js = JSON.stringify(B); if(js === lastBankIn) retur
 function syncSend(now, msg){
   if(OUTPUT_ONLY || S.out.remote === 'solo' || bridge.status !== 'online') return;
   if(S.out.remote === 'send' && !lookSynced) return;   // a tablet first takes the PC's look and bank, then it may send its own changes
-  const lk = JSON.stringify(lookOf()); if(lk !== lastLookSent){ lastLookSent = lk; lastLookIn = '';   /* the other device may go back to exactly what it had: that is news again */ msg.look = JSON.parse(lk); }
+  const lk = JSON.stringify(lookOf()); if(lk !== lastLookSent){ msg.lookV = { n: ++lookN, pc: S.out.remote !== 'send', first: !lastLookSent && S.out.remote !== 'send' }; lastLookSent = lk; msg.look = JSON.parse(lk); }
   if((S.out.remote !== 'send' || bankSynced) && now - lastBankCheck > 1000){ lastBankCheck = now; const bk = JSON.stringify(bankOf()); if(bk !== lastBankSent){ lastBankSent = bk; msg.bank = JSON.parse(bk); } }
 }
 function remoteSend(now){
@@ -1202,7 +1214,7 @@ function ndiStatusText(){
   return `NDI source "${ndiState.name || S.out.ndi.name}" running · ${ndiState.frames} frames sent${ndiState.dropped ? ` · ${ndiState.dropped} dropped` : ''}${ndiState.errors ? ` · ${ndiState.errors} errors (see the bridge window)` : ''}`;
 }
 function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps, smooth: S.out.ndi.smooth !== false }); }
-bridge.onOpen = () => { sendNdiConfig(); lookSynced = bankSynced = false; lastLookIn = lastBankIn = ''; };
+bridge.onOpen = () => { sendNdiConfig(); lookSynced = bankSynced = false; lastBankIn = ''; if(S.out.remote === 'recv') lastLookSent = ''; };
 rz = initResolume({ bridge, tempo, toast, outputOnly: OUTPUT_ONLY, setBpm: b => { tempo.setBpm(b); S.tempo.bpm = tempo.bpm; save(); } });
 bridge.onNdi = m => {
   if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
@@ -1252,9 +1264,13 @@ function drawDmxMon(){
 }
 
 // ───────────────────────── main loop ─────────────────────────
-let audioEnv = 0;
+let audioEnv = 0, audioAt = 0;
+const soundGain = v => v < .5 ? v * 2 : 4 ** (v * 2 - 1);        // slider: bottom = nothing, middle = as it comes, top = 4 x
+const soundFall = v => .04 * 50 ** v;                           // seconds (time constant): .04 … 2, .35 on the slider = as before
 function modFaders(){
-  if(audio.ok){ const lvl = Math.min(1, audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * .9); }
+  const t = performance.now(), dt = Math.min(.25, (t - audioAt) / 1000); audioAt = t;
+  if(audio.ok){ const lvl = Math.min(1, soundGain(S.audioIn) * audio.level / Math.max(.02, audio.avg * 2.2)); audioEnv = Math.max(lvl, audioEnv * Math.exp(-dt / soundFall(S.audioFall))); }
+  $('#sndLvl').style.width = (audio.ok ? audioEnv * 100 : 0) + '%';
   return S.faders;   // sound now works per layer, set on the faders themselves (see buildFaders)
 }
 // per-layer finger source: a layer can follow only this device's fingers or only the tablet's
@@ -1384,7 +1400,7 @@ function drawMarkers(){
 }
 
 // ───────────────────────── boot ─────────────────────────
-updateAccent(); buildFaders(); renderLoop(); renderAutoSpd(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
+updateAccent(); buildFaders(); renderLoop(); renderAutoSpd(); renderSound(); renderLayers(); renderCats(); renderFxGrid(); renderStageBar(); renderScenes();
 touches.mirror = S.mirror; tempo.source = S.tempo.source;
 fitStage();
 const layerFx = [...new Set(S.layers.map(l => l.fx).filter(id => id && EFFECTS.some(e => e.id === id)))];

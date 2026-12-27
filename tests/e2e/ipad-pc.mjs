@@ -1,11 +1,12 @@
 // Two headless browsers (tablet = send, PC = recv) on their own bridge: node tests/e2e/ipad-pc.mjs <lightpad folder> <port>
 import {spawn} from 'child_process';import os from 'os';import fs from 'fs';import path from 'path';
-const dir=path.resolve(process.argv[2]),port=+process.argv[3],cp=port+1000;const sl=ms=>new Promise(r=>setTimeout(r,ms));
-const br=spawn('node',['bridge/bridge.js','--port',port,'--bind','127.0.0.1','--quiet'],{cwd:dir,stdio:'ignore'});
+const dir=path.resolve(process.argv[2]),port=+process.argv[3],cp=port+1000,padDir=process.argv[4]?path.resolve(process.argv[4]):dir,padPort=process.argv[4]?port+100:port;   // third argument: another (older) Lightpad folder for the tablet
+const sl=ms=>new Promise(r=>setTimeout(r,ms));
+const br=spawn('node',['bridge/bridge.js','--port',port,'--bind','127.0.0.1','--quiet'],{cwd:dir,stdio:'ignore'}),br2=padPort===port?null:spawn('node',['bridge/bridge.js','--port',padPort,'--bind','127.0.0.1','--quiet'],{cwd:padDir,stdio:'ignore'});
 const prof=path.join(os.tmpdir(),'lp-prof'+port);fs.rmSync(prof,{recursive:true,force:true});
-const ch=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port='+cp,'--user-data-dir='+prof,'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','about:blank'],{stdio:'ignore'});
+const ch=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port='+cp,'--user-data-dir='+prof,'--no-first-run','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','about:blank'],{stdio:'ignore'});
 let fail=0;const ok=(n,c,x='')=>{console.log(c?'PASS':'FAIL',n,x);if(!c)fail++};
-const kill=()=>{try{ch.kill()}catch{};try{br.kill()}catch{}};
+const kill=()=>{try{ch.kill()}catch{};try{br.kill();br2?.kill()}catch{}};
 try{
 await sl(2500);const v=await (await fetch(`http://127.0.0.1:${cp}/json/version`)).json();const ws=new WebSocket(v.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
 let id=0;const P={},errs=[];ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){P[m.id](m);delete P[m.id]}else if(m.method=='Runtime.exceptionThrown')errs.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text)};
@@ -14,7 +15,7 @@ const page=async role=>{const {browserContextId}=await C('Target.createBrowserCo
  await C('Runtime.enable',{},s);await C('Page.enable',{},s);
  const st={out:{remote:role,bridgeOn:true,bridgeUrl:`ws://127.0.0.1:${port}/ws`,proto:'off',dest:'127.0.0.1',ndi:{on:role=='send'}}};   // ingen lysdata paa nettet
  await C('Page.addScriptToEvaluateOnNewDocument',{source:`if(!localStorage.getItem('lightpad.v1')){localStorage.setItem('lightpad.helped','1');localStorage.setItem('lightpad.v1',${JSON.stringify(JSON.stringify(st))})}`},s);
- await C('Page.navigate',{url:`http://127.0.0.1:${port}/`},s);
+ await C('Page.navigate',{url:`http://127.0.0.1:${role=='send'?padPort:port}/`},s);
  const ev=async x=>{const r=await C('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true},s);if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||x);return r.result.value};
  for(let i=0;i<60;i++){await sl(300);if(await ev("!!window.lightpad&&!!document.querySelector('#loading.off')").catch(()=>0))break}return ev};
 const [A,B]=await Promise.all([page('send'),page('recv')]);await sl(3500);
@@ -58,6 +59,18 @@ await B(click('#autoBtn'));await sl(200);ok('Auto fra: iPad-fingrene bliver',(aw
 // ingen snak frem og tilbage i ro
 await A("(()=>{const o=lightpad.bridge.relay.bind(lightpad.bridge);window.NL=0;lightpad.bridge.relay=m=>{if(m.look)NL++;o(m)}})()");await B("(()=>{const o=lightpad.bridge.relay.bind(lightpad.bridge);window.NL=0;lightpad.bridge.relay=m=>{if(m.look)NL++;o(m)}})()");
 await A("(()=>{lightpad.S.faders.size=.77})()");await sl(1500);ok('fader foelger med uden ekko',await B('lightpad.S.faders.size')===.77&&await A('NL')+await B('NL')<=2,'beskeder '+(await A('NL')+await B('NL')));
+// hvert sit lag valgt: skyderne maa ikke koere i ring
+const lay=JSON.stringify([{fx:'glow',opacity:1,blend:'add',on:true,f:{size:.1,heat:.2,trails:.3,flow:.4,speed:.5,density:.6}},{fx:'rings',opacity:1,blend:'add',on:true,f:{size:.9,heat:.8,trails:.7,flow:.6,speed:.5,density:.4}}]);
+await B(`(()=>{const S=lightpad.S;S.layers=[...${lay},S.layers[2],S.layers[3]];S.sel=1;lightpad.renderLayers()})()`);await sl(1500);
+const fs2="[lightpad.S.layers[0].f.size,lightpad.S.layers[1].f.size,lightpad.S.faders.size].join()";const r0=await A('NL')+await B('NL');await sl(2000);const r1=await A('NL')+await B('NL');const f1=[await A(fs2),await B(fs2)];
+ok('hvert sit lag: ro og rigtige vaerdier',r1-r0==0&&f1[0]=='0.1,0.9,0.1'&&f1[1]=='0.1,0.9,0.9',JSON.stringify([r1-r0,f1]));
+await A("lightpad.S.faders.size=.33");await sl(500);const f2=await B(fs2);await B("lightpad.S.faders.size=.66");await sl(500);const f3=await A(fs2);ok('skyder rammer sit eget lag paa den anden',f2=='0.33,0.9,0.9'&&f3=='0.33,0.66,0.33',f2+' | '+f3);
+let ens=0;for(let q=0;q<8;q++){await Promise.all([A("lightpad.S.faders.master=.1"+q),B("lightpad.S.faders.master=.9"+q)]);await sl(400);const a=await A('lightpad.S.faders.master'),b=await B('lightpad.S.faders.master');if(a===b)ens++;else console.log('  ',a,b)}ok('samme skyder paa samme tid ender ens',ens==8,ens+' af 8');
+if(!br2){const q2="[lightpad.S.audioIn,lightpad.S.audioFall,document.querySelector('#sndInV').textContent,document.querySelector('#sndFallV').textContent].join()";const set=(q,v)=>`(()=>{const e=document.querySelector('${q}');e.value=${v};e.dispatchEvent(new Event('input',{bubbles:true}))})()`;
+await A(set('#sndIn',.75));await sl(400);await B(set('#sndFall',.8));await sl(500);const u=[await A(q2),await B(q2)];ok('lyd-skyderne foelger med begge veje',u[0]==u[1]&&u[0].startsWith('0.75,0.8,200%'),u.join(' | '));
+await B("lightpad.showPage('input')");await sl(300);await B("document.querySelector('#micBtn').click()");await sl(1500);await B("lightpad.showPage('play')");
+const maal=async(i,f)=>{await B(set('#sndIn',i));await B(set('#sndFall',f));await sl(1500);return B("new Promise(r=>{const a=[];const t=setInterval(()=>{a.push(parseFloat(document.querySelector('#sndLvl').style.width)||0);if(a.length>150){clearInterval(t);r([Math.max(...a),a.reduce((x,y)=>x+y)/a.length].map(Math.round))}},20)})")};
+const m0=await maal(0,.35),m1=await maal(.5,.1),m2=await maal(.5,.9),m3=await maal(.02,.1);ok('lyd: bund = intet, langsomt fald holder laengere, lav lyd giver mindre',m0[0]==0&&m1[0]>50&&m2[1]>m1[1]*1.5&&m3[0]<m1[0],JSON.stringify({bund:m0,hurtig:m1,langsom:m2,lav:m3}))}
 ok('ingen fejl i browserne',!errs.length,errs.slice(0,3).join('|'));
 }catch(e){console.log('AFBRUDT',e.message);fail++}
 kill();console.log(fail?fail+' FEJL':'ALT OK');setTimeout(()=>process.exit(),300);

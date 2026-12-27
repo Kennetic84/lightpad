@@ -360,6 +360,9 @@ a.tbtn{display:inline-flex;align-items:center;justify-content:center;text-decora
 .autorate{display:flex;align-items:center;gap:6px;padding:0 8px;font:600 13px/1 var(--cond);color:var(--dim)}
 .autorate input{width:90px;accent-color:var(--acc)}
 .autorate span{min-width:58px}
+.soundbox{display:flex;position:relative}
+.soundbox .autorate span{min-width:38px}
+#sndLvl{position:absolute;left:8px;bottom:-3px;height:2px;width:0;max-width:calc(100% - 16px);background:var(--acc);pointer-events:none}
 
 .tbtn.go{background:#1f9d55;color:#fff;border-color:transparent;font-weight:700;min-width:64px}
 #watchBtn.on{background:var(--red);color:#fff;border-color:transparent}
