@@ -53,33 +53,26 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); float N = 2. + floor(uDensity * 10.); float 
   return c; }`;
 
 // BlingBling: Repeat × Repeat grid, every shape zooms 1 → 0 over two bars; Celle-fase starts each cell on its own beat
-// On the LED wall (picture 20:3) there are two sets instead: shapes that sit exactly in the 13 module columns, and big slanted ones that
-// cross modules and gaps. Repeat steps: big one on the middle three + one per module · one per module · the same + slanted · 3 rows + slanted · 3 rows · 6 rows
-const BLING = (shape, random, fit = '1.', square = 'false') => `
+// On the LED wall (picture 20:3) every shape sits exactly in one of the 13 module columns, all in the same size.
+// Repeat steps: one per module · 2 rows · 3 rows · 6 rows · 9 rows. Stroke: thin as ever at the bottom, 2.5 x the old maximum at the top, growing inwards
+const BLING = (shape, random, fit = '1.', square = 'false', grad = '1.') => `
 float modX(float i){ return i < 3.5 ? .025 + .1 * i : i < 8.5 ? .4 + .05 * (i - 4.) : .675 + .1 * (i - 9.); }   // a module's centre (as wallX in LPCommon.h)
 float blS(vec2 d, float shp){ return ${shape}; }
-float blL(float sd, float w){ return ss(w, w * .4, abs(sd)) * 1.2 + exp(-abs(sd) / (w * 4.)) * .2; }
+float blL(float sd, float w){ float g = min(w, .1); return ss(w, w - min(w * .6, .04), abs(sd)) * 1.2 + exp(-max(0., abs(sd) - (w - g)) / (g * 4.)) * .2; }
 float blT(vec2 c){ float b = 0.; ${LOOP_L} b = max(b, exp(-length(c - q) * 5.) * am); } return b; }
 vec3 blOut(float s, float line, float b){ return pal(.3 + .7 * s + b * .3) * line * (.7 + .3 * kick(4.) + b * (1. + kick(3.))) * ss(0., .05, s); }
-vec3 blWall(vec2 uv){ vec3 c = vec3(0); float lv = floor(uDensity * 5. + .5), st = floor(uFlow * 4. + .5), w0 = .015 + uSize * .12;
-  float k = 0., e = 9.; for(int q = 0; q < 13; q++){ float t = abs(uv.x - modX(float(q))); if(t < e){ e = t; k = float(q); } }
-  bool big = lv < .5 && abs(uv.x - .5) < .075; float m = lv < 2.5 ? 1. : lv < 4.5 ? 3. : 6., cols = m > 3.5 ? 2. : 1.;
-  if(big || e < .025){                                                     // the shapes that fit: never turned, they stay full size for two beats and then shrink
-    vec2 d, cc, id; float idx, tall = 1.;
-    if(big){ d = vec2((uv.x - .5) * A, uv.y - .5) * 2.; cc = vec2(.5); idx = 6.; id = vec2(6., 0.); w0 *= .6; }
-    else { float gx = ((uv.x - modX(k)) * 20. + .5) * cols, gy = uv.y * m; id = vec2(k * cols + floor(gx), floor(gy));
-      cc = vec2(modX(k) + ((floor(gx) + .5) / cols - .5) / 20., (id.y + .5) / m); idx = m < 1.5 ? k : id.x + (m - 1. - id.y) * 13. * cols;
-      if(m < 1.5) tall = 3.; d = vec2(fract(gx) - .5, (fract(gy) - .5) * tall) * 2.; }
-    float b8 = (beats() - idx * st) / 8., lt = fract(b8), s = 1. - max(0., lt - .25) / .75, shp = floor(h21(id + floor(b8) * 7.3) * 4.);
-    float top = min(.92, 1. - w0); bool box = tall > 1.5 && (${square});    // one square per module becomes a frame around the whole module
-    float sd = box ? max(abs(d.x) - top * s, abs(d.y) - (2. + top) * s) : blS(d, shp) * ${fit} - s * top;
-    c += blOut(s, blL(sd, w0), blT(asp(cc))); }
-  if(lv > 1.5 && lv < 3.5) for(int j = 0; j < 4; j++){ float fj = float(j);   // the slanted ones: slow, a little dimmer, one after the other
-    vec2 o = vec2((.15 + fj * .2333) * A, .5); float b16 = beats() / 16. + fj * .25, lt = fract(b16), s = 1. - lt, cy = floor(b16);
-    float dir = mod(fj, 2.) < .5 ? 1. : -1., shp = floor(h21(vec2(fj, cy) * 3.7) * 4.);
-    vec2 d = (asp(uv) - o) / .85 * rot(dir * (.35 + .5 * h21(vec2(cy, fj)) + T * .05));
-    c += blOut(s, blL(blS(d, shp) - s, .012 + uSize * .035), blT(o)) * .6 * ss(0., .08, lt); }
-  return c; }
+vec3 blWall(vec2 uv){ float lv = floor(uDensity * 4. + .5), st = floor(uFlow * 4. + .5), k = 0., e = 9.;
+  for(int q = 0; q < 13; q++){ float t = abs(uv.x - modX(float(q))); if(t < e){ e = t; k = float(q); } }
+  if(e > .025) return vec3(0);                                             // a gap between the modules
+  float m = lv < 2.5 ? lv + 1. : lv < 3.5 ? 6. : 9., cols = max(1., floor(m / 3.)), tall = max(1., 3. / m);
+  float gx = ((uv.x - modX(k)) * 20. + .5) * cols, gy = uv.y * m; vec2 id = vec2(k * cols + floor(gx), floor(gy));
+  vec2 cc = vec2(modX(k) + ((floor(gx) + .5) / cols - .5) / 20., (id.y + .5) / m), d = vec2(fract(gx) - .5, (fract(gy) - .5) * tall) * 2.;
+  float idx = id.x + (m - 1. - id.y) * 13. * cols, b8 = (beats() - idx * st) / 8., lt = fract(b8);
+  float s = 1. - max(0., lt - .25) / .75, shp = floor(h21(id + floor(b8) * 7.3) * 4.);       // never turned: full size for two beats, then it shrinks
+  float w0 = min(.44, (.015 + uSize * .12 + uSize * uSize * uSize * .2) * mix(1., ${grad}, uSize)), top = min(.92, 1. - w0);
+  bool box = tall > 1.1 && (${square});                                    // the square becomes a frame around its whole part of the module
+  float sd = box ? max(abs(d.x) - top * s, abs(d.y) - (tall - 1. + top) * s) : blS(d, shp) * ${fit} - s * top;
+  return blOut(s, blL(sd, min(w0, .06 + s * .5)), blT(asp(cc))); }
 vec3 fx(vec2 uv){ if(abs(A - 20. / 3.) < .05) return blWall(uv);
   float n = 1. + floor(uDensity * 5. + .5); float nx = max(1., floor(n * A + .5));   // Repeat = rows; columns fill the width so cells stay square
   vec2 g = uv * vec2(nx, n); vec2 gi = floor(g);
@@ -1104,10 +1097,10 @@ vec3 fx(vec2 uv){ vec2 p = asp(uv); vec3 c = vec3(0); float w = lw(); float f = 
   // BlingBling: a grid of shapes that zoom from full size to nothing; each cell can start on its own beat
   { id: 'l_bling_c', name: 'BlingBling ●', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING('length(d)') },
   { id: 'l_bling_s', name: 'BlingBling ■', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING('max(abs(d.x), abs(d.y))', false, '1.', 'true') },
-  { id: 'l_bling_t', name: 'BlingBling ▲', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING('polyR(d, 3.) * 1.6', false, '1.25') },
-  { id: 'l_bling_h', name: 'BlingBling ⬢', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING('polyR(d, 6.) * 1.08', false, '1.07') },
+  { id: 'l_bling_t', name: 'BlingBling ▲', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING('polyR(d, 3.) * 1.6', false, '1.25', 'false', '2.') },
+  { id: 'l_bling_h', name: 'BlingBling ⬢', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING('polyR(d, 6.) * 1.08', false, '1.07', 'false', '1.156') },
   { id: 'l_bling_x', name: 'BlingBling Random', cat: 'laser', selfrun: true, knobs: { size: 'Stroke', flow: 'Cell phase', density: 'Repeat' }, src: LZ + BLING(
-    'shp < 1. ? length(d) : shp < 2. ? max(abs(d.x), abs(d.y)) : shp < 3. ? polyR(d, 3.) * 1.6 : polyR(d, 6.) * 1.08', true, '(shp < 2. ? 1. : shp < 3. ? 1.25 : 1.07)', 'shp > .5 && shp < 1.5') },
+    'shp < 1. ? length(d) : shp < 2. ? max(abs(d.x), abs(d.y)) : shp < 3. ? polyR(d, 3.) * 1.6 : polyR(d, 6.) * 1.08', true, '(shp < 2. ? 1. : shp < 3. ? 1.25 : 1.07)', 'shp > .5 && shp < 1.5', '(shp < 2. ? 1. : shp < 3. ? 2. : 1.156)') },
 
   // ───────────── ODEOLOGY (the owl logo as laser lines) ─────────────
   // Owls where you touch: one owl per finger
