@@ -430,12 +430,14 @@ const PLUGINS = {
     frame(s, P, dt){ const t = trig(P[13]); if(t.hit !== s.last){ if(s.last !== null) s.kick = 1; s.last = t.hit; } s.kick *= Math.exp(-dt / .25); s.t = (s.t + dt * P[11] * P[11] * 24) % 4096;
       pass('LPGrunge_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], T: s.t, A: Math.min(1.5, P[0] * (1 + s.kick * P[12] * 1.2)), Grain: P[1], GSize: 1 + P[2] * 5, Worn: P[3], WSize: 14 + P[4] * P[4] * 220, Scratch: P[5], Rough: P[6], Smear: P[7], Shake: P[8], Contrast: P[9], Bleach: P[10], Bright: P[14] * 2 }); } },
   LPRoomMask: { title: 'LP Room Mask', clip: 'text', params: [f('Amount', 1), o('Mask', 0, ['Middle out', 'From the sides', 'Left to right', 'Floor up', 'Ceiling down', 'Every other module', 'Random modules', 'Random squares', 'Diamonds', 'Wide frame', 'Slanted bars', 'Clouds'].map((n, i) => [n, i])), f('Size', .5), f('Softness', .35), f('Move', .5),
-      f('Sound opens', 0), f('Open on hit', 0), f('Step on hit', 0), b('Whole modules', 0), b('Invert', 0), o('Rate', 1, RATES)],
-    init(s){ s.kick = 0; s.want = 0; s.pos = 0; s.last = null; s.loud = 1; },
-    frame(s, P, dt){ const t = trig(P[10]); if(t.hit !== s.last){ if(s.last !== null){ s.kick = 1; s.want += P[7]; } s.last = t.hit; } s.kick *= Math.exp(-dt / .35);
-      s.bands = music(s.bands, 6, dt, .05, .45); const level = Math.min(1, .25 + .75 * Math.max(s.bands[0], s.bands[1])), mv = P[4] * 2 - 1; s.want += Math.abs(mv) < .02 ? 0 : dt * mv * Math.abs(mv) * 1.6;
-      s.pos += (s.want - s.pos) * (1 - Math.exp(-dt / .12)); let open = P[2] * (1 - P[5] * (1 - level)); open += (1 - open) * s.kick * P[6];
-      pass('LPRoomMask_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], Mask: P[1], Open: open, Soft: .004 + P[3] * P[3] * .6, T: s.pos, Whole: P[8], Invert: P[9], Amount: P[0] }); } },
+      f('Sound opens', 0), f('Open on hit', 0), f('Step on hit', 0), b('Whole modules', 0), b('Invert', 0), o('Rate', 1, RATES), f('Out of step', 0)],
+    init(s){ const z = () => Array(13).fill(0); s.kick = z(); s.want = z(); s.pos = z(); s.due = z(); s.last = null; },
+    frame(s, P, dt){ const t = trig(P[10]), hit = i => { s.kick[i] = 1; s.want[i] += P[7]; s.due[i] = 0; }, out = P[11], beat = Math.min(60 / tempo.bpm, t.per), T = [], O = [];
+      if(t.hit !== s.last){ for(let i = 0; i < 13; i++){ if(s.due[i]) hit(i); s.due[i] = s.last !== null ? 1 : 0; } s.last = t.hit; }
+      s.bands = music(s.bands, 6, dt, .05, .45); const level = Math.min(1, .25 + .75 * Math.max(s.bands[0], s.bands[1])), mv = P[4] * 2 - 1, run = Math.abs(mv) < .02 ? 0 : dt * mv * Math.abs(mv) * 1.6, open = P[2] * (1 - P[5] * (1 - level));
+      for(let i = 0; i < 13; i++){ if(s.due[i] && t.since >= Math.min(Math.floor(i * 7 % 13 / 13 * out * 4 + .5) * beat / 4, t.per - beat / 4) - .002) hit(i); s.kick[i] *= Math.exp(-dt / .35);
+        s.want[i] += run; s.pos[i] += (s.want[i] - s.pos[i]) * (1 - Math.exp(-dt / .12)); T[i] = s.pos[i] + out * 2 * (i * 5 % 13 - 6) / 13; O[i] = open + (1 - open) * s.kick[i] * P[6]; }
+      pass('LPRoomMask_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], Mask: P[1], Os: O, Ts: T, Out: out, Soft: .004 + P[3] * P[3] * .6, Whole: P[8], Invert: P[9], Amount: P[0] }); } },
 };
 
 // ── UI ──
