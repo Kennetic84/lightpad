@@ -221,6 +221,7 @@
     <tr><td>Columns</td><td>Helt til venstre: fra. Ellers 2–20 søjler – formen hopper fra søjle til søjle på væggen.</td></tr>
     <tr><td>Wall layout</td><td><b>Even columns</b> = lige brede søjler. <b>4 + 5 + 4 modules</b> = væggen med 13 modulsøjler: 4 i hver side med et moduls mellemrum, et halvt moduls mellemrum, og 5 tæt sammen i midten (kræver at Columns er slået til).</td></tr>
     <tr><td>Fit the room</td><td>Helt oppe har alle former samme bredde og højde som billedet, så en firkant er en bred ramme, der åbner sig gennem hele rummet.</td></tr>
+    <tr><td>Fit to</td><td>Hvad Fit the room måler efter: hele rummet eller bagvæggen. Med Back wall fylder rammen de fem moduler i midten helt ud, før den fortsætter ud over siderne.</td></tr>
     <tr><td>Centre X / Y</td><td>Hvor formerne starter fra.</td></tr>
     <tr><td>Background</td><td>Sort eller gennemsigtig.</td></tr>
     <tr><td>Invert</td><td>Byt om på hvid og sort.</td></tr>
@@ -241,7 +242,10 @@
     <tr><td>Shape</td><td>Full, Circle, Diamond, Frame, Cross – eller Mix, hvor hver brik får en ny form, når den tænder.</td></tr>
     <tr><td>Background</td><td>Sort eller gennemsigtig.</td></tr>
     <tr><td>Follow / Kick sensitivity / Beat pattern</td><td>BPM eller kick, og de samme beat-mønstre som Strobe (2 &amp; 4, 1'ere, egne steps …).</td></tr>
-    <tr><td>Offset</td><td>Brikkerne skifter efter hinanden i stedet for på én gang. Hvert skift lander stadig i takt, på et kvart slag (tættere ved hurtig Rate). 0 = alle samtidig, 100 % = spredt ud over hele tiden til næste skift. Tydeligst med Random; All together bliver til en bølge gennem rummet.</td></tr>
+    <tr><td>Phase</td><td>Brikkerne skifter efter hinanden i stedet for på én gang. Hvert skift lander stadig i takt, på et kvart slag (tættere ved hurtig Rate). 0 = alle samtidig, 100 % = spredt ud over hele tiden til næste skift. Tydeligst med Random; All together bliver til en bølge gennem rummet.</td></tr>
+    <tr><td>Sound opens</td><td>Musikken bestemmer, hvor mange brikker der er tændt, op til How many on. Stilhed lukker dem alle. 0 = slået fra.</td></tr>
+    <tr><td>Open on hit</td><td>Flere brikker åbner på slaget eller kicket og lukker igen. 0 = slået fra.</td></tr>
+    <tr><td>Step 1-16</td><td>Vises kun, når Beat pattern står på Custom (steps).</td></tr>
   </table></div>
 
   <h2 id="strings">LP Strings <small style="color:var(--dim);font-weight:500">(kilde)</small></h2>
@@ -255,6 +259,7 @@
     <tr><td>Beat wave</td><td>En blød bølge løber fra bagvæggen og ud ad siderne på hvert slag (Follow / Rate).</td></tr>
     <tr><td>Speed</td><td>Midten af knappen står stille. Under midten løber bevægelsen den ene vej, over midten den anden vej, og yderst er den hurtigst.</td></tr>
     <tr><td>Middle focus</td><td>Mountains: samler toppene midt i rummet og lader siderne være næsten flade.</td></tr>
+    <tr><td>Variation</td><td>Mountains: typen af musik bestemmer, hvordan de bevæger sig. Hvert kick løfter et nyt sted, clap og stabs giver smalle toppe, bas giver brede bakker, hihats giver tynde spidser, og en pause uden kick bliver til lange, rolige bølger. 0 = som før.</td></tr>
     <tr><td>Kick sensitivity</td><td>Bundle: hvor kraftig bassen skal være, før bundtet åbner sig. Lav = kun de hårdeste kick.</td></tr>
     <tr><td>Travelling light</td><td>Lyset vandrer langs strengene.</td></tr>
     <tr><td>Colour A / Colour B / Saturation / White core</td><td>Farven på første og sidste streng. Saturation 0 = hvid.</td></tr>
@@ -308,6 +313,7 @@
     <tr><td>Open on hit / Step on hit</td><td>Slaget eller kicket åbner masken et øjeblik eller flytter den et skridt (Follow / Rate).</td></tr>
     <tr><td>Whole modules</td><td>Et modul bliver aldrig skåret over.</td></tr>
     <tr><td>Phase</td><td>0: hele rummet bevæger sig ens. Skru op, så kører modulerne mere og mere forskudt, men stadig i takt. Skru ned igen, så er de samlet med det samme.</td></tr>
+    <tr><td>Exact number</td><td>Random modules og Random squares: Size er et præcist antal, og der er altid lige så mange åbne, også mens de skifter plads. Phase skal være nede, for at antallet holder.</td></tr>
     <tr><td>Invert / Amount</td><td>Bytter om på åbent og lukket, og hvor meget af klippet masken skjuler.</td></tr>
   </table></div>
 

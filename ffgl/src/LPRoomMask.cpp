@@ -6,12 +6,14 @@
 //  • Sound opens: the music opens the mask and silence closes it. Open on hit and Step on hit: the beat or the kick does
 //  • Phase (saved as "Out of step"): 0 = the whole room moves as one. Higher up every module gets its own place in the movement, and its own
 //    quarter of a beat for the hits, so they run apart but stay in time. Turned down again they are all together at once
+//  • Exact number (Random modules and Random squares): Size is an exact number of modules or squares, and there are always
+//    that many open, also while they change places. With Phase up they change at different times, so the number wanders a little
 //  • Whole modules: a module is never cut in two. Amount: how much of the clip the mask hides
 #include "LPCommon.h"
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_AMOUNT, P_MASK, P_SIZE, P_SOFT, P_MOVE, P_SOUND, P_HIT, P_STEP, P_WHOLE, P_INVERT, P_TRIG, P_RATE, P_KSENS, P_OUT, P_COUNT, P_FFT = P_COUNT };
+enum : FFUInt32 { P_AMOUNT, P_MASK, P_SIZE, P_SOFT, P_MOVE, P_SOUND, P_HIT, P_STEP, P_WHOLE, P_INVERT, P_TRIG, P_RATE, P_KSENS, P_OUT, P_EXACT, P_COUNT, P_FFT = P_COUNT };
 
 class LPRoomMask : public CFFGLPlugin
 {
@@ -38,6 +40,7 @@ public:
 		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_RATE, i, rates[ i ], rv[ i ] );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		SetParamInfof( P_OUT, "Out of step", FF_TYPE_STANDARD ); SetParamDisplayName( P_OUT, "Phase", true );   // shown name only: saved clips find it as "Out of step"
+		SetParamInfof( P_EXACT, "Exact number", FF_TYPE_BOOLEAN );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -69,7 +72,8 @@ public:
 		bands.Update( fft, 6, dt, .05f, .45f );
 		const float level = std::min( 1.f, bands.loud * ( .25f + .75f * std::max( bands.v[ 0 ], bands.v[ 1 ] ) ) );
 		const float mv = p[ P_MOVE ] * 2.f - 1.f; const double run = std::fabs( mv ) < .02f ? 0.0 : dt * mv * std::fabs( mv ) * 1.6;
-		float open = p[ P_SIZE ] * ( 1.f - p[ P_SOUND ] * ( 1.f - level ) ), T[ N ], O[ N ];
+		const int mask = (int)( p[ P_MASK ] + .5f ), pieces = p[ P_EXACT ] < .5f ? 0 : mask == 6 ? N : mask == 7 ? N * 3 : 0;
+		float open = ( pieces ? std::round( p[ P_SIZE ] * pieces ) / pieces : p[ P_SIZE ] ) * ( 1.f - p[ P_SOUND ] * ( 1.f - level ) ), T[ N ], O[ N ];
 		for( int i = 0; i < N; ++i )
 		{
 			double &w = want[ i ], &x = pos[ i ]; w += run;
@@ -83,7 +87,7 @@ public:
 		ScopedShaderBinding sb( sh.GetGLID() );
 		lp::TexUnits tu; tu.Bind( 0, in.Handle );
 		sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", m.s, m.t ); sh.Set( "Res", (float)currentViewport.width, (float)currentViewport.height );
-		sh.Set( "Mask", (int)( p[ P_MASK ] + .5f ) ); sh.Set( "Soft", .004f + p[ P_SOFT ] * p[ P_SOFT ] * .6f ); sh.Set( "Out", out );
+		sh.Set( "Mask", mask ); sh.Set( "Exact", (float)pieces ); sh.Set( "Soft", .004f + p[ P_SOFT ] * p[ P_SOFT ] * .6f ); sh.Set( "Out", out );
 		glUniform1fv( sh.FindUniform( "Ts" ), N, T ); glUniform1fv( sh.FindUniform( "Os" ), N, O );
 		sh.Set( "Whole", p[ P_WHOLE ] ); sh.Set( "Invert", p[ P_INVERT ] ); sh.Set( "Amount", p[ P_AMOUNT ] );
 		quad.Draw();
@@ -100,13 +104,16 @@ private:
 };
 
 const std::string LPRoomMask::FS = std::string( R"(#version 410 core
-uniform sampler2D InputTexture; uniform vec2 MaxUV, Res; uniform int Mask; uniform float Soft, Whole, Invert, Amount, Out, Ts[13], Os[13];
+uniform sampler2D InputTexture; uniform vec2 MaxUV, Res; uniform int Mask; uniform float Soft, Whole, Invert, Amount, Out, Exact, Ts[13], Os[13];
 in vec2 uv; out vec4 fragColor;
 float T, Open;                                                                       // this module's own
 )" ) + lp::GLSL_COMMON + lp::GLSL_WALL + R"(
 float there(float f){ return 1. - abs(mod(f - T, 2.) - 1.); }                       // 0..1 and back again; the same as f while nothing has moved
 float dice(vec2 c){ vec3 a = fract(vec3(c.xyx) * .1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 float roll(vec2 c){ float k = floor(T), f = smoothstep(0., 1., fract(T)); return mix(dice(c + mod(k, 512.) * 7.), dice(c + mod(k + 1., 512.) * 7.), f); }
+// Exact number: every piece has a place in a queue, a new queue for every step, and the first ones in it are open
+float turn(vec2 me, float k){ float d = dice(me + mod(k, 512.) * 7.), n = 0.; for(int j = 0; j < int(Exact); j++){ vec2 c = Mask == 6 ? vec2(float(j), 3.) : vec2(float(j / 3), float(j % 3) + 11.); if(c != me && dice(c + mod(k, 512.) * 7.) < d) n++; } return clamp(Open * Exact - n, 0., 1.); }
+float queue(vec2 me){ float k = floor(T); return mix(turn(me, k), turn(me, k + 1.), smoothstep(0., 1., fract(T))); }
 void main(){
   vec4 clip = texture(InputTexture, uv * MaxUV);
   float i = wallNear(uv.x); T = Ts[int(i)]; Open = Os[int(i)];
@@ -125,6 +132,7 @@ void main(){
   else if(Mask == 10) f = there(((x - .5) * asp + (uv.y - .5) * .8) * .9);
   else f = clamp(1.5 * (.65 * vnoise(vec2(x * asp * 1.1 + 40. - T * .6, uv.y * 1.3 + 7.)) + .35 * vnoise(vec2(x * asp * 2.7 + 80. - T * .9, uv.y * 3.1 + 31.))) - .25, 0., 1.);
   float m = 1. - smoothstep(-Soft, Soft, f - mix(-Soft - .001, 1. + Soft + .001, Open));
+  if(Exact > .5) m = queue(Mask == 6 ? vec2(i, 3.) : vec2(i, floor(uv.y * 3.) + 11.));
   if(Invert > .5) m = 1. - m;
   fragColor = clip * mix(1., m, Amount);
 }

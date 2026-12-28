@@ -220,6 +220,7 @@
     <tr><td>Columns</td><td>All the way left: off. Otherwise 2–20 columns, and the shape jumps from column to column on the wall.</td></tr>
     <tr><td>Wall layout</td><td><b>Even columns</b> = columns of equal width. <b>4 + 5 + 4 modules</b> = the wall with 13 module columns: 4 on each side with a gap of one module, then a gap of half a module, and 5 close together in the middle (Columns must be switched on).</td></tr>
     <tr><td>Fit the room</td><td>At the top every shape has the proportions of the picture, so a square is a wide frame that opens through the whole room.</td></tr>
+    <tr><td>Fit to</td><td>What Fit the room measures by: the whole room, or the back wall. With Back wall the frame fills the five modules in the middle exactly before it goes on out over the sides.</td></tr>
     <tr><td>Centre X / Y</td><td>Where the shapes start from.</td></tr>
     <tr><td>Background</td><td>Black or transparent.</td></tr>
     <tr><td>Invert</td><td>Swap white and black.</td></tr>
@@ -240,7 +241,10 @@
     <tr><td>Shape</td><td>Full, Circle, Diamond, Frame, Cross, or Mix, where every tile gets a new shape when it lights up.</td></tr>
     <tr><td>Background</td><td>Black or transparent.</td></tr>
     <tr><td>Follow / Kick sensitivity / Beat pattern</td><td>BPM or kick, and the same beat patterns as Strobe (2 &amp; 4, ones, your own steps …).</td></tr>
-    <tr><td>Offset</td><td>The tiles change one after another instead of all at once. Every change still lands in time, on a quarter of a beat (closer together at fast rates). 0 = all together, 100 % = spread over the whole time until the next change. Strongest with Random; All together becomes a wave through the room.</td></tr>
+    <tr><td>Phase</td><td>The tiles change one after another instead of all at once. Every change still lands in time, on a quarter of a beat (closer together at fast rates). 0 = all together, 100 % = spread over the whole time until the next change. Strongest with Random; All together becomes a wave through the room.</td></tr>
+    <tr><td>Sound opens</td><td>The music decides how many tiles are on, up to How many on. Silence closes them all. 0 = off.</td></tr>
+    <tr><td>Open on hit</td><td>More tiles open on the beat or the kick and close again. 0 = off.</td></tr>
+    <tr><td>Step 1-16</td><td>Only shown when Beat pattern is Custom (steps).</td></tr>
   </table></div>
 
   <h2 id="strings">LP Strings <small style="color:var(--dim);font-weight:500">(source)</small></h2>
@@ -254,6 +258,7 @@
     <tr><td>Beat wave</td><td>A soft wave runs from the back wall and out along the sides on every beat (Follow / Rate).</td></tr>
     <tr><td>Speed</td><td>The middle of the knob stands still. Below it the movement runs one way, above it the other way, and it is fastest at the ends.</td></tr>
     <tr><td>Middle focus</td><td>Mountains: gathers the peaks in the middle of the room and leaves the sides nearly flat.</td></tr>
+    <tr><td>Variation</td><td>Mountains: the kind of music decides how they move. Every kick lifts a new place, claps and stabs lift narrow peaks, bass makes broad hills, hats make thin spikes, and a break without a kick becomes long calm waves. 0 = as before.</td></tr>
     <tr><td>Kick sensitivity</td><td>Bundle: how strong the bass must be before the cord opens. Low = only the hardest kicks.</td></tr>
     <tr><td>Travelling light</td><td>The light wanders along the strings.</td></tr>
     <tr><td>Colour A / Colour B / Saturation / White core</td><td>The colour of the first and the last string. Saturation 0 = white.</td></tr>
@@ -307,6 +312,7 @@
     <tr><td>Open on hit / Step on hit</td><td>The beat or the kick opens the mask for a moment, or moves it one step (Follow / Rate).</td></tr>
     <tr><td>Whole modules</td><td>A module is never cut in two.</td></tr>
     <tr><td>Phase</td><td>0: the whole room moves as one. Turn it up and the modules run more and more apart, but stay in time. Turn it down and they are together again at once.</td></tr>
+    <tr><td>Exact number</td><td>Random modules and Random squares: Size is an exact number, and that many are always open, also while they change places. Turn Phase down for the number to hold.</td></tr>
     <tr><td>Invert / Amount</td><td>Swaps open and closed, and how much of the clip the mask hides.</td></tr>
   </table></div>
 

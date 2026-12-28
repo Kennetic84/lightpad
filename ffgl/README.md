@@ -22,7 +22,7 @@ together in the middle. 20 even columns fit the sides but land half a module off
   Strobe stays dark (except in mode All) and Glitch leaves the clip alone. Mask Shapes uses it only when Columns is on.
 - **LP Wall Chase** (source, LPWC) is made for this wall only: its pieces are the 4 + 4 side columns and the back wall
   (.375–.625, off / one slice / five slices); Squares splits each column in three (one 1.2 m cabinet, 72 x 72 px).
-  *Pattern chase* is only the shown name; the parameter is still saved as "Chase pattern". *Offset* gives each piece its
+  *Pattern chase* is only the shown name; the parameter is still saved as "Chase pattern". *Phase* (saved as "Offset") gives each piece its
   own delay inside the hit, rounded to quarter beats; Random keeps the lit pieces in slots, so the number on is constant.
 - **LP Kick Rider** (source, LPKR): up to 3 light trails (24 segments each) moved on the CPU, turned 90 degrees on each hit;
   the shader finds the floor and the standing light walls per pixel (ray against the floor and each segment's plane).
@@ -30,7 +30,8 @@ together in the middle. 20 even columns fit the sides but land half a module off
   smoke; embers are points in a float texture. Its colours are `GLSL_FIRE` in LPCommon.h.
 - **LP Strings** (source, LPSG): the heights of up to 64 strings are drawn once per pixel column into a small R32F texture (HFS), the
   picture only looks them up. `lp::Bands` (96 bands here, each against its own loudest moment) pulls 96 damped springs; their last 4 s
-  are kept in a texture, so strings further back show the sound a moment later (Echo).
+  are kept in a texture, so strings further back show the sound a moment later (Echo). Sixteen extra texels per line hold what *Variation* has
+  heard: four hills (place, width, height), how much bass and treble, and whether the kick is gone.
 - **LP Room EQ** (source, LPEQ): 13 x 1-8 bars, mirrored round the middle, so there are exactly as many bands as the wall shows.
 - **LP Line Draw** (effect, LPLD) and **LP Grunge** (effect, LPGR) work on any size.
 - **LP Room Mask** (effect, LPRM): one number per pixel (when does this spot open?), compared with Size; the module masks use `wallNear`/`wallX`.

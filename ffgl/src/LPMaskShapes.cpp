@@ -7,6 +7,8 @@
 //  • Columns: snaps the picture to 2–20 columns so shapes jump from column to column on a wall of module columns
 //  • Fit the room: at 1 every shape has the proportions of the picture, so a square is a wide frame that opens through the
 //    whole room and reaches all four sides at once; the lines stay equally thick all the way round
+//  • Fit to: what Fit the room measures by: the whole room, or the back wall (five modules, 360 x 216), where the frame fills
+//    the back wall exactly and then goes on out over the sides
 #include "LPCommon.h"
 #include <string>
 #include <deque>
@@ -14,7 +16,7 @@ using namespace ffglex;
 
 enum : FFUInt32 {
 	P_SHAPE, P_AUTO, P_RATE, P_TRAVEL, P_THICK, P_FEATHER, P_ANGLE, P_DIR, P_STYLE, P_EASE, P_FADE, P_COLS, P_CX, P_CY,
-	P_BG, P_INVERT, P_TRIG, P_KSENS, P_WALL, P_FIT, P_COUNT, P_FFT = P_COUNT
+	P_BG, P_INVERT, P_TRIG, P_KSENS, P_WALL, P_FIT, P_FITTO, P_COUNT, P_FFT = P_COUNT
 };
 static const int NSHAPES = 8, MAXR = 24;
 
@@ -55,6 +57,8 @@ public:
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		LP_WALL_PARAM( P_WALL, p );
 		SetParamInfof( P_FIT, "Fit the room", FF_TYPE_STANDARD );
+		SetOptionParamInfo( P_FITTO, "Fit to", 2, p[ P_FITTO ] );
+		SetParamElementInfo( P_FITTO, 0, "Whole room", 0.f ); SetParamElementInfo( P_FITTO, 1, "Back wall", 1.f );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -107,7 +111,7 @@ public:
 		sh.Set( "Angle", p[ P_ANGLE ] * 3.14159265f );
 		sh.Set( "Dir", p[ P_DIR ] ); sh.Set( "Style", p[ P_STYLE ] ); sh.Set( "Ease", p[ P_EASE ] ); sh.Set( "Fade", p[ P_FADE ] );
 		sh.Set( "Cols", p[ P_COLS ] < .03f ? 0.f : (float)lp::Columns( p[ P_COLS ] ) ); sh.Set( "Wall", p[ P_WALL ] );
-		sh.Set( "Fit", p[ P_FIT ] );
+		sh.Set( "Fit", p[ P_FIT ] ); sh.Set( "Wide", p[ P_FITTO ] > .5f ? 360.f / 216.f : currentViewport.height > 0 ? (float)currentViewport.width / currentViewport.height : 1.f );   // width : height that Fit goes to
 		sh.Set( "Centre", p[ P_CX ], p[ P_CY ] );
 		sh.Set( "Bg", p[ P_BG ] ); sh.Set( "Invert", p[ P_INVERT ] );
 		quad.Draw();
@@ -131,7 +135,7 @@ private:
 
 const std::string LPMaskShapes::FS = std::string( R"(#version 410 core
 uniform float A[24], S[24], K[24]; uniform int NR;
-uniform float Flip, Aspect, Thick, Feather, Angle, Dir, Style, Ease, Fade, Cols, Bg, Invert, Fit; uniform vec2 Centre;
+uniform float Flip, Aspect, Thick, Feather, Angle, Dir, Style, Ease, Fade, Cols, Bg, Invert, Fit, Wide; uniform vec2 Centre;
 in vec2 uv; out vec4 fragColor;
 )" ) + lp::GLSL_WALL + R"(
 // "distance from the centre" for each shape – its rings are the shape
@@ -147,7 +151,7 @@ float metric(vec2 q, float s){
   return min(min(a.x, a.y), min(abs(q.x + q.y), abs(q.x - q.y)) * .7071);   // star
 }
 vec2 rot(vec2 v){ float c = cos(Angle), s = sin(Angle); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-vec2 toQ(vec2 u){ vec2 v = (u - Centre) * 2.; v.x *= mix(Aspect, 1., Fit); return rot(v); }
+vec2 toQ(vec2 u){ vec2 v = (u - Centre) * 2.; v.x *= mix(Aspect, Aspect / Wide, Fit); return rot(v); }
 // shape value s may sit between two shapes: then it morphs
 float dist(vec2 u, float s){ float i = floor(s), f = s - i; float d0 = metric(toQ(u), i); return f < .001 ? d0 : mix(d0, metric(toQ(u), mod(i + 1., 8.)), f); }
 float reach(float s){ return max(max(dist(vec2(0.), s), dist(vec2(1., 0.), s)), max(dist(vec2(0., 1.), s), dist(vec2(1.), s))); }
@@ -164,7 +168,7 @@ void main(){
     float r = mix(-(Thick + Feather), R + Thick + Feather, pos);         // starts hidden in the centre, ends past the edge
     float w = 1. - a * Fade, away = abs(d - r);
     if(Fit > 0.){                                                       // measured across the line, so the wide shape's sides are not thicker than its top
-      if(abs(s - 3.) < .05){ vec2 q = (u - Centre) * 2.; q.x *= Aspect; q = abs(rot(q)) - r * vec2(mix(1., Aspect, Fit), 1.); away = abs(max(q.x, q.y)); }   // a frame with sharp corners
+      if(abs(s - 3.) < .05){ vec2 q = (u - Centre) * 2.; q.x *= Aspect; q = abs(rot(q)) - r * vec2(mix(1., Wide, Fit), 1.); away = abs(max(q.x, q.y)); }   // a frame with sharp corners
       else {
       vec2 e = vec2(.002 / Aspect, .002); float g = length(vec2(dist(u + vec2(e.x, 0.), s) - dist(u - vec2(e.x, 0.), s), dist(u + vec2(0., e.y), s) - dist(u - vec2(0., e.y), s))) / .008;
       away /= clamp(g, .05, 1.); }

@@ -8,7 +8,10 @@
 //  • Back wall: left out, one big slice, or its five columns
 //  • Cells: whole columns, or squares (each column split in three: one 1.2 x 1.2 m cabinet, 72 x 72 px)
 //  • Shape: each cell lights as a full block, circle, diamond, frame, cross – or a mix that changes every hit
-//  • Offset: the pieces change one after another instead of all on the hit, each on its own quarter of a beat
+//  • Sound opens: the music decides how many are on (How many on = the most there can be). Open on hit: more pieces open on
+//    the beat or the kick and close again
+//  • Beat pattern: the 16 step buttons only show when it stands on "Custom (steps)"
+//  • Phase (saved as "Offset"): the pieces change one after another instead of all on the hit, each on its own quarter of a beat
 //  • Follow BPM or kick, Rate, and the same beat patterns as Strobe/Beams/Glitch (2 & 4, ones, custom steps …)
 #include "LPCommon.h"
 #include <string>
@@ -19,7 +22,7 @@ using namespace ffglex;
 
 enum : FFUInt32 {
 	P_AMOUNT, P_CHASE, P_RATE, P_FADE, P_FEATHER, P_BACK, P_CELLS, P_SHAPE, P_BG, P_TRIG, P_KSENS,
-	P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_OFFSET, P_COUNT, P_FFT = P_COUNT
+	P_BPAT, P_BLEN, P_S1, P_SLAST = P_S1 + 15, P_OFFSET, P_SOUND, P_HIT, P_COUNT, P_FFT = P_COUNT
 };
 static const int MAXSEG = 48;
 
@@ -53,7 +56,10 @@ public:
 		for( int i = 0; i < 3; ++i ) SetParamElementInfo( P_TRIG, i, lp::TRIG_NAMES[ i ], (float)i );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
 		LP_PATTERN_PARAMS( P_BPAT, p );
-		SetParamInfof( P_OFFSET, "Offset", FF_TYPE_STANDARD );
+		SetParamInfof( P_OFFSET, "Offset", FF_TYPE_STANDARD ); SetParamDisplayName( P_OFFSET, "Phase", true );   // shown name only: saved clips find it as "Offset"
+		SetParamInfof( P_SOUND, "Sound opens", FF_TYPE_STANDARD );
+		SetParamInfof( P_HIT, "Open on hit", FF_TYPE_STANDARD );
+		ShowSteps( false );
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override
@@ -62,7 +68,7 @@ public:
 		return CFFGLPlugin::InitGL( vp );
 	}
 	FFResult DeInitGL() override { sh.FreeGLResources(); quad.Release(); return FF_SUCCESS; }
-	FFResult SetFloatParameter( unsigned int i, float v ) override { if( i == P_FFT ) return FF_SUCCESS; if( i >= P_COUNT ) return FF_FAIL; p[ i ] = v; return FF_SUCCESS; }
+	FFResult SetFloatParameter( unsigned int i, float v ) override { if( i == P_FFT ) return FF_SUCCESS; if( i >= P_COUNT ) return FF_FAIL; p[ i ] = v; if( i == P_BPAT ) ShowSteps( true ); return FF_SUCCESS; }
 	float GetFloatParameter( unsigned int i ) override { return i < P_COUNT ? p[ i ] : 0.f; }
 	FFResult ProcessOpenGL( ProcessOpenGLStruct* ) override
 	{
@@ -75,7 +81,10 @@ public:
 		const float per = t.per > .02f ? t.per : .02f;
 		Build();
 		const int n = (int)segs.size();
-		if( (long long)t.hit != lastHit ){ lastHit = (long long)t.hit; ++step; Finish( n ); Pick( n ); }
+		bands.Update( fft, 6, dt, .05f, .45f );
+		if( (long long)t.hit != lastHit ){ lastHit = (long long)t.hit; ++step; Finish( n ); Pick( n ); kick = 1.f; }
+		kick *= std::exp( -dt / .35f );
+		Open( n, dt );
 		// Offset: each piece waits its own part of the hit, rounded to quarters of a beat (or of a short hit) so it stays in time
 		const float q = std::min( 60.f / b, per ) * .25f;
 		for( int i = 0; i < n; ++i ) if( tgt[ i ] != next[ i ] )
@@ -93,7 +102,7 @@ public:
 			lvl[ i ] += ( tgt[ i ] - lvl[ i ] ) * k;
 			ramp[ i ] = tgt[ i ] > ramp[ i ] ? std::min( tgt[ i ], ramp[ i ] + stepUp ) : std::max( tgt[ i ], ramp[ i ] - stepUp );
 			const float soft = ramp[ i ] * ramp[ i ] * ( 3.f - 2.f * ramp[ i ] );
-			L[ i ] = lvl[ i ] + ( soft - lvl[ i ] ) * g; S[ i ] = sm < 5 ? (float)sm : shp[ i ];
+			L[ i ] = lvl[ i ] + ( soft - lvl[ i ] ) * g; L[ i ] = L[ i ] * keep[ i ] + ( 1.f - L[ i ] * keep[ i ] ) * more[ i ]; S[ i ] = sm < 5 ? (float)sm : shp[ i ];
 			R[ i * 4 ] = segs[ i ].x0; R[ i * 4 + 1 ] = segs[ i ].y0; R[ i * 4 + 2 ] = segs[ i ].x1; R[ i * 4 + 3 ] = segs[ i ].y1;
 		}
 		glViewport( currentViewport.x, currentViewport.y, currentViewport.width, currentViewport.height );
@@ -119,8 +128,9 @@ private:
 	std::vector< int > slot;                          // Random: the lit pieces, one per slot; a slot always changes at the same time in the hit
 	int nb[ MAXSEG * 4 ] = {};   // each piece's neighbour left, right, below, above: its number, -1 = open edge, -2 = the wall's top/bottom on a whole column
 	long long lastHit = -1, step = 0;
-	std::vector< float > fft;
-	lp::Trigger trig; lp::Rng rng;
+	std::vector< float > fft; lp::Rng luck;
+	lp::Trigger trig; lp::Rng rng; lp::Bands bands; float kick = 0;
+	float keep[ MAXSEG ], more[ MAXSEG ] = {}, dice[ MAXSEG ] = {};   // Sound opens closes pieces (keep), Open on hit adds some (more); dice: who goes first, new every hit
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock; lp::Beat beat;
 	static const std::string FS;
 
@@ -137,7 +147,7 @@ private:
 		if( back == 1 ) col( .375f, .625f );
 		else if( back == 2 ) for( int i = 0; i < 5; ++i ) col( .375f + .05f * i, .425f + .05f * i );
 		for( int i = 0; i < 4; ++i ) col( .65f + .1f * i, .7f + .1f * i );
-		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; ramp[ i ] = 0.f; tgt[ i ] = next[ i ] = wait[ i ] = 0.f; }
+		for( int i = 0; i < MAXSEG; ++i ){ lvl[ i ] = 0.f; ramp[ i ] = 0.f; tgt[ i ] = next[ i ] = wait[ i ] = 0.f; keep[ i ] = 1.f; more[ i ] = 0.f; }
 		slot.clear();
 		auto same = []( float a, float b ){ return std::fabs( a - b ) < 1e-4f; };
 		for( int i = 0; i < (int)segs.size(); ++i )
@@ -152,11 +162,30 @@ private:
 			}
 		}
 	}
+	void ShowSteps( bool tell ){ const bool on = p[ P_BPAT ] > 8.5f; for( FFUInt32 i = P_S1; i <= P_SLAST; ++i ) SetParamVisibility( i, on, tell ); }
+	// how much of what the pattern has chosen the music lets through, and what a hit opens on top; both 0 = the pattern alone
+	void Open( int n, float dt )
+	{
+		const float level = std::min( 1.f, bands.loud * ( .25f + .75f * std::max( bands.v[ 0 ], bands.v[ 1 ] ) ) ), open = 1.f - p[ P_SOUND ] * ( 1.f - level );
+		int lit = 0, dark = 0; for( int i = 0; i < n; ++i ) ( next[ i ] > .5f ? lit : dark )++;
+		const float s = 1.f - std::exp( -dt / .06f );
+		for( int i = 0; i < n; ++i )
+		{
+			int before = 0; for( int j = 0; j < n; ++j ) before += ( next[ j ] > .5f ) == ( next[ i ] > .5f ) && ( dice[ j ] < dice[ i ] || ( dice[ j ] == dice[ i ] && j < i ) );   // its place in the row
+			const float a = std::min( 1.f, std::max( 0.f, open * lit - before ) ), b = std::min( 1.f, std::max( 0.f, kick * p[ P_HIT ] * dark - before ) );
+			if( p[ P_SOUND ] <= 0.f ) keep[ i ] = 1.f;
+			else if( next[ i ] > .5f ) keep[ i ] += ( a - keep[ i ] ) * s;
+			else if( lvl[ i ] < .01f && ramp[ i ] < .01f ) keep[ i ] = 0.f;   // one on its way out keeps what it had, so a closed piece never flashes when it is let go
+			more[ i ] = next[ i ] > .5f ? more[ i ] * ( 1.f - s ) : more[ i ] + ( b - more[ i ] ) * s;
+			if( p[ P_HIT ] <= 0.f && more[ i ] < .002f ) more[ i ] = 0.f;
+		}
+	}
 	void Finish( int n ){ for( int i = 0; i < n; ++i ) tgt[ i ] = next[ i ]; }   // the hit came early: nothing is left behind
 	// a new hit: choose which pieces are on
 	void Pick( int n )
 	{
 		if( n <= 0 ) return;
+		if( p[ P_SOUND ] > 0.f || p[ P_HIT ] > 0.f ) for( int i = 0; i < n; ++i ) dice[ i ] = luck();   // its own dice, so the pattern itself draws the same as always
 		const int on = std::max( 1, std::min( n, (int)std::lround( p[ P_AMOUNT ] * n ) ) );
 		const int mode = (int)( p[ P_CHASE ] + .5f );
 		for( int i = 0; i < n; ++i ){ if( lvl[ i ] < .05f ) shp[ i ] = (float)( (int)( rng() * 5.f ) % 5 ); next[ i ] = wait[ i ] = 0.f; }

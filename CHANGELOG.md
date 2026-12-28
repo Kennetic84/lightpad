@@ -14,6 +14,14 @@
 - **Auto-hastigheden** følger med begge veje mellem iPad og PC
 - **Owl grid** følger LED-væggens 13 moduler, når formatet er væggens (20:3, fx 2880 × 432). Repeat går i fem trin: en stor ugle i midten + én pr. modul, én pr. modul, 3, 6 og 9 rækker. Andre formater er som før
 
+## 1.17.0 – 28. dec. 2026
+- LP Strings, Mountains: ny fader **Variation** (sidst). Typen af musik bestemmer bevægelsen: hvert kick løfter et nyt sted, clap og stabs giver smalle toppe, bas giver brede bakker, hihats giver tynde spidser, og en pause uden kick bliver til lange, rolige bølger. 0 = præcis som før
+- LP Wall Chase: nye fadere **Sound opens** (musikken styrer, hvor mange brikker der er tændt) og **Open on hit** (flere åbner på slaget). Begge er 0 fra start, så gamle klip ser ud som før
+- LP Wall Chase: "Offset" vises nu som **Phase**, og de 16 trin vises kun, når Beat pattern står på Custom (steps). Gemte klip beholder deres indstillinger
+- LP Room Mask: **Exact number**. I Random modules og Random squares er Size et præcist antal, også mens de skifter plads. Slået fra som standard
+- LP Mask Shapes: **Fit to** (Whole room / Back wall). Med Back wall får firkanten samme format som bagvæggen. Whole room er som før
+- Prøv plugins: alle de nye knapper er med
+
 ## 1.16.0 – 28. dec. 2026
 - LP Room Mask: ny fader **Phase** (sidst). 0 = hele rummet bevæger sig ens, præcis som før. Skruer man op, får hvert af de 13 moduler sit eget sted i bevægelsen, og slagene falder på hver sin kvarte del af slaget, så det kører forskudt, men stadig i takt. Virker på alle tolv masker
 - Prøv plugins: Phase er med på LP Room Mask

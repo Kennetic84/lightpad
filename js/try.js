@@ -156,6 +156,18 @@ function updateInput(t){
 // ── beat (BPM + tap) ──
 const tempo = { bpm: 128, origin: performance.now() / 1000 };
 const beatsNow = () => (performance.now() / 1000 - tempo.origin) * tempo.bpm / 60;
+// LP Strings, Variation: where the next hit lands and what kind of music it is (the same as Listen in LPStrings.cpp)
+function heard(s, dt, kick, focus){
+  let flux = 0, lo = 0, hi = 0; const b = s.bands, e = x => 1 - Math.exp(-dt / x);
+  for(let i = 0; i < 96; i++){ const d = b[i] - s.was[i]; s.was[i] = b[i]; if(i >= 30 && d > 0) flux += d; if(i < 22) lo += b[i] / 22; if(i >= 58) hi += b[i] / 38; }
+  s.low += (Math.min(1, lo * 2) - s.low) * e(1.2); s.treble += (Math.min(1, hi * 2.6) - s.treble) * e(1.2); flux /= 66; s.sinceStab += dt; s.sinceKick += dt;
+  if(kick){ const reach = .5 - .24 * focus; let x = s.lastX; for(let k = 0; k < 8 && Math.abs(x - s.lastX) < reach * .45; k++) x = (rnd() * 2 - 1) * reach;
+    s.lastX = x; s.kh ^= 1; s.hill[s.kh ^ 1].to = 0; s.hill[s.kh] = { x, w: .05 + .13 * rnd(), to: 1 + .6 * rnd(), a: s.hill[s.kh].a * .3 }; s.sinceKick = 0; }
+  else if(s.sinceStab > .16 && flux > s.flux * 2.2 + .012 && s.sinceKick > .09){ s.sh ^= 1; const q = 2 + s.sh; s.hill[q] = { x: (rnd() < .5 ? -1 : 1) * (.1 + rnd() * (.6 - .28 * focus)), w: .02 + .04 * rnd(), to: .7 + .7 * rnd(), a: s.hill[q].a * .3 }; s.sinceStab = 0; }
+  s.flux += (flux - s.flux) * e(.8);
+  s.hill.forEach((h, i) => { h.to *= Math.exp(-dt / (i < 2 ? .42 : .22)); h.a += (h.to - h.a) * e(h.to > h.a ? .035 : .09); });
+  s.calm += ((s.sinceKick > 1.6 ? 1 : 0) - s.calm) * e(s.sinceKick > 1.6 ? 1.5 : .25);
+}
 function trig(rate){        // like lp::Trigger on BPM: hit counter, seconds since the hit, seconds per hit
   const spb = 60 / tempo.bpm, bh = beatsNow() * rate, hit = Math.floor(bh);
   return { hit, since: (bh - hit) * spb / rate, per: spb / rate, beats: beatsNow() };
@@ -260,7 +272,7 @@ const PLUGINS = {
   LPMaskShapes: { title: 'LP Mask Shapes', source: true, params: [f('Shape', .5), o('Auto shape', 0, [['Off', 0], ['Next every hit', 1], ['Random every hit', 2], ['Next every bar', 3]]),
       o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Travel (1-8 hits)', .3), f('Thickness', .2), f('Feather', .15), f('Angle', 0),
       o('Direction', 0, [['Out', 0], ['In', 1], ['Out & back', 2], ['Alternate', 3]]), o('Style', 0, [['Line', 0], ['Fill (wipe)', 1], ['Bands', 2]]), f('Ease (even - punchy)', .5), f('Fade out', .3),
-      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL), f('Fit the room', 0)],
+      f('Columns (off - 20)', 0), f('Centre X', .5), f('Centre Y', .5), o('Background', 0, [['Black', 0], ['Transparent', 1]]), b('Invert', 0), o('Wall layout', 0, WALL), f('Fit the room', 0), o('Fit to', 0, [['Whole room', 0], ['Back wall', 1]])],
     init(s){ s.rings = []; s.now = 0; s.last = -1; s.n = 0; s.auto = 0; s.lastBar = -1; s.flip = 0; },
     frame(s, P, dt){ s.now += dt; const t = trig(P[2]), per = Math.max(.02, t.per);
       if(t.hit !== s.last){ s.last = t.hit; s.n++; const au = Math.round(P[1]);
@@ -270,13 +282,13 @@ const PLUGINS = {
       const A = new Float32Array(24), S = new Float32Array(24), K = new Float32Array(24); let n = 0;
       for(const r of s.rings){ const a = (s.now - r.t0) / (per * travel); if(a < 0) continue; A[n] = a; S[n] = r.shape < 0 ? base : (Math.floor(base + .5) + r.shape) % 8; K[n] = r.odd; n++; }
       pass('LPMaskShapes_FS', null, [], { A, S, K, NR: n, Flip: s.flip, Aspect: W / H, Thick: .002 + P[4] * P[4] * .35, Feather: P[5] * P[5] * .35 + .0015, Angle: P[6] * Math.PI, Dir: P[7], Style: P[8], Ease: P[9], Fade: P[10],
-        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16], Fit: P[17] }); } },
+        Cols: P[11] < .03 ? 0 : columns(P[11]), Centre: [P[12], P[13]], Bg: P[14], Invert: P[15], Wall: P[16], Fit: P[17], Wide: P[18] > .5 ? 360 / 216 : W / H }); } },
 
   LPWallChase: { title: 'LP Wall Chase', source: true, params: [f('How many on', .3),
       o('Pattern chase', 0, [['Random', 0], ['Chase left to right', 1], ['Mirror (outside in)', 2], ['Ping-pong', 3], ['All together', 4]]),
       o('Rate', 1, [['2 bars', .125], ['1 bar', .25], ['1/2 bar', .5], ['1 beat', 1], ['1/2 beat', 2], ['1/4 beat', 4]]), f('Fade (hard - soft)', .4), f('Edge feather', .15),
       o('Back wall', 2, [['Off', 0], ['One slice', 1], ['Five slices', 2]]), o('Cells', 0, [['Columns', 0], ['Squares (3 per column)', 1]]),
-      o('Shape', 0, [['Full', 0], ['Circle', 1], ['Diamond', 2], ['Frame', 3], ['Cross', 4], ['Mix (changes every hit)', 5]]), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Offset', 0)],
+      o('Shape', 0, [['Full', 0], ['Circle', 1], ['Diamond', 2], ['Frame', 3], ['Cross', 4], ['Mix (changes every hit)', 5]]), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Phase', 0), f('Sound opens', 0), f('Open on hit', 0)],
     init(s){ s.key = -1; s.segs = []; s.lvl = []; s.tgt = []; s.shp = []; s.last = -1; s.step = 0; },
     frame(s, P, dt){ const t = trig(P[2]), per = Math.max(.02, t.per);
       const back = Math.round(P[5]), sq = P[6] > .5 ? 1 : 0, key = back * 2 + sq;
@@ -285,11 +297,11 @@ const PLUGINS = {
         for(let i = 0; i < 4; i++) col(.1 * i, .1 * i + .05);
         if(back === 1) col(.375, .625); else if(back === 2) for(let i = 0; i < 5; i++) col(.375 + .05 * i, .425 + .05 * i);
         for(let i = 0; i < 4; i++) col(.65 + .1 * i, .7 + .1 * i);
-        s.lvl = s.segs.map(() => 0); s.ramp = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.next = s.segs.map(() => 0); s.wait = s.segs.map(() => 0); s.slot = []; s.shp = s.segs.map(() => 0);
+        s.lvl = s.segs.map(() => 0); s.ramp = s.segs.map(() => 0); s.tgt = s.segs.map(() => 0); s.next = s.segs.map(() => 0); s.wait = s.segs.map(() => 0); s.keep = s.segs.map(() => 1); s.more = s.segs.map(() => 0); s.dice = s.segs.map(() => 0); s.slot = []; s.shp = s.segs.map(() => 0);
         const near = (a, b) => Math.abs(a - b) < 1e-4, at = t => s.segs.findIndex(t);   // neighbours: left, right, below, above (-1 = open edge, -2 = no edge)
         s.nb = s.segs.map(g => [at(o => near(o.y0, g.y0) && near(o.x1, g.x0)), at(o => near(o.y0, g.y0) && near(o.x0, g.x1)), ...(sq ? [at(o => near(o.x0, g.x0) && near(o.y1, g.y0)), at(o => near(o.x0, g.x0) && near(o.y0, g.y1))] : [-2, -2])]); }
       const n = s.segs.length;
-      if(t.hit !== s.last){ s.last = t.hit; s.step++; s.tgt = s.next.slice();
+      if(t.hit !== s.last){ s.last = t.hit; s.step++; s.tgt = s.next.slice(); s.kick = 1; if(P[10] > 0 || P[11] > 0) s.dice = s.segs.map(() => rnd());
         const on = Math.max(1, Math.min(n, Math.round(P[0] * n))), mode = Math.round(P[1]);
         for(let i = 0; i < n; i++){ if(s.lvl[i] < .05) s.shp[i] = Math.floor(rnd() * 5) % 5; s.next[i] = s.wait[i] = 0; }
         const xs = [...new Set(s.segs.map(g => g.cx))], nc = xs.length, rows = n / nc, onCols = Math.max(1, Math.round(on / rows));
@@ -304,12 +316,18 @@ const PLUGINS = {
         else for(let i = 0; i < n; i++) s.next[i] = (s.step & 1) || on >= n ? 1 : (i % Math.max(1, Math.floor(n / on)) === 0 ? 1 : 0);
         if(mode !== 0) for(let i = 0; i < n; i++){ const c = Math.floor(i / rows), r = i % rows;
           s.wait[i] = mode === 4 ? (c + r / rows) / nc : mode === 2 ? (r + (c > (nc - 1) / 2 ? .5 : 0)) / rows : rows > 1 ? r / rows : s.next[i] > .5 ? 0 : .75; } }
+      // Sound opens: the music decides how many of the chosen pieces are on. Open on hit: more of them open on the hit
+      s.kick = (s.kick || 0) * Math.exp(-dt / .35); s.bands = music(s.bands, 6, dt, .05, .45);
+      { const open = 1 - P[10] * (1 - Math.min(1, .25 + .75 * Math.max(s.bands[0], s.bands[1]))), lit = s.next.filter(q => q > .5).length, sm = 1 - Math.exp(-dt / .06), c01 = v => Math.min(1, Math.max(0, v));
+        for(let i = 0; i < n; i++){ let before = 0; for(let j = 0; j < n; j++) if((s.next[j] > .5) === (s.next[i] > .5) && (s.dice[j] < s.dice[i] || (s.dice[j] === s.dice[i] && j < i))) before++;
+          if(P[10] <= 0) s.keep[i] = 1; else if(s.next[i] > .5) s.keep[i] += (c01(open * lit - before) - s.keep[i]) * sm; else if(s.lvl[i] < .01 && s.ramp[i] < .01) s.keep[i] = 0;
+          s.more[i] = s.next[i] > .5 ? s.more[i] * (1 - sm) : s.more[i] + (c01(s.kick * P[11] * (n - lit) - before) - s.more[i]) * sm; } }
       const quart = Math.min(per * P[2], per) * .25;   // Offset: each piece waits its own part of the hit, on quarters of a beat
       for(let i = 0; i < n; i++) if(s.tgt[i] !== s.next[i] && t.since >= Math.min(Math.floor(s.wait[i] * P[9] * per / quart + .5) * quart, per - quart) - .002) s.tgt[i] = s.next[i];
       const tau = .004 + P[3] * P[3] * per * .9, k = 1 - Math.exp(-dt / tau), g0 = Math.min(1, Math.max(0, P[3] * 2 - 1)), soft = g0 * g0 * (3 - 2 * g0), up = dt / (per * (.6 + .37 * soft)), sm = Math.round(P[7]);
       const Rect = new Float32Array(48 * 4), Lv = new Float32Array(48), Sh = new Float32Array(48), Nb = new Float32Array(48 * 4);
       s.segs.forEach((g, i) => { s.lvl[i] += (s.tgt[i] - s.lvl[i]) * k; const q = s.ramp[i] = s.tgt[i] > s.ramp[i] ? Math.min(s.tgt[i], s.ramp[i] + up) : Math.max(s.tgt[i], s.ramp[i] - up);
-        Lv[i] = s.lvl[i] + (q * q * (3 - 2 * q) - s.lvl[i]) * soft; Sh[i] = sm < 5 ? sm : s.shp[i]; Rect.set([g.x0, g.y0, g.x1, g.y1], i * 4); });
+        const l = (s.lvl[i] + (q * q * (3 - 2 * q) - s.lvl[i]) * soft) * s.keep[i]; Lv[i] = l + (1 - l) * s.more[i]; Sh[i] = sm < 5 ? sm : s.shp[i]; Rect.set([g.x0, g.y0, g.x1, g.y1], i * 4); });
       s.nb.forEach((e, i) => Nb.set(e, i * 4));
       pass('LPWallChase_FS', null, [], { Rect, Nb, Lv, Sh, N: n, Feather: P[4], Bg: P[8] }); } },
 
@@ -386,20 +404,21 @@ const PLUGINS = {
         Edge: P[4], ColMode: P[9], Hue: P[10], Sat: P[11], Core: P[12], Glow: P[13], Wall: P[14] }); } },
 
   LPStrings: { title: 'LP Strings', source: true, params: [o('Form', 1, [['Silk', 0], ['Mountains', 1], ['Waves', 2], ['Bundle', 3], ['Diamonds', 4], ['Rings', 5]]), f('Strings (1-64)', .72), f('Thickness', .12), f('Wave height', .75), f('Spread', .5), f('Glow', .15),
-      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .6), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), f('Middle focus', .9), f('Kick sensitivity', .5), o('Music (only on this page)', 1, [['Loud', 1], ['Soft', .4], ['Silent', 0]])],
-    init(s){ s.pos = new Float32Array(96); s.vel = new Float32Array(96); s.hist = new Float32Array(96 * 160); s.loud = 0; s.clock = 0; s.head = 0; s.acc = 0; s.time = 0; s.age = new Float32Array(6).fill(100); s.next = 0; s.last = null; s.cnt = -1; s.high = target(W, 64, 2);
+      f('Colour A', 0), f('Colour B', 0), f('Saturation', 0), f('White core', 1), f('Speed', .6), f('Music', .8), f('Beat wave', 0), f('Travelling light', 0), f('Brightness', .7), o('Rate', .25, RATES), o('Background', 0, [['Black', 0], ['Transparent', 1]]), f('Echo', .45), f('Middle focus', .9), f('Kick sensitivity', .5), o('Music (only on this page)', 1, [['Loud', 1], ['Soft', .4], ['Silent', 0]]), f('Variation', 0)],
+    init(s){ s.pos = new Float32Array(96); s.vel = new Float32Array(96); s.hist = new Float32Array(112 * 160); s.hill = [0, 1, 2, 3].map(() => ({ x: 0, w: .1, to: 0, a: 0 })); s.was = new Float32Array(96); s.flux = 0; s.sinceStab = s.sinceKick = 10; s.low = .5; s.treble = .3; s.calm = 0; s.lastX = 0; s.kh = s.sh = 0; s.loud = 0; s.clock = 0; s.head = 0; s.acc = 0; s.time = 0; s.age = new Float32Array(6).fill(100); s.next = 0; s.last = null; s.cnt = -1; s.high = target(W, 64, 2);
       s.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); },
     free(s){ s.high.free(); gl.deleteTexture(s.tex); },
     frame(s, P, dt){ const t = trig(P[15]), sp = P[10] * 2 - 1, way = Math.abs(sp) < .02 ? 0 : sp * Math.abs(sp) * 6.1, run = .22 + 1.1 * Math.sqrt(Math.abs(way) / 3.06), STEP = .025;
       s.bands = music(s.bands, 96, dt, .02, .22); s.loud += (P[20] - s.loud) * (1 - Math.exp(-dt / .3)); s.clock = (s.clock + dt) % 4096; s.time = (s.time + dt * way) % (Math.PI * 20);
+      heard(s, dt, t.hit !== s.last && s.last !== null && P[20] > 0, P[18]);
       const sub = Math.max(1, Math.ceil(dt / .004)), h = dt / sub, w = Math.PI * 2 * 4.2;      // every band pulls a spring
       for(let i = 0; i < 96; i++) for(let k = 0; k < sub; k++){ s.vel[i] += (w * w * (s.bands[i] - s.pos[i]) - 2 * .48 * w * s.vel[i]) * h; s.pos[i] = Math.min(1.35, Math.max(-.12, s.pos[i] + s.vel[i] * h)); }
-      for(s.acc += dt; s.acc >= STEP; s.acc -= STEP){ s.head = (s.head + 1) % 160; s.hist.set(s.pos, s.head * 96); }
+      for(s.acc += dt; s.acc >= STEP; s.acc -= STEP){ s.head = (s.head + 1) % 160; s.hist.set(s.pos, s.head * 112); s.hist.set([s.pos[95], ...s.hill.flatMap(q => [q.x, q.w, q.a]), s.low, s.treble, s.calm], s.head * 112 + 96); }
       for(let i = 0; i < 6; i++) s.age[i] += dt * run; if(t.hit !== s.last){ if(s.last !== null){ s.age[s.next] = 0; s.next = (s.next + 1) % 6; } s.last = t.hit; }
       const want = 1 + P[1] * P[1] * 63; s.cnt = s.cnt < 0 ? want : s.cnt + (want - s.cnt) * (1 - Math.exp(-dt / .15));
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 96, 160, 0, gl.RED, gl.FLOAT, s.hist);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 112, 160, 0, gl.RED, gl.FLOAT, s.hist);
       const u = { Hist: 0, High: 1, Loud: s.loud, Clock: s.clock, Now: s.head - 1 + s.acc / STEP, Echo: P[17] * P[17] * 3.6 / STEP, Res: [W, H], Form: P[0], Cnt: s.cnt, Thick: .55 + P[2] * P[2] * 11, WaveH: P[3], Spread: P[4], Glow: P[5], HueA: P[6], HueB: P[7], Sat: P[8], Core: P[9],
-        T: s.time, Music: P[11], Beat: P[12], Light: P[13], Bright: P[14] * 1.4, Bg: P[16], Age: s.age, Focus: P[18], Need: .85 - .6 * P[19] };
+        T: s.time, Music: P[11], Beat: P[12], Light: P[13], Bright: P[14] * 1.4, Bg: P[16], Age: s.age, Focus: P[18], Need: .85 - .6 * P[19], Vary: P[21] };
       if(P[0] < 4){ gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); pass('LPStrings_HFS', s.high, [s.tex], u); }
       pass('LPStrings_FS', null, [s.tex, s.high.t], u); } },
 
@@ -430,14 +449,14 @@ const PLUGINS = {
     frame(s, P, dt){ const t = trig(P[13]); if(t.hit !== s.last){ if(s.last !== null) s.kick = 1; s.last = t.hit; } s.kick *= Math.exp(-dt / .25); s.t = (s.t + dt * P[11] * P[11] * 24) % 4096;
       pass('LPGrunge_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], T: s.t, A: Math.min(1.5, P[0] * (1 + s.kick * P[12] * 1.2)), Grain: P[1], GSize: 1 + P[2] * 5, Worn: P[3], WSize: 14 + P[4] * P[4] * 220, Scratch: P[5], Rough: P[6], Smear: P[7], Shake: P[8], Contrast: P[9], Bleach: P[10], Bright: P[14] * 2 }); } },
   LPRoomMask: { title: 'LP Room Mask', clip: 'text', params: [f('Amount', 1), o('Mask', 0, ['Middle out', 'From the sides', 'Left to right', 'Floor up', 'Ceiling down', 'Every other module', 'Random modules', 'Random squares', 'Diamonds', 'Wide frame', 'Slanted bars', 'Clouds'].map((n, i) => [n, i])), f('Size', .5), f('Softness', .35), f('Move', .5),
-      f('Sound opens', 0), f('Open on hit', 0), f('Step on hit', 0), b('Whole modules', 0), b('Invert', 0), o('Rate', 1, RATES), f('Phase', 0)],
+      f('Sound opens', 0), f('Open on hit', 0), f('Step on hit', 0), b('Whole modules', 0), b('Invert', 0), o('Rate', 1, RATES), f('Phase', 0), b('Exact number', 0)],
     init(s){ const z = () => Array(13).fill(0); s.kick = z(); s.want = z(); s.pos = z(); s.due = z(); s.last = null; },
     frame(s, P, dt){ const t = trig(P[10]), hit = i => { s.kick[i] = 1; s.want[i] += P[7]; s.due[i] = 0; }, out = P[11], beat = Math.min(60 / tempo.bpm, t.per), T = [], O = [];
       if(t.hit !== s.last){ for(let i = 0; i < 13; i++){ if(s.due[i]) hit(i); s.due[i] = s.last !== null ? 1 : 0; } s.last = t.hit; }
-      s.bands = music(s.bands, 6, dt, .05, .45); const level = Math.min(1, .25 + .75 * Math.max(s.bands[0], s.bands[1])), mv = P[4] * 2 - 1, run = Math.abs(mv) < .02 ? 0 : dt * mv * Math.abs(mv) * 1.6, open = P[2] * (1 - P[5] * (1 - level));
+      s.bands = music(s.bands, 6, dt, .05, .45); const level = Math.min(1, .25 + .75 * Math.max(s.bands[0], s.bands[1])), mv = P[4] * 2 - 1, run = Math.abs(mv) < .02 ? 0 : dt * mv * Math.abs(mv) * 1.6, pieces = P[12] < .5 ? 0 : P[1] === 6 ? 13 : P[1] === 7 ? 39 : 0, open = (pieces ? Math.round(P[2] * pieces) / pieces : P[2]) * (1 - P[5] * (1 - level));
       for(let i = 0; i < 13; i++){ if(s.due[i] && t.since >= Math.min(Math.floor(i * 7 % 13 / 13 * out * 4 + .5) * beat / 4, t.per - beat / 4) - .002) hit(i); s.kick[i] *= Math.exp(-dt / .35);
         s.want[i] += run; s.pos[i] += (s.want[i] - s.pos[i]) * (1 - Math.exp(-dt / .12)); T[i] = s.pos[i] + out * 2 * (i * 5 % 13 - 6) / 13; O[i] = open + (1 - open) * s.kick[i] * P[6]; }
-      pass('LPRoomMask_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], Mask: P[1], Os: O, Ts: T, Out: out, Soft: .004 + P[3] * P[3] * .6, Whole: P[8], Invert: P[9], Amount: P[0] }); } },
+      pass('LPRoomMask_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], Mask: P[1], Os: O, Ts: T, Out: out, Soft: .004 + P[3] * P[3] * .6, Whole: P[8], Invert: P[9], Amount: P[0], Exact: pieces }); } },
 };
 
 // ── UI ──
