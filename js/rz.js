@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'lightpad.rz';
 
-export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
+export function initResolume({ bridge, tempo, toast, outputOnly, setBpm, follow, setFollow }){
   let R = { host: '127.0.0.1', port: 8080, bpmSync: false, n: 8, div: 1, run: false, tracks: [], open: {} };
   try { Object.assign(R, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(_){}
   const save = () => { if(outputOnly) return; try { localStorage.setItem(KEY, JSON.stringify(R)); } catch(_){} };
@@ -20,19 +20,23 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
     return { op: 'seq', run: R.run, div: R.div, bpm: tempo.bpm, beats: tempo.beats(),
       tracks: R.tracks.map(t => ({ id: t.id, kind: t.kind, steps: t.steps.slice(0, R.n), on: t.on, off: t.off, rest: t.rest })) };
   }
-  let seqSent = 0, lastBpm = 0;
+  let seqSent = 0, lastBpm = 0, folAt = 0, folOk = null;
+  const askTempo = () => { folAt = performance.now(); send({ op: 'tempo' }); };
   const pushSeq = () => { if(send(seqMsg())) seqSent = performance.now(); };
   setInterval(() => {           // keep the PC's clock on Lightpad's beat (tap, BPM changes, audio sync)
     if(bridge.status !== 'online' || outputOnly) return;
+    if(follow() && performance.now() - folAt > 2000) askTempo();       // locked to Resolume: keep reading its tempo, whatever page is open
     const bpm = tempo.bpm;
     if(R.run && (Math.abs(bpm - lastBpm) > .01 || performance.now() - seqSent > 4000)) pushSeq();
-    if(R.bpmSync && Math.abs(bpm - lastBpm) > .01) send({ op: 'bpm', bpm });
+    if(R.bpmSync && !follow() && Math.abs(bpm - lastBpm) > .01) send({ op: 'bpm', bpm });
     lastBpm = bpm;
     if(visible){ drawPlayhead(); setStat(); }
   }, 50);
 
   // ── bridge answers ──
   bridge.onRz = m => {
+    if('tempo' in m){ if(!follow()) return; folAt = performance.now(); if((folOk !== false) !== m.ok) toast(m.ok ? 'Resolume answers again – following its BPM' : 'Resolume does not answer – keeping the last BPM'); folOk = m.ok;
+      if(m.ok && Math.abs(m.tempo - tempo.bpm) > .005) setBpm(m.tempo); return; }
     if(!m.ok){ lastJ = ''; err = m.error === 'timeout' || /fetch failed|ECONNREFUSED/.test(m.error) ? 'no answer' : m.error; comp = null; render(); return; }
     const j = JSON.stringify(m.comp), same = j === lastJ; lastJ = j;
     err = ''; comp = m.comp; remap();
@@ -132,7 +136,7 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
     const st = `<div class="card rz-top"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
         <span class="note" style="flex:1;min-width:220px" id="rzStat">${esc(status())}</span>
         <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="rzBpm"${R.bpmSync ? ' checked' : ''}> <span>Send Lightpad's BPM to Resolume</span></label>
-        ${comp && comp.bpm ? `<button class="btn" id="rzTake" title="Set Lightpad's tempo to Resolume's">Use Resolume's BPM</button>` : ''}
+        <button class="btn${follow() ? ' on' : ''}" id="rzTake" aria-pressed="${follow()}" title="On = Lightpad always uses Resolume's tempo, on the PC and the tablet. Tap again to let go">Use Resolume's BPM${follow() ? ' ✓' : ''}</button>
         <button class="btn" id="rzRefresh">↻ Refresh</button>
         <details><summary class="note">Resolume address</summary><div class="row" style="gap:6px;margin-top:6px"><input id="rzHost" value="${esc(R.host)}" style="width:140px"> <input id="rzPort" type="number" value="${R.port}" style="width:90px"></div><p class="note">127.0.0.1 = Resolume runs on the same PC as the bridge.</p></details>
       </div></div>`;
@@ -170,7 +174,7 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
   page && page.addEventListener('change', e => {
     const t = e.target;
     if(t.dataset.ch){ setVal(t.dataset.ch, t.value); return; }
-    if(t.id === 'rzBpm'){ R.bpmSync = t.checked; save(); if(t.checked) send({ op: 'bpm', bpm: tempo.bpm }); return; }
+    if(t.id === 'rzBpm'){ R.bpmSync = t.checked; if(t.checked && follow()) setFollow(false); save(); if(t.checked) send({ op: 'bpm', bpm: tempo.bpm }); return; }
     if(t.id === 'rzN'){ R.n = +t.value; for(const tr of R.tracks) while(tr.steps.length < R.n) tr.steps.push(false); save(); render(); if(R.run) pushSeq(); return; }
     if(t.dataset.pat !== undefined && t.value){
       const tr = R.tracks[+t.dataset.pat], pat = PATS.find(x => x[0] === t.value); if(!tr || !pat) return;
@@ -182,7 +186,7 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
   });
   page && page.addEventListener('click', e => {
     const b = e.target.closest('button, summary'); if(!b) return;
-    if(b.id === 'rzTake'){ if(comp && comp.bpm){ (setBpm || (b => tempo.setBpm(b)))(+comp.bpm); toast('Lightpad → ' + (+comp.bpm).toFixed(1) + ' BPM – tap Sync on the 1'); } return; }
+    if(b.id === 'rzTake'){ const on = !follow(); if(on && R.bpmSync){ R.bpmSync = false; save(); } setFollow(on); toast(on ? 'Always Resolume\'s BPM – tap Sync on the 1' : 'Lightpad has its own BPM again'); return; }
     if(b.id === 'rzRefresh'){ get(); toast('Asking Resolume…'); return; }
     if(b.id === 'rzRun'){
       if(!R.run && !R.tracks.length){ toast('Put an effect on the sequencer first (▦)'); return; }
@@ -217,5 +221,5 @@ export function initResolume({ bridge, tempo, toast, outputOnly, setBpm }){
   const prevOpen = bridge.onOpen;
   bridge.onOpen = () => { prevOpen && prevOpen(); if(R.run) pushSeq(); if(visible) get(); };
   render();
-  return { show };
+  return { show, refresh: render };
 }

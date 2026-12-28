@@ -3,10 +3,12 @@ export class Tempo {
   constructor(bpm = 120){
     this.bpm = bpm; this.origin = performance.now() / 1000; this.taps = []; this.barOff = 0;
     this.source = 'intern'; // intern | pult | lyd
+    this.locked = false;    // true = Resolume decides the BPM: tap, x2, desk, microphone and the tablet only move the beat, not the speed
   }
   now(){ return performance.now() / 1000; }
   beats(t = this.now()){ return (t - this.origin) * this.bpm / 60; }
-  setBpm(b){
+  setBpm(b, force){
+    if(this.locked && !force) return;
     b = Math.max(20, Math.min(300, b));
     const t = this.now(), cur = this.beats(t);       // keep phase continuous
     this.bpm = b; this.origin = t - cur * 60 / b;

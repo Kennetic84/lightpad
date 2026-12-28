@@ -1,10 +1,12 @@
 // Two headless browsers (tablet = send, PC = recv) on their own bridge: node tests/e2e/ipad-pc.mjs <lightpad folder> <port>
-import {spawn} from 'child_process';import os from 'os';import fs from 'fs';import path from 'path';
+import {spawn} from 'child_process';import os from 'os';import http from 'http';import fs from 'fs';import path from 'path';
 const dir=path.resolve(process.argv[2]),port=+process.argv[3],cp=port+1000,padDir=process.argv[4]?path.resolve(process.argv[4]):dir,padPort=process.argv[4]?port+100:port;   // third argument: another (older) Lightpad folder for the tablet
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const br=spawn('node',['bridge/bridge.js','--port',port,'--bind','127.0.0.1','--quiet'],{cwd:dir,stdio:'ignore'}),br2=padPort===port?null:spawn('node',['bridge/bridge.js','--port',padPort,'--bind','127.0.0.1','--quiet'],{cwd:padDir,stdio:'ignore'});
 const prof=path.join(os.tmpdir(),'lp-prof'+port);fs.rmSync(prof,{recursive:true,force:true});
 const ch=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port='+cp,'--user-data-dir='+prof,'--no-first-run','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','about:blank'],{stdio:'ignore'});
+// a stand-in for Resolume's webserver, with a composition as large as a real one
+let RB=131.5,hits=0;const fake=http.createServer((q,r)=>{hits++;r.setHeader('content-type','application/json');r.end(JSON.stringify({name:{value:'Test'},layers:[{x:'"tempo":{"value":99} '.repeat(150000)}],tempocontroller:{tempo:{id:1,valuetype:'ParamRange',min:20,max:500,value:RB},tempo_tap:{id:2}}}))});fake.listen(port+300,'127.0.0.1');
 let fail=0;const ok=(n,c,x='')=>{console.log(c?'PASS':'FAIL',n,x);if(!c)fail++};
 const kill=()=>{try{ch.kill()}catch{};try{br.kill();br2?.kill()}catch{}};
 try{
@@ -14,7 +16,7 @@ const C=(method,params={},sessionId)=>new Promise((r,j)=>{const i=++id;P[i]=m=>m
 const page=async role=>{const {browserContextId}=await C('Target.createBrowserContext');const {targetId}=await C('Target.createTarget',{url:'about:blank',browserContextId,width:1100,height:800});const {sessionId:s}=await C('Target.attachToTarget',{targetId,flatten:true});
  await C('Runtime.enable',{},s);await C('Page.enable',{},s);
  const st={out:{remote:role,bridgeOn:true,bridgeUrl:`ws://127.0.0.1:${port}/ws`,proto:'off',dest:'127.0.0.1',ndi:{on:role=='send'}}};   // ingen lysdata paa nettet
- await C('Page.addScriptToEvaluateOnNewDocument',{source:`if(!localStorage.getItem('lightpad.v1')){localStorage.setItem('lightpad.helped','1');localStorage.setItem('lightpad.v1',${JSON.stringify(JSON.stringify(st))})}`},s);
+ await C('Page.addScriptToEvaluateOnNewDocument',{source:`if(!localStorage.getItem('lightpad.v1')){localStorage.setItem('lightpad.helped','1');localStorage.setItem('lightpad.rz',JSON.stringify({port:${port+300}}));localStorage.setItem('lightpad.v1',${JSON.stringify(JSON.stringify(st))})}`},s);
  await C('Page.navigate',{url:`http://127.0.0.1:${role=='send'?padPort:port}/`},s);
  const ev=async x=>{const r=await C('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true},s);if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||x);return r.result.value};
  for(let i=0;i<60;i++){await sl(300);if(await ev("!!window.lightpad&&!!document.querySelector('#loading.off')").catch(()=>0))break}return ev};
@@ -71,6 +73,16 @@ await A(set('#sndIn',.75));await sl(400);await B(set('#sndFall',.8));await sl(50
 await B("lightpad.showPage('input')");await sl(300);await B("document.querySelector('#micBtn').click()");await sl(1500);await B("lightpad.showPage('play')");
 const maal=async(i,f)=>{await B(set('#sndIn',i));await B(set('#sndFall',f));await sl(1500);return B("new Promise(r=>{const a=[];const t=setInterval(()=>{a.push(parseFloat(document.querySelector('#sndLvl').style.width)||0);if(a.length>150){clearInterval(t);r([Math.max(...a),a.reduce((x,y)=>x+y)/a.length].map(Math.round))}},20)})")};
 const m0=await maal(0,.35),m1=await maal(.5,.1),m2=await maal(.5,.9),m3=await maal(.02,.1);ok('lyd: bund = intet, langsomt fald holder laengere, lav lyd giver mindre',m0[0]==0&&m1[0]>50&&m2[1]>m1[1]*1.5&&m3[0]<m1[0],JSON.stringify({bund:m0,hurtig:m1,langsom:m2,lav:m3}))}
+// Use Resolume's BPM = laas, begge enheder
+if(!br2){const bp='+lightpad.tempo.bpm.toFixed(2)',tk="document.querySelector('#rzTake').click()",near=(a,b)=>Math.abs(a-b)<.06;
+await B("lightpad.showPage('input')");await sl(300);await B("document.querySelector('#micBtn').click()");await sl(300);await A("lightpad.tempo.setBpm(100)");await sl(500);const z0=[await A(bp),await B(bp)];
+await B("lightpad.showPage('resolume')");await sl(600);await B(tk);await sl(3000);const z1=[await A(bp),await B(bp)];ok('Resolumes BPM paa begge',z1.every(x=>near(x,131.5)),JSON.stringify([z0,z1])+' '+await B("document.querySelector('#bpmTxt').textContent+document.querySelector('#rzTake').textContent"));
+await B("lightpad.showPage('play')");const press=(X,t)=>X(`document.querySelector('[data-t="${t}"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}))`);
+for(let i=0;i<5;i++){await press(A,'tap');await sl(700)}await press(B,'double');await press(A,'half');await A('lightpad.tempo.setBpm(90)');const w=[];for(let i=0;i<25;i++){w.push(await B(bp),await A(bp));await sl(40)}ok('tap, x2, halv og iPad kan ikke flytte den',w.every(x=>near(x,131.5)),[...new Set(w)].join());
+for(const v of [140,118.4,126.25]){RB=v;const t0=Date.now(),tid=[0,0];while(Date.now()-t0<4500&&!(tid[0]&&tid[1])){if(!tid[0]&&near(await A(bp),v))tid[0]=Date.now()-t0;if(!tid[1]&&near(await B(bp),v))tid[1]=Date.now()-t0;await sl(30)}console.log('   skift til',v,'ms iPad/PC',tid.join())}const z2=[await A(bp),await B(bp)];ok('foelger naar Resolume skifter',z2.every(x=>near(x,126.25)),z2.join());
+const h0=hits;await sl(6000);ok('faa opslag i Resolume (hoejst 4 paa 6 sek for to enheder)',hits-h0<=4,hits-h0);
+fake.closeAllConnections();await new Promise(r=>fake.close(r));await sl(3000);ok('Resolume lukket: beholder tempoet',near(await B(bp),126.25)&&near(await A(bp),126.25));
+await A("lightpad.showPage('resolume')");await sl(300);await A(tk);await sl(500);const off=[await A('lightpad.S.resBpm'),await B('lightpad.S.resBpm')];await A('lightpad.tempo.setBpm(110)');await sl(400);ok('slaas fra paa iPad: eget tempo igen begge steder',!off[0]&&!off[1]&&near(await B(bp),110),off+' '+await B(bp));}
 ok('ingen fejl i browserne',!errs.length,errs.slice(0,3).join('|'));
 }catch(e){console.log('AFBRUDT',e.message);fail++}
 kill();console.log(fail?fail+' FEJL':'ALT OK');setTimeout(()=>process.exit(),300);

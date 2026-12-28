@@ -1,6 +1,8 @@
 # Changelog
 
 ## Lightpad-appen – 28. dec. 2026
+- **Use Resolume's BPM** er nu en knap, der bliver slået til: Lightpad bruger altid Resolumes BPM på både PC og iPad, og Tap, ×2, ½, mikrofon og iPad kan ikke flytte den. Der står RESOLUME ved tallet. Kræver bro 1.8.3
+- **BlingBling** følger LED-væggens 13 moduler, når formatet er væggens (20:3): former, der sidder præcist i modulerne, og på to af de seks trin på Repeat også store, skrå former hen over
 - Nyt på Play-siden: **Sound** (hvor meget lyden gør) og **Fall** (hvor langsomt det falder igen) for fadere med ♪ tændt. Følger med mellem iPad og PC og kan styres med MIDI
 - Fadere hopper ikke længere, når iPad og PC har hvert sit lag valgt: faderne hører nu til laget, ikke til skærmen
 - Ændres noget på begge enheder i samme øjeblik, ender de altid ens

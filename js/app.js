@@ -46,7 +46,7 @@ const DEFAULT = () => ({
     },
   },
   input: { enabled: false, proto: 'artnet', universe: 15, address: 1, priority: 'touch' },
-  tempo: { bpm: 124, source: 'intern' },
+  tempo: { bpm: 124, source: 'intern' }, resBpm: false,   // resBpm: always use Resolume's BPM
   midi: { map: {} },
   audioMod: { target: 'none', depth: .6 }, audioIn: .5, audioFall: .35,   // sound sliders on the Play page: how much the sound does, how slowly it falls again
   text: 'LIGHTPAD',
@@ -706,10 +706,13 @@ function recallScene(sc){
 }
 
 // ───────────────────────── tempo + top bar ─────────────────────────
+function setFollow(on){ S.resBpm = !!on; renderFollow(); save(); if(rz && page === 'resolume') rz.refresh(); }
+function renderFollow(){ tempo.locked = !!S.resBpm && !OUTPUT_ONLY;   /* the output view takes the BPM it is sent */ $('#tempo').classList.toggle('res', !!S.resBpm); $('#bpmTxt').textContent = S.resBpm ? 'RESOLUME' : 'BPM'; }
 $('#tempo').addEventListener('pointerdown', e => { const b = e.target.closest('[data-t]'); if(!b) return; e.preventDefault();
   const t = b.dataset.t;
   if(t === 'tap'){ tempo.tap(); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 90); }
   else if(t === 'sync') tempo.sync();
+  else if(S.resBpm && (t === 'half' || t === 'double')) toast('The BPM comes from Resolume – turn it off on the Resolume page');
   else if(t === 'half') tempo.half();
   else if(t === 'double') tempo.double();
   else if(t === 'nudge-') tempo.nudge(15);
@@ -1164,7 +1167,7 @@ let lookSynced = false, bankSynced = false, lastWant = 0, lastLookSent = '', las
 // sending all of them made two devices with different layers picked overwrite each other in a ring.
 const commonFaders = f => Object.fromEntries(Object.entries(f).filter(([k]) => !PER.includes(k)));
 let lookN = 0;   // counts changes: the highest number wins, and the PC wins a tie, so two changes at the same moment never swap places
-const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: commonFaders(prep ? prep.faders : S.faders), mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, autoRate: S.autoRate, audioIn: S.audioIn, audioFall: S.audioFall });
+const lookOf = () => ({ layers: prep ? prep.layers : S.layers, faders: commonFaders(prep ? prep.faders : S.faders), mirror: prep ? prep.mirror : S.mirror, latch: S.latch, palette: prep ? prep.palHex : S.palette, palIdx: prep ? prep.palIdx : S.palIdx, autoRate: S.autoRate, resBpm: !!S.resBpm, audioIn: S.audioIn, audioFall: S.audioFall });
 function applyLook(L, v){ if(v && !v.first && (v.n < lookN || (v.n === lookN && !v.pc))) return;   // an older change than ours: the other device takes ours
   if(v) lookN = v.n; lookSynced = true; const mine = JSON.stringify(lookOf());
   if(prep || JSON.stringify(L) === mine){ lastLookSent = mine; return; }
@@ -1172,6 +1175,7 @@ function applyLook(L, v){ if(v && !v.first && (v.n < lookN || (v.n === lookN && 
   const own = S.layers[S.sel]; if(own && own.f) PER.forEach(k => { if(own.f[k] != null) S.faders[k] = own.f[k]; }); selShown = own; S.mirror = L.mirror; touches.mirror = S.mirror;
   if(S.latch !== L.latch){ S.latch = L.latch; if(!S.latch) latchOff(); }   // Latch off on one device lets go on both
   if(L.autoRate != null && L.autoRate !== S.autoRate){ S.autoRate = L.autoRate; renderAutoSpd(); }
+  if(L.resBpm != null && L.resBpm !== !!S.resBpm) setFollow(L.resBpm);
   if(L.audioIn != null) S.audioIn = L.audioIn; if(L.audioFall != null) S.audioFall = L.audioFall; renderSound();
   if(L.palette.join() !== S.palette.join()) setPalette(L.palette, L.palIdx); else S.palIdx = L.palIdx;
   FADERS.forEach(f => updateFader(f.k)); if(page === 'play'){ renderLayers(); renderFxGrid(); renderStageBar(); } save();
@@ -1215,7 +1219,8 @@ function ndiStatusText(){
 }
 function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!S.out.ndi.on, name: S.out.ndi.name, fps: +S.out.ndi.fps, smooth: S.out.ndi.smooth !== false }); }
 bridge.onOpen = () => { sendNdiConfig(); lookSynced = bankSynced = false; lastBankIn = ''; if(S.out.remote === 'recv') lastLookSent = ''; };
-rz = initResolume({ bridge, tempo, toast, outputOnly: OUTPUT_ONLY, setBpm: b => { tempo.setBpm(b); S.tempo.bpm = tempo.bpm; save(); } });
+rz = initResolume({ bridge, tempo, toast, outputOnly: OUTPUT_ONLY, setBpm: b => { tempo.setBpm(b, true); S.tempo.bpm = tempo.bpm; save(); }, follow: () => !!S.resBpm, setFollow });
+renderFollow();
 bridge.onNdi = m => {
   if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
   else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped, errors: m.errors || 0 });

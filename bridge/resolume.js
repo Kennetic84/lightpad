@@ -61,6 +61,26 @@ function simplify(c){
   return { name: nameOf(c, 'Composition'), bpm: tc.tempo ? tc.tempo.value : null, scopes };
 }
 
+// Only the tempo: the composition can be several MB, so stop reading as soon as the number has gone by, and never parse it all.
+// One short request at a time, shared by every device that follows (an open connection could keep Resolume from quitting).
+const T = { at: 0, val: null, job: null };
+function readTempo(){
+  if(T.job) return T.job; if(Date.now() - T.at < 500) return Promise.resolve(T.val);
+  return T.job = new Promise((resolve, reject) => {
+    let tail = '', done = false; const end = (f, v) => { if(done) return; done = true; T.job = null; T.at = Date.now(); f(v); };
+    const req = http.get(base() + '/composition', { agent: false, headers: { connection: 'close' }, timeout: 3000 }, res => {
+      if(res.statusCode !== 200){ res.resume(); T.val = null; end(reject, new Error('HTTP ' + res.statusCode)); return; }
+      res.setEncoding('utf8');
+      res.on('data', d => { if(done) return; tail += d; const m = tempoIn(tail);
+        if(m){ T.val = m; end(resolve, m); req.destroy(); } else { const i = tail.lastIndexOf('"tempocontroller"'); tail = i >= 0 && tail.length - i < 4000 ? tail.slice(i) : tail.slice(-20); } });
+      res.on('end', () => { T.val = null; end(reject, new Error('no tempo')); }); res.on('error', () => {});
+    });
+    req.on('timeout', () => { const e = new Error('timeout'); e.name = 'AbortError'; req.destroy(e); });
+    req.on('error', e => { T.val = null; end(reject, e); });
+  });
+}
+function tempoIn(s){ const m = /"tempocontroller"\s*:\s*\{[\s\S]*?"tempo"\s*:\s*(\{[^{}]*\})/.exec(s); if(!m) return null; try { const v = +JSON.parse(m[1]).value; return v > 0 ? v : null; } catch(_){ return null; } }
+
 async function fetchComp(){
   const c = await getJson(base() + '/composition');
   S.comp = simplify(c); return S.comp;
@@ -154,7 +174,7 @@ function tick(){
 }
 
 // ── messages from the app ──
-async function handle(c, m){
+async function handle(c, m, all = [c]){
   if(m.host !== undefined || m.port !== undefined){
     const h = String(m.host || '127.0.0.1').trim(); if(/^[\w.-]+$/.test(h)) S.host = h;
     const p = +m.port; if(p > 0 && p < 65536) S.port = p;
@@ -164,9 +184,16 @@ async function handle(c, m){
     catch(e){ c.send(JSON.stringify({ t: 'rz', ok: false, error: e.name === 'AbortError' ? 'timeout' : String(e.message || e) })); }
     return;
   }
+  if(m.op === 'tempo'){
+    const say = o => { const j = JSON.stringify(o); for(const x of all) x.send(j); };   // one question, the answer goes to every open Lightpad, so the PC and the tablet change together
+    if(T.job) return;
+    try { const bpm = await readTempo(); if(bpm) say({ t: 'rz', ok: true, tempo: bpm }); }
+    catch(_){ say({ t: 'rz', ok: false, tempo: null }); }
+    return;
+  }
   if(m.op === 'set'){ setParam(m.id, m.value); return; }
   if(m.op === 'bpm'){ if(S.tempoId != null && m.bpm > 20 && m.bpm < 500) setParam(S.tempoId, +(+m.bpm).toFixed(2)); return; }
   if(m.op === 'seq'){ seqConfig(m); return; }
 }
 
-module.exports = { handle, simplify, _Q: Q, _S: S };
+module.exports = { handle, simplify, tempoIn, _Q: Q, _S: S };
