@@ -4,7 +4,7 @@
 //  • Size: how much is open, from nothing to everything. In "Middle out" half way is exactly the back wall
 //  • Move: stands still in the middle of the knob, runs one way below it and the other way above it
 //  • Sound opens: the music opens the mask and silence closes it. Open on hit and Step on hit: the beat or the kick does
-//  • Out of step: 0 = the whole room moves as one. Higher up every module gets its own place in the movement, and its own
+//  • Phase (saved as "Out of step"): 0 = the whole room moves as one. Higher up every module gets its own place in the movement, and its own
 //    quarter of a beat for the hits, so they run apart but stay in time. Turned down again they are all together at once
 //  • Whole modules: a module is never cut in two. Amount: how much of the clip the mask hides
 #include "LPCommon.h"
@@ -37,7 +37,7 @@ public:
 		const char* rates[] = { "2 bars", "1 bar", "1/2 bar", "1 beat", "1/2 beat", "1/4 beat" }; const float rv[] = { .125f, .25f, .5f, 1.f, 2.f, 4.f };
 		for( int i = 0; i < 6; ++i ) SetParamElementInfo( P_RATE, i, rates[ i ], rv[ i ] );
 		SetParamInfof( P_KSENS, "Kick sensitivity", FF_TYPE_STANDARD );
-		SetParamInfof( P_OUT, "Out of step", FF_TYPE_STANDARD );
+		SetParamInfof( P_OUT, "Out of step", FF_TYPE_STANDARD ); SetParamDisplayName( P_OUT, "Phase", true );   // shown name only: saved clips find it as "Out of step"
 		SetBufferParamInfo( P_FFT, "Audio", 512, FF_USAGE_FFT );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override

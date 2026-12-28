@@ -15,8 +15,8 @@
 - **Owl grid** følger LED-væggens 13 moduler, når formatet er væggens (20:3, fx 2880 × 432). Repeat går i fem trin: en stor ugle i midten + én pr. modul, én pr. modul, 3, 6 og 9 rækker. Andre formater er som før
 
 ## 1.16.0 – 28. dec. 2026
-- LP Room Mask: ny fader **Out of step** (sidst). 0 = hele rummet bevæger sig ens, præcis som før. Skruer man op, får hvert af de 13 moduler sit eget sted i bevægelsen, og slagene falder på hver sin kvarte del af slaget, så det kører forskudt, men stadig i takt. Virker på alle tolv masker
-- Prøv plugins: Out of step er med på LP Room Mask
+- LP Room Mask: ny fader **Phase** (sidst). 0 = hele rummet bevæger sig ens, præcis som før. Skruer man op, får hvert af de 13 moduler sit eget sted i bevægelsen, og slagene falder på hver sin kvarte del af slaget, så det kører forskudt, men stadig i takt. Virker på alle tolv masker
+- Prøv plugins: Phase er med på LP Room Mask
 
 ## 1.15.0 – 26. dec. 2026
 - LP Wall Chase: ny fader **Offset** (sidst). Brikkerne skifter efter hinanden i stedet for på én gang, men stadig i takt, på kvarte slag. 0 = præcis som før
