@@ -14,6 +14,10 @@
 - **Auto-hastigheden** følger med begge veje mellem iPad og PC
 - **Owl grid** følger LED-væggens 13 moduler, når formatet er væggens (20:3, fx 2880 × 432). Repeat går i fem trin: en stor ugle i midten + én pr. modul, én pr. modul, 3, 6 og 9 rækker. Andre formater er som før
 
+## 1.19.0 – 29. dec. 2026
+- Ny effekt **LP Screen Off**: slukker venstre side, bagvæggen, højre side eller det hele, hver med sin egen knap. Lavet til flash-knapper fra lyspult eller MIDI. Fader selv blødt ned og op
+- Prøv plugins: LP Screen Off er med
+
 ## 1.18.0 – 29. dec. 2026
 - Ny effekt **LP Glide Out**: klippet står på bagvæggen, og dets yderste pixels glider langsomt ud ad sideskærmene som en scanner. Speed, Edge depth, Softness, Fade out, Push on hit. Kan også vise spejlede kopier på siderne. Passer selv til både væggens format og kompositionen på 1920 × 1200, hvor projektorens del ikke bliver rørt
 - Prøv plugins: LP Glide Out er med

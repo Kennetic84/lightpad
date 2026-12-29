@@ -37,6 +37,8 @@ together in the middle. 20 even columns fit the sides but land half a module off
 - **LP Room Mask** (effect, LPRM): one number per pixel (when does this spot open?), compared with Size; the module masks use `wallNear`/`wallX`.
 - **LP Glide Out** (effect, LPGO): the light at both edges of the back wall is kept as columns in a 1024 wide ring texture. A column's number is the
   distance the glide had come, not the time, so Speed only changes what comes next. The strip is the whole picture, or x 240-1680, y 492-708 of 1920 x 1200.
+- **LP Screen Off** (effect, LPSO): four controls that turn the left side, the back wall, the right side or everything black, with a soft fade
+  of its own. Made for flash buttons over DMX or MIDI (0 = as usual, 1 = black). Same strip rules as LP Glide Out.
 - **LP Flow Field** (source, LPFF): 256 x 256 particles in an RGBA32F state texture, moved by the curl of 3D value noise,
   drawn as GL_POINTS (gl_VertexID + texelFetch, an empty VAO) into an RGBA16F trail buffer that fades each frame.
 - **LP Wire Room** on this wall: Layout *Back wall + side columns*, back wall edges .375 and .625.
