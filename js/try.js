@@ -44,13 +44,13 @@ function target(w, h, float){   // float: 1 = half floats, 2 = full floats read 
 function pass(name, to, texs, uni, copies = 0){   // copies: that many small squares instead of the whole picture
   const p = prog(name); gl.useProgram(p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
-  gl.viewport(0, 0, to ? to.w : W, to ? to.h : H);
+  gl.viewport(to && to.x || 0, 0, to ? to.w : W, to ? to.h : H);
   texs.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
   for(const [k, v] of Object.entries(uni)){
     const u = p._t[k]; if(!u) continue; const l = gl.getUniformLocation(p, u.name);
     if(u.type === gl.SAMPLER_2D || u.type === gl.INT) gl.uniform1i(l, v);
     else if(u.size > 1) (u.type === gl.FLOAT_VEC4 ? gl.uniform4fv(l, v) : gl.uniform1fv(l, v));
-    else if(Array.isArray(v)) (v.length === 2 ? gl.uniform2f(l, v[0], v[1]) : gl.uniform3f(l, v[0], v[1], v[2]));
+    else if(Array.isArray(v)) (v.length === 2 ? gl.uniform2f(l, v[0], v[1]) : v.length === 4 ? gl.uniform4f(l, ...v) : gl.uniform3f(l, v[0], v[1], v[2]));
     else gl.uniform1f(l, v);
   }
   if(copies) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, copies); else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -457,10 +457,25 @@ const PLUGINS = {
       for(let i = 0; i < 13; i++){ if(s.due[i] && t.since >= Math.min(Math.floor(i * 7 % 13 / 13 * out * 4 + .5) * beat / 4, t.per - beat / 4) - .002) hit(i); s.kick[i] *= Math.exp(-dt / .35);
         s.want[i] += run; s.pos[i] += (s.want[i] - s.pos[i]) * (1 - Math.exp(-dt / .12)); T[i] = s.pos[i] + out * 2 * (i * 5 % 13 - 6) / 13; O[i] = open + (1 - open) * s.kick[i] * P[6]; }
       pass('LPRoomMask_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Res: [W, H], Mask: P[1], Os: O, Ts: T, Out: out, Soft: .004 + P[3] * P[3] * .6, Whole: P[8], Invert: P[9], Amount: P[0], Exact: pieces }); } },
+
+  // here the picture on the page is the strip, and the clip is fitted to the back wall (in Resolume both can be chosen)
+  LPGlideOut: { title: 'LP Glide Out', clip: 'dj', params: [f('Amount', 1), o('Sides', 0, [['Glide out', 0], ['Mirrored copies', 1]]), o('Back wall', 1, [['As it is', 0], ['Whole picture', 1], ['Fill (crop)', 2]]), f('Speed', .35), f('Edge depth', .3), f('Softness', .4), f('Fade out', .5), f('Side brightness', .65), f('Push on hit', 0),
+      o('Rate', 1, RATES), o('Strip', 1, [['Auto', 0], ['Whole picture', 1], ['Middle of 1920 x 1200', 2]]), f('Back wall left', .375), f('Back wall right', .625)],
+    init(s){ s.head = 0; s.kick = 0; s.last = null; s.cur = 0; s.fresh = true; s.rows = 0; }, free(s){ if(s.ring) [s.ring, ...s.edge].forEach(x => x.free()); },
+    frame(s, P, dt){ const t = trig(P[9]), N = 1024, SIDE = 900; if(t.hit !== s.last){ if(s.last !== null) s.kick = 1; s.last = t.hit; } s.kick *= Math.exp(-dt / .3);
+      const S = (P[10] === 0 ? W / H > 3 : P[10] === 1) ? [0, 0, 1, 1] : [.125, .41, .75, .18], wl = Math.min(P[11], P[12]), wr = Math.max(P[11], P[12], wl + .001), R = [S[0] + wl * S[2], S[1], (wr - wl) * S[2], S[3]];
+      if(P[2]){ const wall = R[2] * W / (R[3] * H), pic = W / H, fw = P[2] === 2 && pic > wall ? wall / pic : 1, fh = P[2] === 2 && pic <= wall ? pic / wall : 1; R.splice(0, 4, .5 - fw / 2, .5 - fh / 2, fw, fh); }
+      const rows = Math.max(32, Math.min(1080, Math.round(S[3] * H))); if(rows !== s.rows){ if(s.ring) [s.ring, ...s.edge].forEach(x => x.free()); s.ring = target(N, rows * 2); s.edge = [target(1, rows * 2, 1), target(1, rows * 2, 1)]; s.rows = rows; s.fresh = true; }
+      const step = Math.max(1e-6, Math.min(200, 600 * P[3] * P[3] * (1 + s.kick * P[8] * 5) / 540 * SIDE * dt)), was = s.edge[s.cur], now = s.edge[s.cur = 1 - s.cur];
+      pass('LPGlideOut_EDGE_FS', now, [inTex, was.t], { InputTexture: 0, Before: 1, MaxUV: [1, 1], Src: R, Depth: .006 + P[4] * P[4] * .49, K: s.fresh ? 1 : 1 - Math.exp(-step / (.05 + P[5] * P[5] * 40)) }); s.fresh = false;
+      const old = s.head; s.head += step; let a = Math.floor(old) + 1; const z = Math.floor(s.head);
+      while(a <= z){ const x = a % N, n = Math.min(z - a + 1, N - x); pass('LPGlideOut_RING_FS', { f: s.ring.f, x, w: n, h: rows * 2 }, [was.t, now.t], { Was: 0, Now: 1, From: (a - .5 - old) / step, To: (a + n - .5 - old) / step }); a += n; }
+      if(s.head > N * 4096) s.head -= N * 4095;
+      pass('LPGlideOut_OUT_FS', null, [inTex, s.ring.t], { InputTexture: 0, Ring: 1, MaxUV: [1, 1], Wall: [wl, wr], Src: R, Strip: S, Amount: P[0], Mirror: P[1], Head: s.head % N + N, Long: SIDE, Cols: N, Rows: rows, Fade: P[6], Bright: P[7] * 1.6 }); } },
 };
 
 // ── UI ──
-const ORDER = ['LPFire2', 'LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy', 'LPStrings', 'LPRoomEQ', 'LPLineDraw', 'LPGrunge', 'LPRoomMask'];
+const ORDER = ['LPFire2', 'LPFire', 'LPFireworks', 'LPStrobe', 'LPBeams', 'LPGlitch', 'LPMaskShapes', 'LPWallChase', 'LPWireRoom', 'LPMotionMask', 'LPArcWall', 'LPArcTurn', 'LPAreaCopy', 'LPStrings', 'LPRoomEQ', 'LPLineDraw', 'LPGrunge', 'LPRoomMask', 'LPGlideOut'];
 let cur = null, state = {}, vals = [], bypass = false;
 function pick(id){
   if(cur && PLUGINS[cur].free) PLUGINS[cur].free(state);
