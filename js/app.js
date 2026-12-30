@@ -337,6 +337,12 @@ function ytPlay(src, id, title, audio){
   }, { once: true });
   v.addEventListener('error', () => ytSay('Could not play the downloaded file.'), { once: true });
 }
+// ── a clip started from another program on the bridge: { clip: { id, in: ms } } loads it and starts the picture on time (no sound from here), { clip: { stop: 1 } } stops it ──
+let rcVid = null, rcT = null;
+function remoteClip(c){ clearTimeout(rcT);
+  if(c.stop){ if(rcVid){ try { rcVid.pause(); } catch(_){} if(ytVid === rcVid) ytVid = null; } rcVid = null; return; }
+  if(!/^[\w-]{11}$/.test(c.id || '')) return; const end = performance.now() + (+c.in || 0), v = ytMake('/ytcache/' + c.id + '.mp4', null, +c.from || 0).v; v.loop = false; v.load(); rcVid = v;
+  rcT = setTimeout(() => { if(rcVid !== v) return; ytStop(); ytVid = v; loadMediaFrom(v); v.play().catch(() => {}); }, Math.max(0, end - performance.now())); }
 // ── midnight cue: a fetched clip (sound only, or picture + sound on a layer) that starts on the stroke of 00:00:00 ──
 // Only the PC that makes the picture plays it (not the iPad remote, not the output window). Works in rehearsal too.
 const CUE0 = { id: '', mode: 'audio', layer: 2, from: 0, lead: 0 };
@@ -1128,6 +1134,7 @@ bridge.onRelay = m => {
       if((!lookSynced || !bankSynced) && performance.now() - lastWant > 1500){ lastWant = performance.now(); bridge.relay({ want: 1 }); } } return; }
   // two-way sync: the PC answers a tablet that just connected with its look and its scene bank (the PC wins at the start)
   if(m.want && S.out.remote !== 'send' && !OUTPUT_ONLY){ lastLookSent = ''; lastBankSent = ''; return; }
+  if(m.clip){ if(S.out.remote === 'recv' && !OUTPUT_ONLY) remoteClip(m.clip); return; }
   if(m.bank && !OUTPUT_ONLY && S.out.remote !== 'solo') applyBank(m.bank);
   if(m.look && S.out.remote !== 'solo') applyLook(m.look, m.lookV);
   if(S.out.remote !== 'recv') return;
@@ -1195,7 +1202,7 @@ function syncSend(now, msg){
 }
 function remoteSend(now){
   if(S.out.remote === 'recv' && !OUTPUT_ONLY && bridge.status === 'online'){ const msg = {}; syncSend(now, msg); if(msg.look || msg.bank) bridge.relay(msg); }
-  if(S.out.remote !== 'send' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h] }); }   // the PC tells the tablet its format
+  if(S.out.remote !== 'send' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h], canClip: S.out.remote === 'recv', ndiOk: !!ndiState.ok && ndiState.name === S.out.ndi.name }); }   // the PC tells the tablet its format
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = relayPts(now);
@@ -1221,8 +1228,12 @@ function sendNdiConfig(){ if(OUTPUT_ONLY) return; bridge.json({ t: 'ndi', on: !!
 bridge.onOpen = () => { sendNdiConfig(); lookSynced = bankSynced = false; lastBankIn = ''; if(S.out.remote === 'recv') lastLookSent = ''; };
 rz = initResolume({ bridge, tempo, toast, outputOnly: OUTPUT_ONLY, setBpm: b => { tempo.setBpm(b, true); S.tempo.bpm = tempo.bpm; save(); }, follow: () => !!S.resBpm, setFollow });
 renderFollow();
+// after a reload the old connection can still hold the name, so the bridge starts "Lightpad 2" and Resolume loses the picture: let go and take the right name back
+let ndiTries = 0;
 bridge.onNdi = m => {
-  if(m.t === 'ndi') Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
+  if(m.t === 'ndi'){ Object.assign(ndiState, { ok: m.ok, on: m.on, error: m.error || '', name: m.name });
+    if(m.ok && m.name === S.out.ndi.name) ndiTries = 0;
+    else if(m.ok && ndiTries < 4){ ndiTries++; setTimeout(() => { bridge.json({ t: 'ndi', on: false }); setTimeout(sendNdiConfig, 1500); }, 1000); } }
   else Object.assign(ndiState, { frames: m.frames, dropped: m.dropped, errors: m.errors || 0 });
   const el = $('#ndiStat'); if(el) el.textContent = ndiStatusText();
 };

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Lightpad-appen – 30. dec. 2026
+- Efter F5 tager Lightpad selv sit NDI-navn tilbage, så billedet i Resolume ikke bliver væk, fordi kilden kom til at hedde "Lightpad 2". Prøvet i browser med et optaget navn
+- Et andet program på broen kan starte et hentet klip på et bestemt tidspunkt (bruges til midnat)
 - **Video (as is)**: skyderen Frame har fået et trin i midten, **5 ×**: den samme video fem gange side om side hen over hele billedet. På væggens format (1440 × 216) fylder fem 4:3-billeder bredden helt ud, og sorte kanter i videoen skæres væk. Fit er under 45 %, 5 × er 45-75 %, Fill er over 75 %
 
 ## Lightpad-appen – 28. dec. 2026
