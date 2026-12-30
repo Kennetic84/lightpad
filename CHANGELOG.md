@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.21.0 – 31. dec. 2026
+- **LP Screen Off**: ny knap **Strength** til en fader. Helt oppe er fuldt billede, helt nede er sort. Virker sammen med All off, og gamle opsætninger ser ud som før
+
 ## 1.20.0 – 30. dec. 2026
 - **LP Screen Off**: nyt valg i Strip, **Bottom of 1920 x 1416**, til en komposition med projektorens billede øverst og LED-væggen nedenunder. Knapperne slukker kun væggen, og projektorens billede bliver aldrig rørt. De gamle valg virker som før
 

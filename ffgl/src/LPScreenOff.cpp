@@ -1,5 +1,6 @@
 // LP Screen Off – turns the left side, the back wall, the right side or the whole picture black, each with its own control.
 // Made for flash buttons: 0 = as usual, 1 = black. A press may jump, the light still goes down and comes back softly.
+//  • Strength: the other way round, for a fader: 1 = as usual, 0 = black. Dims the same area as All off
 //  • Fade out / Fade in: how long it takes, 0 to 2 seconds
 //  • Strip: the whole picture is the LED strip, or the strip lies in the middle of a 1920 x 1200 picture (Auto looks at the shape),
 //    or it lies below a 1920 x 1200 projector picture. Then the projector picture is never touched, not even by All off
@@ -8,7 +9,7 @@
 #include <string>
 using namespace ffglex;
 
-enum : FFUInt32 { P_LEFTOFF, P_BACKOFF, P_RIGHTOFF, P_ALLOFF, P_OUT, P_IN, P_STRIP, P_LEFT, P_RIGHT, P_COUNT };
+enum : FFUInt32 { P_LEFTOFF, P_BACKOFF, P_RIGHTOFF, P_ALLOFF, P_OUT, P_IN, P_STRIP, P_LEFT, P_RIGHT, P_STRENGTH, P_COUNT };
 
 class LPScreenOff : public CFFGLPlugin
 {
@@ -27,6 +28,7 @@ public:
 		SetParamElementInfo( P_STRIP, 3, "Bottom of 1920 x 1416", 3.f );
 		SetParamInfof( P_LEFT, "Back wall left", FF_TYPE_STANDARD );
 		SetParamInfof( P_RIGHT, "Back wall right", FF_TYPE_STANDARD );
+		SetParamInfof( P_STRENGTH, "Strength", FF_TYPE_STANDARD );
 	}
 	FFResult InitGL( const FFGLViewportStruct* vp ) override;
 	FFResult ProcessOpenGL( ProcessOpenGLStruct* pGL ) override;
@@ -35,7 +37,7 @@ public:
 	float GetFloatParameter( unsigned int i ) override { return i < P_COUNT ? p[ i ] : 0.f; }
 
 private:
-	float p[ P_COUNT ] = { 0.f, 0.f, 0.f, 0.f, .2f, .35f, 0.f, .375f, .625f };
+	float p[ P_COUNT ] = { 0.f, 0.f, 0.f, 0.f, .2f, .35f, 0.f, .375f, .625f, 1.f };
 	float now[ 4 ] = { 0.f, 0.f, 0.f, 0.f }; bool first = true;
 	FFGLShader sh; FFGLScreenQuad quad; lp::Clock clock;
 };
@@ -64,7 +66,7 @@ FFResult LPScreenOff::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	float o[ 4 ];
 	for( int i = 0; i < 4; ++i )
 	{
-		const float to = std::min( 1.f, std::max( 0.f, p[ i ] ) ), s = p[ to > now[ i ] ? P_OUT : P_IN ], sec = 2.f * s * s, step = sec < .001f ? 1.f : dt / sec;
+		const float to = std::min( 1.f, std::max( 0.f, i == 3 ? 1.f - ( 1.f - p[ P_ALLOFF ] ) * p[ P_STRENGTH ] : p[ i ] ) ), s = p[ to > now[ i ] ? P_OUT : P_IN ], sec = 2.f * s * s, step = sec < .001f ? 1.f : dt / sec;
 		if( first ) now[ i ] = to; else now[ i ] = to > now[ i ] ? std::min( to, now[ i ] + step ) : std::max( to, now[ i ] - step );
 		o[ i ] = now[ i ] * now[ i ] * ( 3.f - 2.f * now[ i ] );
 	}
