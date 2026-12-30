@@ -1,5 +1,8 @@
 # Changelog
 
+## Lightpad-appen – 30. dec. 2026
+- **Video (as is)**: skyderen Frame har fået et trin i midten, **5 ×**: den samme video fem gange side om side hen over hele billedet. På væggens format (1440 × 216) fylder fem 4:3-billeder bredden helt ud, og sorte kanter i videoen skæres væk. Fit er under 45 %, 5 × er 45-75 %, Fill er over 75 %
+
 ## Lightpad-appen – 28. dec. 2026
 - **Use Resolume's BPM** er nu en knap, der bliver slået til: Lightpad bruger altid Resolumes BPM på både PC og iPad, og Tap, ×2, ½, mikrofon og iPad kan ikke flytte den. Der står RESOLUME ved tallet. Kræver bro 1.8.3
 - **BlingBling** følger LED-væggens 13 moduler, når formatet er væggens (20:3): alle former har samme størrelse og sidder præcist i modulerne. Repeat går i fem trin: 1, 2, 3, 6 og 9 rækker. Stroke er lige så tynd i bunden og 2,5 gange så tyk i toppen

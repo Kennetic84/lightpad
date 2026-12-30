@@ -2,6 +2,8 @@
 
 Kort overblik, så en ny chat kan arbejde videre uden at gå baglæns. **24. dec. 2026:** grenen vaeg-layout-plugins er lagt ind i **main** – arbejd videre på main fra nu af. **25. dec. 2026:** PC'en er logget ind på GitHub og pusher nu selv til main. Alt arbejde foregår i tråden på PC'en. **Fast regel:** læs denne fil først, og opdater den + push til sidst – se `CLAUDE.md`. Læs også `ffgl/README.md` og `CHANGELOG.md`.
 
+**30. dec. 2026, Lightpad-appen:** Video (as is) har fået trinnet **5 ×** på Frame (samme video fem gange side om side). Testet i browser på 1440 × 216: Fit, 5 × og Fill.
+
 **28. dec. 2026, Lightpad-appen (ikke plugins):** iPad + PC rettet: NDI slukker selv ved Play from here, Latch slipper begge steder, fingre springer ikke, Auto-hastighed følger med, Owl grid holder sig inden for modulerne, fadere kører ikke i ring med hvert sit lag valgt, nye skydere Sound og Fall, Use Resolumes BPM er en lås (bro 1.8.3), BlingBling følger modulerne. Testet med to browsere på en separat bro, ikke med den rigtige iPad eller på væggen.
 
 ## Plugins
