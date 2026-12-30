@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.20.0 – 30. dec. 2026
+- **LP Screen Off**: nyt valg i Strip, **Bottom of 1920 x 1416**, til en komposition med projektorens billede øverst og LED-væggen nedenunder. Knapperne slukker kun væggen, og projektorens billede bliver aldrig rørt. De gamle valg virker som før
+
 ## Lightpad-appen – 30. dec. 2026
 - Efter F5 tager Lightpad selv sit NDI-navn tilbage, så billedet i Resolume ikke bliver væk, fordi kilden kom til at hedde "Lightpad 2". Prøvet i browser med et optaget navn
 - Et andet program på broen kan starte et hentet klip på et bestemt tidspunkt (bruges til midnat)

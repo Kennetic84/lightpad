@@ -474,11 +474,11 @@ const PLUGINS = {
       pass('LPGlideOut_OUT_FS', null, [inTex, s.ring.t], { InputTexture: 0, Ring: 1, MaxUV: [1, 1], Wall: [wl, wr], Src: R, Strip: S, Amount: P[0], Mirror: P[1], Head: s.head % N + N, Long: SIDE, Cols: N, Rows: rows, Fade: P[6], Bright: P[7] * 1.6 }); } },
 
   // here the picture on the page is the strip
-  LPScreenOff: { title: 'LP Screen Off', clip: 'dj', params: [f('Left off', 1), f('Back wall off', 0), f('Right off', 0), f('All off', 0), f('Fade out', .2), f('Fade in', .35), o('Strip', 1, [['Auto', 0], ['Whole picture', 1], ['Middle of 1920 x 1200', 2]]), f('Back wall left', .375), f('Back wall right', .625)],
+  LPScreenOff: { title: 'LP Screen Off', clip: 'dj', params: [f('Left off', 1), f('Back wall off', 0), f('Right off', 0), f('All off', 0), f('Fade out', .2), f('Fade in', .35), o('Strip', 1, [['Auto', 0], ['Whole picture', 1], ['Middle of 1920 x 1200', 2], ['Bottom of 1920 x 1416', 3]]), f('Back wall left', .375), f('Back wall right', .625)],
     init(s){ s.now = null; },
     frame(s, P, dt){ const to = P.slice(0, 4); s.now = s.now || [0, 0, 0, 0];
       s.now = s.now.map((n, i) => { const k = P[to[i] > n ? 4 : 5], sec = 2 * k * k, st = sec < .001 ? 1 : dt / sec; return to[i] > n ? Math.min(to[i], n + st) : Math.max(to[i], n - st); });
-      pass('LPScreenOff_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Wall: [Math.min(P[7], P[8]), Math.max(P[7], P[8])], Strip: (P[6] === 0 ? W / H > 3 : P[6] === 1) ? [0, 0, 1, 1] : [.125, .41, .75, .18], Off: s.now.map(n => n * n * (3 - 2 * n)) }); } },
+      pass('LPScreenOff_FS', null, [inTex], { InputTexture: 0, MaxUV: [1, 1], Wall: [Math.min(P[7], P[8]), Math.max(P[7], P[8])], Strip: (P[6] === 0 ? W / H > 3 : P[6] === 1) ? [0, 0, 1, 1] : P[6] === 3 ? [.125, 0, .75, 216 / 1416] : [.125, .41, .75, .18], Only: P[6] === 3 ? 1 : 0, Off: s.now.map(n => n * n * (3 - 2 * n)) }); } },
 };
 
 // ── UI ──

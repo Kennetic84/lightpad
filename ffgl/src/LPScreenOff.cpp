@@ -1,7 +1,8 @@
 // LP Screen Off – turns the left side, the back wall, the right side or the whole picture black, each with its own control.
 // Made for flash buttons: 0 = as usual, 1 = black. A press may jump, the light still goes down and comes back softly.
 //  • Fade out / Fade in: how long it takes, 0 to 2 seconds
-//  • Strip: the whole picture is the LED strip, or the strip lies in the middle of a 1920 x 1200 picture (Auto looks at the shape)
+//  • Strip: the whole picture is the LED strip, or the strip lies in the middle of a 1920 x 1200 picture (Auto looks at the shape),
+//    or it lies below a 1920 x 1200 projector picture. Then the projector picture is never touched, not even by All off
 //  • Put it last on the composition for the LED walls, and one on the projector's own layer with All off
 #include "LPCommon.h"
 #include <string>
@@ -21,8 +22,9 @@ public:
 		SetParamInfof( P_ALLOFF, "All off", FF_TYPE_STANDARD );
 		SetParamInfof( P_OUT, "Fade out", FF_TYPE_STANDARD );
 		SetParamInfof( P_IN, "Fade in", FF_TYPE_STANDARD );
-		SetOptionParamInfo( P_STRIP, "Strip", 3, p[ P_STRIP ] );
+		SetOptionParamInfo( P_STRIP, "Strip", 4, p[ P_STRIP ] );
 		SetParamElementInfo( P_STRIP, 0, "Auto", 0.f ); SetParamElementInfo( P_STRIP, 1, "Whole picture", 1.f ); SetParamElementInfo( P_STRIP, 2, "Middle of 1920 x 1200", 2.f );
+		SetParamElementInfo( P_STRIP, 3, "Bottom of 1920 x 1416", 3.f );
 		SetParamInfof( P_LEFT, "Back wall left", FF_TYPE_STANDARD );
 		SetParamInfof( P_RIGHT, "Back wall right", FF_TYPE_STANDARD );
 	}
@@ -39,11 +41,11 @@ private:
 };
 
 static const std::string FS = std::string( R"(#version 410 core
-uniform sampler2D InputTexture; uniform vec2 MaxUV, Wall; uniform vec4 Strip, Off;
+uniform sampler2D InputTexture; uniform vec2 MaxUV, Wall; uniform vec4 Strip, Off; uniform float Only;
 in vec2 uv; out vec4 fragColor;
 void main(){
-  vec4 c = texture(InputTexture, uv * MaxUV); vec2 s = (uv - Strip.xy) / Strip.zw; float k = Off.w;
-  if(all(greaterThanEqual(s, vec2(0.))) && all(lessThanEqual(s, vec2(1.)))) k = max(k, s.x < Wall.x ? Off.x : s.x > Wall.y ? Off.z : Off.y);
+  vec4 c = texture(InputTexture, uv * MaxUV); vec2 s = (uv - Strip.xy) / Strip.zw; float k = Off.w * (1. - Only);
+  if(all(greaterThanEqual(s, vec2(0.))) && all(lessThanEqual(s, vec2(1.)))) k = max(Off.w, s.x < Wall.x ? Off.x : s.x > Wall.y ? Off.z : Off.y);
   fragColor = k <= 0. ? c : vec4(c.rgb * (1. - k), c.a);
 }
 )" );
@@ -67,11 +69,12 @@ FFResult LPScreenOff::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		o[ i ] = now[ i ] * now[ i ] * ( 3.f - 2.f * now[ i ] );
 	}
 	first = false;
-	const bool whole = p[ P_STRIP ] < .5f ? W / H > 3.f : p[ P_STRIP ] < 1.5f;
+	const bool whole = p[ P_STRIP ] < .5f ? W / H > 3.f : p[ P_STRIP ] < 1.5f, bottom = p[ P_STRIP ] > 2.5f;
 	ScopedShaderBinding sb( sh.GetGLID() ); lp::TexUnits tu; tu.Bind( 0, in.Handle );
 	sh.Set( "InputTexture", 0 ); sh.Set( "MaxUV", maxUV.s, maxUV.t );
 	sh.Set( "Wall", std::min( p[ P_LEFT ], p[ P_RIGHT ] ), std::max( p[ P_LEFT ], p[ P_RIGHT ] ) );
-	sh.Set( "Strip", whole ? 0.f : .125f, whole ? 0.f : .41f, whole ? 1.f : .75f, whole ? 1.f : .18f );
+	sh.Set( "Strip", whole ? 0.f : .125f, whole || bottom ? 0.f : .41f, whole ? 1.f : .75f, whole ? 1.f : bottom ? 216.f / 1416.f : .18f );
+	sh.Set( "Only", bottom ? 1.f : 0.f );
 	sh.Set( "Off", o[ 0 ], o[ 1 ], o[ 2 ], o[ 3 ] );
 	quad.Draw();
 	return FF_SUCCESS;
