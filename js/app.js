@@ -340,8 +340,8 @@ function ytPlay(src, id, title, audio){
 // ── a clip started from another program on the bridge: { clip: { id, in: ms } } loads it and starts the picture on time (no sound from here), { clip: { stop: 1 } } stops it ──
 let rcVid = null, rcT = null;
 function remoteClip(c){ clearTimeout(rcT);
-  if(c.stop){ if(rcVid){ try { rcVid.pause(); } catch(_){} if(ytVid === rcVid) ytVid = null; } rcVid = null; return; }
-  if(!/^[\w-]{11}$/.test(c.id || '')) return; const end = performance.now() + (+c.in || 0), v = ytMake('/ytcache/' + c.id + '.mp4', null, +c.from || 0).v; v.loop = false; v.load(); rcVid = v;
+  if(c.stop){ if(rcVid){ try { rcVid.pause(); } catch(_){} if(ytVid === rcVid) ytVid = null; } rcVid = null; rcT = null; return; }
+  if(!/^[\w-]{11}$/.test(c.id || '')) return; const end = performance.now() + (+c.in || 0), v = ytMake('/ytcache/' + c.id + '.mp4', null, +c.from || 0).v; v.loop = false; v.load(); rcVid = v; if(ytAud){ try { ytAud.pause(); } catch(_){} ytAud = null; }   // the other program has the sound
   rcT = setTimeout(() => { if(rcVid !== v) return; ytStop(); ytVid = v; loadMediaFrom(v); v.play().catch(() => {}); }, Math.max(0, end - performance.now())); }
 // ── midnight cue: a fetched clip (sound only, or picture + sound on a layer) that starts on the stroke of 00:00:00 ──
 // Only the PC that makes the picture plays it (not the iPad remote, not the output window). Works in rehearsal too.
@@ -365,6 +365,7 @@ function cueFire(){
   renderCue(); }
 function cueTickLeft(left){                                               // called every frame with the seconds to midnight
   if(!cue.id || !cueHere()) return;
+  if(rcT !== null){ if(cueEl) cueReset(); cuePrevLeft = left; cueFired = left < 1; return; }   // another program on the bridge plays the midnight clip and its sound – never two at once
   if(cuePrevLeft !== null && left - cuePrevLeft > 2) cueReset();         // the clock jumped back (a new rehearsal): arm again
   cuePrevLeft = left;
   const t = left - (cue.lead || 0);                                       // lead: start this many seconds BEFORE midnight (e.g. a drop that lands on 00:00)
@@ -1202,7 +1203,7 @@ function syncSend(now, msg){
 }
 function remoteSend(now){
   if(S.out.remote === 'recv' && !OUTPUT_ONLY && bridge.status === 'online'){ const msg = {}; syncSend(now, msg); if(msg.look || msg.bank) bridge.relay(msg); }
-  if(S.out.remote !== 'send' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h], canClip: S.out.remote === 'recv', ndiOk: !!ndiState.ok && ndiState.name === S.out.ndi.name }); }   // the PC tells the tablet its format
+  if(S.out.remote !== 'send' && !OUTPUT_ONLY && bridge.status === 'online' && now - lastFmt > 1000){ lastFmt = now; bridge.relay({ fmt: [S.out.w, S.out.h], canClip: S.out.remote === 'recv' ? 2 : 0, ndiOk: !!ndiState.ok && ndiState.name === S.out.ndi.name }); }   // the PC tells the tablet its format
   if(S.out.remote === 'recv' || bridge.status !== 'online' || now - lastRelay < 16) return;
   lastRelay = now;
   const pts = relayPts(now);
