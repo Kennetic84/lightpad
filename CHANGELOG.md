@@ -1,5 +1,8 @@
 # Changelog
 
+## Lightpad-appen – 31. dec. 2026
+- **Video (as is)**: trinnet i midten af Frame er nu **4 ×** i stedet for 5 ×. Den midterste video fylder præcis bagvæggen, så kanten af kopierne ved siden af ikke længere ses på bagvæggen eller projektoren. Sorte sider i ældre 4:3-klip skæres væk, og det meste af resten skæres af i bunden, så hoveder bliver i billedet
+
 ## 1.21.0 – 31. dec. 2026
 - **LP Screen Off**: ny knap **Strength** til en fader. Helt oppe er fuldt billede, helt nede er sort. Virker sammen med All off, og gamle opsætninger ser ud som før
 
